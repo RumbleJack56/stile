@@ -355,7 +355,7 @@ type Step struct {
 type Anchor struct {
 	Subtask  SubtaskID `json:"subtask"`
 	Revision int       `json:"revision"`
-	Hunk     HunkID    `json:"hunk"`
+	Hunk     HunkID    `json:"hunk,omitempty"`
 	File     string    `json:"file"`
 	Side     Side      `json:"side"`
 	Range    LineRange `json:"range"`
@@ -371,11 +371,11 @@ type Item struct {
 	Scope       Scope     `json:"scope"`
 	Tag         *Tag      `json:"tag,omitempty"`
 	Category    *Category `json:"category,omitempty"`
-	Thread      ThreadID  `json:"thread"`
-	EditBefore  SHA       `json:"edit_before"`
-	EditAfter   SHA       `json:"edit_after"`
+	Thread      ThreadID  `json:"thread,omitempty"`
+	EditBefore  SHA       `json:"edit_before,omitempty"`
+	EditAfter   SHA       `json:"edit_after,omitempty"`
 	Reason      string    `json:"reason"`
-	Subtask     SubtaskID `json:"subtask"`
+	Subtask     SubtaskID `json:"subtask,omitempty"`
 	Outdated    bool      `json:"outdated"`
 }
 
@@ -467,7 +467,7 @@ type ResearchRule struct {
 
 type Finding struct {
 	Type     string    `json:"type"`
-	Subtask  SubtaskID `json:"subtask"`
+	Subtask  SubtaskID `json:"subtask,omitempty"`
 	Severity string    `json:"severity"`
 	Text     string    `json:"text"`
 }

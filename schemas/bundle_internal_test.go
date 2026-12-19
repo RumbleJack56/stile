@@ -45,8 +45,10 @@ func TestBundleKeepsLocalDefs(t *testing.T) {
 	if err := json.Unmarshal(wantItem, &wantItemValue); err != nil {
 		t.Fatal(err)
 	}
+	// Bundling strips goJSONSchema (codegen-only), so the expected def is the common one without it.
+	walk(wantItemValue, func(m map[string]any) { delete(m, "goJSONSchema") })
 	if !reflect.DeepEqual(defs["Item"], wantItemValue) {
-		t.Errorf("common Item not merged unchanged")
+		t.Errorf("common Item not merged unchanged (apart from goJSONSchema)")
 	}
 	for _, dep := range []string{"Anchor", "SubtaskID", "HunkID"} {
 		if _, ok := defs[dep]; !ok {

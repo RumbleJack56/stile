@@ -222,7 +222,7 @@ type RuleUnreportedChange struct {
 
 type ApplyCommit struct {
 	Subtask SubtaskID `json:"subtask"`
-	SHA     SHA       `json:"sha"`
+	SHA     SHA       `json:"sha,omitempty"`
 	Empty   bool      `json:"empty"`
 }
 

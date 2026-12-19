@@ -427,11 +427,11 @@
     },
     "Anchor": {
       "type": "object",
-      "required": ["subtask", "revision", "hunk", "file", "side", "range", "text"],
+      "required": ["subtask", "revision", "file", "side", "range", "text"],
       "properties": {
         "subtask": { "$ref": "#/$defs/SubtaskID" },
         "revision": { "type": "integer" },
-        "hunk": { "$ref": "#/$defs/HunkID" },
+        "hunk": { "$ref": "#/$defs/HunkID", "goJSONSchema": { "pointer": false } },
         "file": { "type": "string" },
         "side": { "$ref": "#/$defs/Side" },
         "range": { "$ref": "#/$defs/LineRange" },
@@ -446,11 +446,7 @@
         "body",
         "replacement",
         "scope",
-        "thread",
-        "edit_before",
-        "edit_after",
         "reason",
-        "subtask",
         "outdated"
       ],
       "properties": {
@@ -465,11 +461,11 @@
         "scope": { "$ref": "#/$defs/Scope" },
         "tag": { "$ref": "#/$defs/Tag" },
         "category": { "$ref": "#/$defs/Category" },
-        "thread": { "$ref": "#/$defs/ThreadID" },
-        "edit_before": { "$ref": "#/$defs/SHA" },
-        "edit_after": { "$ref": "#/$defs/SHA" },
+        "thread": { "$ref": "#/$defs/ThreadID", "goJSONSchema": { "pointer": false } },
+        "edit_before": { "$ref": "#/$defs/SHA", "goJSONSchema": { "pointer": false } },
+        "edit_after": { "$ref": "#/$defs/SHA", "goJSONSchema": { "pointer": false } },
         "reason": { "type": "string" },
-        "subtask": { "$ref": "#/$defs/SubtaskID" },
+        "subtask": { "$ref": "#/$defs/SubtaskID", "goJSONSchema": { "pointer": false } },
         "outdated": { "type": "boolean" }
       }
     },
@@ -999,10 +995,10 @@
     },
     "ApplyCommit": {
       "type": "object",
-      "required": ["subtask", "sha", "empty"],
+      "required": ["subtask", "empty"],
       "properties": {
         "subtask": { "$ref": "#/$defs/SubtaskID" },
-        "sha": { "$ref": "#/$defs/SHA" },
+        "sha": { "$ref": "#/$defs/SHA", "goJSONSchema": { "pointer": false } },
         "empty": { "type": "boolean" }
       }
     },

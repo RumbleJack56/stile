@@ -50,7 +50,7 @@ type Anchor struct {
 	File string `json:"file"`
 
 	// Hunk corresponds to the JSON schema field "hunk".
-	Hunk HunkID `json:"hunk"`
+	Hunk HunkID `json:"hunk,omitempty,omitzero"`
 
 	// Range corresponds to the JSON schema field "range".
 	Range LineRange `json:"range"`
@@ -109,7 +109,7 @@ type ApplyCommit struct {
 	Empty bool `json:"empty"`
 
 	// SHA corresponds to the JSON schema field "sha".
-	SHA SHA `json:"sha"`
+	SHA SHA `json:"sha,omitempty,omitzero"`
 
 	// Subtask corresponds to the JSON schema field "subtask".
 	Subtask SubtaskID `json:"subtask"`
@@ -764,10 +764,10 @@ type Item struct {
 	Category *Category `json:"category,omitempty,omitzero"`
 
 	// EditAfter corresponds to the JSON schema field "edit_after".
-	EditAfter SHA `json:"edit_after"`
+	EditAfter SHA `json:"edit_after,omitempty,omitzero"`
 
 	// EditBefore corresponds to the JSON schema field "edit_before".
-	EditBefore SHA `json:"edit_before"`
+	EditBefore SHA `json:"edit_before,omitempty,omitzero"`
 
 	// ID corresponds to the JSON schema field "id".
 	ID ItemID `json:"id"`
@@ -788,13 +788,13 @@ type Item struct {
 	Scope Scope `json:"scope"`
 
 	// Subtask corresponds to the JSON schema field "subtask".
-	Subtask SubtaskID `json:"subtask"`
+	Subtask SubtaskID `json:"subtask,omitempty,omitzero"`
 
 	// Tag corresponds to the JSON schema field "tag".
 	Tag *Tag `json:"tag,omitempty,omitzero"`
 
 	// Thread corresponds to the JSON schema field "thread".
-	Thread ThreadID `json:"thread"`
+	Thread ThreadID `json:"thread,omitempty,omitzero"`
 }
 
 type ItemID string
