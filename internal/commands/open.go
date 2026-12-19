@@ -3,7 +3,6 @@ package commands
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"stile/internal/browser"
 	"stile/internal/daemon"
@@ -17,12 +16,6 @@ func Open(args []string) int {
 		return 1
 	}
 
-	projectID, err := gitdeps.LoadOrCreateProjectID(repoRoot)
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "stile open: %v\n", err)
-		return 1
-	}
-
 	info, started, err := daemon.EnsureRunning()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "stile open: %v\n", err)
@@ -32,8 +25,8 @@ func Open(args []string) int {
 		fmt.Printf("daemon:  started on %s (pid %d)\n", info.Addr(), info.PID)
 	}
 
-	project := daemon.Project{ID: projectID, Name: filepath.Base(repoRoot), Path: repoRoot}
-	if err := info.Register(project); err != nil {
+	project, err := registerProject(info, repoRoot)
+	if err != nil {
 		fmt.Fprintf(os.Stderr, "stile open: %v\n", err)
 		return 1
 	}

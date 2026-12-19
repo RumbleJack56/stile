@@ -16,7 +16,7 @@ func main() {
 			{Name: "init", Summary: "set up stile in the current git repo", Run: commands.Init},
 			{Name: "open", Summary: "register the project and open the review UI", Run: commands.Open},
 			{Name: "serve", Summary: "run the daemon in the foreground", Run: commands.Serve},
-			{Name: "mcp", Summary: "run the MCP server for the agent (stdio)", Run: commands.MCP},
+			{Name: "status", Summary: "show the stile project for the current repo", Run: commands.Status},
 			{Name: "doctor", Summary: "check that your environment can run stile", Run: commands.Doctor},
 		},
 	}
