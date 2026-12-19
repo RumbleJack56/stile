@@ -228,6 +228,8 @@ Review by moving through a change one very small segment at a time, forward or b
 - R7.8 A revision picker steps through what changed between revision n and n+1. Stale and outdated revisions are steppable read-only, with a banner.
 - R7.9 A hunk's step data loads in one request. Long files are virtualized. Stepping stays responsive on 5,000-line files, with computation under 16 ms and rapid key repeat coalescing to the final position.
 
+Built so far (R7.1 to R7.4, step view only): steps are derived in the browser from a hunk's lines, `j` and `k` step forward and backward (across hunks), a step bar shows "Step 3 of 7 · Hunk 2 of 5", the current step's lines are highlighted and scrolled into view, and `?hunk=&step=` (the hunk as a position for now) restores the state. Not built: R7.5's gutter strip and unvisited jumps, R7.6's diff and file modes, R7.7 anchoring, R7.8 revisions, R7.9 virtualization.
+
 ### F8. Keybinds
 
 - R8.1 Every action in the review loop is reachable without a mouse.

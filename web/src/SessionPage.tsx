@@ -51,7 +51,7 @@ export function SessionPage({ project, session, sessionId }: { project: Project;
 
       <div className="workbench">
         <Commits projectId={project.id} session={session} />
-        <Review session={session} />
+        <Review session={session} projectId={project.id} />
       </div>
     </section>
   );

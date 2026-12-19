@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-export const groups = ["Commits", "Files", "Hunks", "Refresh", "Sessions", "Shortcuts"] as const;
+export const groups = ["Commits", "Files", "Hunks", "Steps", "Refresh", "Sessions", "Shortcuts"] as const;
 
 type Shortcut = {
   id: string;

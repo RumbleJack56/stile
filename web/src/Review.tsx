@@ -1,9 +1,21 @@
-import { useRouter } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Hunk, SessionDetail } from "./api";
 import { announce } from "./Announcer";
 import { SizeCounts } from "./Commits";
 import { useShortcuts } from "./keys";
+import { deriveSteps, rowInStep, StepSearch } from "./steps";
+
+type Walk = { hunk: number; step: number };
+
+function clampWalk(walk: Walk | null, counts: number[]): Walk | null {
+  if (!walk || walk.hunk >= counts.length) return null;
+  return { hunk: walk.hunk, step: Math.min(walk.step, counts[walk.hunk]) };
+}
+
+function restoreWalk(search: StepSearch, counts: number[]): Walk | null {
+  return clampWalk(search.hunk === undefined ? null : { hunk: search.hunk - 1, step: search.step ?? 1 }, counts);
+}
 
 const recommendedCommitLines = 250;
 
@@ -73,17 +85,86 @@ function moveTo(selector: string, direction: 1 | -1, noun: string, focusSelector
   announce(`${noun} ${position + 1} of ${elements.length}`);
 }
 
-export function Review({ session }: { session: SessionDetail }) {
+export function Review({ session, projectId }: { session: SessionDetail; projectId: string }) {
   const { commit, hunks, unshown, selected } = session;
   const previousSelected = useRef(selected);
   const section = useRef<HTMLElement>(null);
   const { busy, refresh } = useRefresh();
+  const router = useRouter();
+  const navigate = useNavigate();
+  const counts = useMemo(() => hunks.map((hunk) => deriveSteps(hunk.lines).count), [hunks]);
+  const [walk, setWalk] = useState<Walk | null>(() => restoreWalk(router.state.location.search as StepSearch, counts));
+  const walkRef = useRef(walk);
+  const active = clampWalk(walk, counts);
+
+  useEffect(() => {
+    const restored = restoreWalk(router.state.location.search as StepSearch, counts);
+    walkRef.current = restored;
+    setWalk(restored);
+  }, [selected]);
+
+  function goTo(next: Walk | null) {
+    walkRef.current = next;
+    setWalk(next);
+    navigate({
+      to: "/p/$projectId/s/$sessionId",
+      params: { projectId, sessionId: session.id },
+      search: (previous) => ({ ...previous, hunk: next ? next.hunk + 1 : undefined, step: next?.step }),
+      replace: true,
+      resetScroll: false,
+      viewTransition: false,
+    });
+    if (next) announce(`Step ${next.step} of ${counts[next.hunk]}, hunk ${next.hunk + 1} of ${hunks.length}`);
+  }
+
+  function stepBy(direction: 1 | -1) {
+    if (hunks.length === 0) {
+      announce("No hunks to step through");
+      return;
+    }
+    const current = clampWalk(walkRef.current, counts);
+    if (!current) {
+      if (direction > 0) goTo({ hunk: Math.max(0, indexOfCurrent([...document.querySelectorAll(".hunk")])), step: 1 });
+      else announce("Not stepping. Press j to step through the changes.");
+    } else if (direction > 0) {
+      if (current.step < counts[current.hunk]) goTo({ hunk: current.hunk, step: current.step + 1 });
+      else if (current.hunk + 1 < hunks.length) goTo({ hunk: current.hunk + 1, step: 1 });
+      else announce("Last step");
+    } else if (current.step > 1) {
+      goTo({ hunk: current.hunk, step: current.step - 1 });
+    } else if (current.hunk > 0) {
+      goTo({ hunk: current.hunk - 1, step: counts[current.hunk - 1] });
+    } else {
+      announce("First step");
+    }
+  }
+
+  function moveHunk(direction: 1 | -1) {
+    const current = clampWalk(walkRef.current, counts);
+    if (current) goTo({ hunk: Math.min(hunks.length - 1, Math.max(0, current.hunk + direction)), step: 1 });
+    else moveTo(".hunk", direction, "Hunk", ".diff-scroll");
+  }
+
+  function leave() {
+    const current = clampWalk(walkRef.current, counts);
+    goTo(null);
+    announce("Left step mode");
+    requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(".hunk")[current?.hunk ?? 0]?.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true }));
+  }
+
+  function start() {
+    stepBy(1);
+    requestAnimationFrame(() => document.querySelector<HTMLElement>(".stepbar .next")?.focus());
+  }
 
   useShortcuts([
     { id: "file-previous", group: "Files", label: "Previous file", keys: ["{"], run: () => moveTo(".file", -1, "File", ".file-name") },
     { id: "file-next", group: "Files", label: "Next file", keys: ["}"], run: () => moveTo(".file", 1, "File", ".file-name") },
-    { id: "hunk-next", group: "Hunks", label: "Next hunk", keys: ["J"], run: () => moveTo(".hunk", 1, "Hunk", ".diff-scroll") },
-    { id: "hunk-previous", group: "Hunks", label: "Previous hunk", keys: ["K"], run: () => moveTo(".hunk", -1, "Hunk", ".diff-scroll") },
+    { id: "hunk-next", group: "Hunks", label: "Next hunk", keys: ["J"], run: () => moveHunk(1) },
+    { id: "hunk-previous", group: "Hunks", label: "Previous hunk", keys: ["K"], run: () => moveHunk(-1) },
+    { id: "step-next", group: "Steps", label: "Next step (starts stepping at the current hunk)", keys: ["j"], run: () => stepBy(1) },
+    { id: "step-previous", group: "Steps", label: "Previous step", keys: ["k"], run: () => stepBy(-1) },
+    ...(active ? [{ id: "step-leave", group: "Steps" as const, label: "Leave step mode", keys: ["Escape"], run: leave }] : []),
     { id: "refresh", group: "Refresh", label: "Refresh the changes", keys: ["R"], run: refresh },
   ]);
 
@@ -120,9 +201,16 @@ export function Review({ session }: { session: SessionDetail }) {
           )}
           {!isUncommitted && !commit && "Nothing to review yet"}
         </h3>
-        <button type="button" className="secondary" onClick={refresh} disabled={busy}>
-          {busy ? "Refreshing..." : "Refresh"}
-        </button>
+        <div className="review-actions">
+          {!active && hunks.length > 0 && (
+            <button type="button" className="secondary" onClick={start}>
+              Step through
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={refresh} disabled={busy}>
+            {busy ? "Refreshing..." : "Refresh"}
+          </button>
+        </div>
       </div>
 
       {!isUncommitted && !commit && (
@@ -153,13 +241,35 @@ export function Review({ session }: { session: SessionDetail }) {
           </div>
         ))}
 
+      {active && (
+        <div className="stepbar" role="group" aria-label="Step through the changes">
+          <span className="stepbar-progress">
+            Step {active.step} of {counts[active.hunk]} · Hunk {active.hunk + 1} of {hunks.length}
+          </span>
+          <span className="muted stepbar-where">
+            {hunks[active.hunk].file}, {rangeLabel(hunks[active.hunk])}
+          </span>
+          <span className="stepbar-buttons">
+            <button type="button" className="secondary" onClick={() => stepBy(-1)}>
+              Previous <kbd>k</kbd>
+            </button>
+            <button type="button" className="secondary next" onClick={() => stepBy(1)}>
+              Next <kbd>j</kbd>
+            </button>
+            <button type="button" className="secondary" onClick={leave}>
+              Done <kbd>Esc</kbd>
+            </button>
+          </span>
+        </div>
+      )}
+
       {files.map((file) => (
         <article className="file" key={file.file}>
           <h4 className="file-name" tabIndex={-1}>
             <code>{file.file}</code>
           </h4>
           {file.hunks.map((hunk) => (
-            <HunkView key={`${hunk.old_start}:${hunk.new_start}`} hunk={hunk} />
+            <HunkView key={`${hunk.old_start}:${hunk.new_start}`} hunk={hunk} stepping={active && hunks[active.hunk] === hunk ? active.step : undefined} />
           ))}
         </article>
       ))}
@@ -180,12 +290,21 @@ export function Review({ session }: { session: SessionDetail }) {
   );
 }
 
-function HunkView({ hunk }: { hunk: Hunk }) {
+function HunkView({ hunk, stepping }: { hunk: Hunk; stepping?: number }) {
   const headingId = useId();
   const label = rangeLabel(hunk);
+  const table = useRef<HTMLTableElement>(null);
+  const { stepOf } = useMemo(() => deriveSteps(hunk.lines), [hunk.lines]);
+
+  useEffect(() => {
+    const row = table.current?.querySelector("tr.current");
+    if (!row) return;
+    const { top, bottom } = row.getBoundingClientRect();
+    if (top < 96 || bottom > window.innerHeight - 96) row.scrollIntoView({ block: "center" });
+  }, [stepping]);
 
   return (
-    <div className="hunk">
+    <div className={`hunk${stepping === undefined ? "" : " stepping"}`}>
       <p className="hunk-head" id={headingId}>
         <span className="hunk-range">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
         <span className="add-text">+{hunk.added}</span>
@@ -194,19 +313,24 @@ function HunkView({ hunk }: { hunk: Hunk }) {
         {hunk.oversized && <span className="badge">oversized</span>}
       </p>
       <div className="diff-scroll" role="region" aria-label={`${hunk.file}, ${label}`} tabIndex={0}>
-        <table className="diff">
+        <table className="diff" ref={table}>
           <tbody>
-            {hunk.lines.map((line, index) => (
-              <tr className={line.kind} key={index}>
-                <td className="num">{line.old}</td>
-                <td className="num">{line.new}</td>
-                <td className="mark">
-                  <span aria-hidden="true">{line.kind === "add" ? "+" : line.kind === "remove" ? "−" : ""}</span>
-                  {line.kind !== "context" && <span className="sr-only">{line.kind === "add" ? "added" : "removed"}</span>}
-                </td>
-                <td className="code">{line.text}</td>
-              </tr>
-            ))}
+            {hunk.lines.map((line, index) => {
+              const row = rowInStep(line, stepOf[index], stepping);
+              if (!row) return null;
+              const changed = row.kind !== "context";
+              return (
+                <tr className={`${row.kind}${row.current ? " current" : ""}`} key={index}>
+                  <td className="num">{line.old}</td>
+                  <td className="num">{line.new}</td>
+                  <td className="mark">
+                    <span aria-hidden="true">{row.kind === "add" ? "+" : row.kind === "remove" ? "−" : ""}</span>
+                    {changed && <span className="sr-only">{row.kind === "add" ? "added" : "removed"}</span>}
+                  </td>
+                  <td className="code">{line.text}</td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

@@ -776,7 +776,7 @@ a.commit[aria-current] {
 }
 
 html {
-  scroll-padding-block-end: 4.5rem;
+  scroll-padding-block: 4.5rem;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -932,5 +932,57 @@ dialog::backdrop {
 @media (max-width: 40rem) {
   .hints ul {
     display: none;
+  }
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.hunk.stepping {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.stepbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-block: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+}
+
+.stepbar-progress {
+  font-weight: 600;
+}
+
+.stepbar-where {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.stepbar-buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.stepbar kbd {
+  margin-inline-start: 0.25rem;
+}
+
+@media (forced-colors: active) {
+  .hunk.stepping {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

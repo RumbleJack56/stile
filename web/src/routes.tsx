@@ -4,6 +4,7 @@ import { NewSession } from "./NewSession";
 import { watchNavigation } from "./Page";
 import { SessionPage } from "./SessionPage";
 import { Sessions } from "./Sessions";
+import { parseStepSearch, StepSearch } from "./steps";
 import { ErrorView, Home, NotFound, Pending, ProjectLayout, Shell } from "./Shell";
 
 const rootRoute = createRootRoute({ component: Shell });
@@ -44,8 +45,9 @@ const sessionsRoute = createRoute({
 const sessionRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "s/$sessionId",
-  validateSearch: (search: Record<string, unknown>): { commit?: string } => ({
+  validateSearch: (search: Record<string, unknown>): { commit?: string } & StepSearch => ({
     commit: typeof search.commit === "string" && search.commit !== "" ? search.commit : undefined,
+    ...parseStepSearch(search),
   }),
   loaderDeps: ({ search }) => ({ commit: search.commit }),
   loader: ({ params, deps }) => fetchSession(params.projectId, params.sessionId, deps.commit),

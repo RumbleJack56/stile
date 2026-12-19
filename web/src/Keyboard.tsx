@@ -1,13 +1,15 @@
 import { Fragment, useRef } from "react";
 import { groups, useKeyboard, useRegisteredShortcuts, useShortcuts } from "./keys";
 
+const keyNames: Record<string, string> = { Escape: "Esc" };
+
 function KeyCaps({ sequence }: { sequence: string }) {
   return (
     <span className="keycaps">
       {sequence.split(" ").map((key, index) => (
         <Fragment key={index}>
           {index > 0 && " then "}
-          <kbd>{key}</kbd>
+          <kbd>{keyNames[key] ?? key}</kbd>
         </Fragment>
       ))}
     </span>
