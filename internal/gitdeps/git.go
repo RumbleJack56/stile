@@ -61,23 +61,29 @@ func CurrentBranch(repoRoot string) (string, error) {
 	return strings.TrimSpace(string(output)), nil
 }
 
-func LoadOrCreateProjectID(repoRoot string) (string, error) {
+func ReadProjectID(repoRoot string) (string, error) {
 	output, err := exec.Command("git", "-C", repoRoot, "config", "--local", "--get", projectIDConfigKey).Output()
 	if err == nil {
-		if projectID := strings.TrimSpace(string(output)); projectID != "" {
-			return projectID, nil
-		}
+		return strings.TrimSpace(string(output)), nil
 	}
 	var exitErr *exec.ExitError
-	if err != nil && !(errors.As(err, &exitErr) && exitErr.ExitCode() == 1) {
-		return "", fmt.Errorf("reading %s from git config: %w", projectIDConfigKey, err)
+	if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 {
+		return "", nil
+	}
+	return "", fmt.Errorf("reading %s from git config: %w", projectIDConfigKey, err)
+}
+
+func LoadOrCreateProjectID(repoRoot string) (string, error) {
+	projectID, err := ReadProjectID(repoRoot)
+	if err != nil || projectID != "" {
+		return projectID, err
 	}
 
 	randomBytes := make([]byte, projectIDBytes)
 	if _, err := rand.Read(randomBytes); err != nil {
 		return "", err
 	}
-	projectID := hex.EncodeToString(randomBytes)
+	projectID = hex.EncodeToString(randomBytes)
 	if err := exec.Command("git", "-C", repoRoot, "config", "--local", projectIDConfigKey, projectID).Run(); err != nil {
 		return "", fmt.Errorf("saving %s to git config: %w", projectIDConfigKey, err)
 	}

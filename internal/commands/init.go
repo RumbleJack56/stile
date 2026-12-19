@@ -7,6 +7,8 @@ import (
 	"stile/internal/config"
 	"stile/internal/daemon"
 	"stile/internal/gitdeps"
+	"stile/internal/mcp"
+	"stile/internal/skills"
 )
 
 func Init(args []string) int {
@@ -44,6 +46,31 @@ func Init(args []string) int {
 		fmt.Printf("config:  %s already exists, left as is\n", config.FileName)
 	}
 
-	notImplemented("skills")
+	installed, err := skills.Install(repoRoot)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
+		return 1
+	}
+	for _, skill := range installed {
+		if skill.Written {
+			fmt.Printf("skills:  wrote %s\n", skill.Path)
+		} else {
+			fmt.Printf("skills:  %s already exists, left as is\n", skill.Path)
+		}
+	}
+
+	change, err := mcp.InstallConfig(repoRoot)
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
+		return 1
+	}
+	switch change {
+	case mcp.Created:
+		fmt.Printf("mcp:     wrote %s\n", mcp.ConfigFileName)
+	case mcp.Added:
+		fmt.Printf("mcp:     added the stile server to %s\n", mcp.ConfigFileName)
+	default:
+		fmt.Printf("mcp:     %s already has the stile server, left as is\n", mcp.ConfigFileName)
+	}
 	return 0
 }

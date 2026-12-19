@@ -45,7 +45,8 @@ func Serve() error {
 	})
 	projects := newRegistry()
 	mux.HandleFunc("POST /projects", projects.handleRegister)
-	mux.HandleFunc("GET /p/{id}", projects.handleProject)
+	mux.HandleFunc("GET /projects/{id}", projects.handleProjectJSON)
+	mux.HandleFunc("GET /p/{id}", projects.handleProjectPage)
 	server := &http.Server{Handler: mux}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

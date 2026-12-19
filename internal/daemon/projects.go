@@ -66,7 +66,7 @@ func (r *registry) handleRegister(w http.ResponseWriter, req *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (r *registry) handleProject(w http.ResponseWriter, req *http.Request) {
+func (r *registry) handleProjectPage(w http.ResponseWriter, req *http.Request) {
 	project, ok := r.get(req.PathValue("id"))
 	if !ok {
 		http.NotFound(w, req)
@@ -74,4 +74,14 @@ func (r *registry) handleProject(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	projectPage.Execute(w, project)
+}
+
+func (r *registry) handleProjectJSON(w http.ResponseWriter, req *http.Request) {
+	project, ok := r.get(req.PathValue("id"))
+	if !ok {
+		http.NotFound(w, req)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(project)
 }

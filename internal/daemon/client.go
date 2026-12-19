@@ -3,6 +3,7 @@ package daemon
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,22 @@ const (
 	pollInterval   = 50 * time.Millisecond
 	requestTimeout = time.Second
 )
+
+var (
+	ErrNotRunning      = errors.New("daemon is not running")
+	ErrProjectNotFound = errors.New("project is not registered with the daemon")
+)
+
+func Find() (Info, error) {
+	s, err := newState()
+	if err != nil {
+		return Info{}, err
+	}
+	if !s.running() {
+		return Info{}, ErrNotRunning
+	}
+	return s.info, nil
+}
 
 func EnsureRunning() (info Info, started bool, err error) {
 	s, err := newState()
@@ -58,6 +75,28 @@ func (i Info) Register(project Project) error {
 		return fmt.Errorf("daemon rejected the project: %s", resp.Status)
 	}
 	return nil
+}
+
+func (i Info) Project(id string) (Project, error) {
+	client := http.Client{Timeout: requestTimeout}
+	resp, err := client.Get("http://" + i.Addr() + "/projects/" + url.PathEscape(id))
+	if err != nil {
+		return Project{}, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode == http.StatusNotFound {
+		return Project{}, ErrProjectNotFound
+	}
+	if resp.StatusCode != http.StatusOK {
+		return Project{}, fmt.Errorf("daemon answered %s", resp.Status)
+	}
+
+	var project Project
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxRegisterBody)).Decode(&project); err != nil {
+		return Project{}, err
+	}
+	return project, nil
 }
 
 func (i Info) ProjectURL(id string) string {
