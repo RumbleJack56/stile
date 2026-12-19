@@ -111,3 +111,34 @@ Track and verify as each milestone hits these dependencies:
 - `claude plugin eval` in CI alongside `plugin/plugin_test.go`.
 - Sparse checkout optimization for worktree creation on very large monorepos (PRD §10.4).
 - Language-aware analysis, syntax highlighting (`@codemirror/lang-*`), and non-Claude harness adapters.
+
+---
+
+## 7. Build Log (Findings & Decisions Made While Building)
+
+### Wave 1 (2026-12-19): `schemas`, `wire`, `core/interfaces`, `testutil`, `plugin.Materialize`
+
+**Decisions (owner-approved architecture calls, applied):**
+- **A1: one owner for stored-status transitions.** `turn.Next` has no caller in the spec (line 4710), so the table lives next to `ReviewOutcome` in `internal/core/rules.go` as `core.Transition` + `core.NextStatus(from, t) (SubtaskStatus, bool)`, shared by the projector and the engine guards. Named `Transition` because `core.Trigger` already exists (harness turn triggers). `EffectiveStatus` and `Designed` are NOT in core: they stay for the later `turn` package. The Guard column of the spec table is the caller's job. `TxRestacked` from `approved` returns `ready_for_review`; the caller keeps `approved` when the hunk fingerprint set is unchanged (RS5). `TxHardDelete` from `planned` returns `("", true)` (row removed). `stale` is not a stored status, so `NextStatus(stale, ·)` is always false. `review.CarryHunks` must be derived from `core.CarryHunks`, not re-written (M2.1).
+- **A3: one "setup due" rule** (`ensureSetupCurrent`, spec 5817-5821): a failing setup is not re-run on every commit. `CommitSubtask` step 9 (3187) and `snapshot()` (4996) call it. Spec clarification, applies at M1.1.
+- **`TurnRequest` fields:** Part II (line 709) and the driver (7147) carry `TurnTimeout time.Duration` (`turn_timeout`) and `BudgetUSD float64` (`budget_usd`); §02 (1747) omits them. Followed Part II. Field order matches neither section exactly (new fields appended after `Sandbox`); JSON is unaffected.
+- **`testutil` API (parent-defined, the spec names only the package):** `RepoRoot()` (walks up from the cwd to the `module stile` go.mod, so it also works under `-trimpath`), `GitEnv()`, `Git(t, dir, args...)`, `NewRepoFromFI(t, recipe)`. `GitEnv` is an allowlist (PATH plus fixed identity/locale), not `os.Environ()`, so inherited `GIT_DIR` and similar cannot leak into test repos; `GIT_CONFIG_GLOBAL=/dev/null` (spec says "an empty file"), `HOME=/nonexistent`.
+- **Dependency:** `github.com/google/jsonschema-go v0.4.3` added to `go.mod` as `// indirect` (the version go-sdk v1.9.1 requires). Never run `go mod tidy` until the importing code exists.
+
+**Spec ambiguities hit (resolve before the milestone that depends on them):**
+- **§05 open item 2 (line 4530) vs RS1, for M2.3 kickoff:** RS1 says refs first, then one append; §04 `commitView` appends first, then rolls refs forward. One must change. Default is RS1, which means re-deriving the crash-point table (3766-3781). Raise with the owner before any publisher is written.
+- Spec 4707-4708 lists the transition constants without `TxRestacked`, but the table (4729) uses it. Added.
+- B1 (`snapshot()` fold into `turn`, `stale`+`turn` merge) is decided at M2.2 kickoff; B2 (rule-write transaction into `rules`) at M5.1.
+
+**Codegen findings:**
+- `go generate ./internal/wire` prints 11 "Multiple types map to the name X" warnings (ItemID, HunkID, HunkKind, HunkStatus, ProjectID, ReviewID, SessionID, SubtaskID, SubtaskStatus, ThreadID, ThreadStatus). Output has no `_1` identifiers, each name is declared once, and it is byte-identical across runs. The warning reproduces with `common.schema.json` alone; exact generator trigger (`pkg/generator/output.go`, `uniqueTypeName`) not isolated. Noise unless the output ever changes.
+- Generated structs tag 9 **optional** list fields `omitempty,omitzero` (`Action.subtask_ids`, `ConfigSource.warnings`, `ApplyPreviewIn.subtask_ids`, `AskIn.options`, `QueryEventsIn.categories/sessions/tags/types`, `SubmitForReviewIn.subtask_ids`). An empty optional list is therefore omitted, not `[]`; `Normalize` cannot change that. No **required** array carries an omit tag (verified for all 14 tested response types); `TestNormalizeNoNullArrays` now fails if one ever does.
+
+**Known gaps accepted for now (found by the independent audits, not fixed):**
+- `TestNormalizeNoNullArrays` checks the schema's top-level `required` keys, not full JSON Schema validation (spec 10638): full validation needs `jsonschema-go` as a direct dependency (parent `go get` when the validator is first needed, together with `TestCoreMatchesSchema`).
+- `wire.Normalize` documents that its argument must be acyclic; it does not walk unexported embedded structs or `reflect.Array` (the generated types have neither).
+- `schemas` enum tests cover the 23 enum `$defs` in both directions against `internal/core/types.go`. Not covered: `core.EventType`, `core.ErrCode`, and the inline enums in `agent/reply_thread.in.json`, `api/SessionDetail.json`, `api/Settings.json`, `api/OpenProjectOut.json`.
+- `plugin.Materialize`: concurrent calls on one root can fail (the daemon lock serialises them in production, spec 1162/1167); an extra empty directory inside a version dir is not detected (spec says "regular files", 10276); a crash between `MkdirTemp` and `Rename` leaves `.tmp-*` directories nothing removes. Revisit in M6 (`stile doctor` / retention).
+- `testutil` fixture determinism across git versions stays UNVERIFIED (spec §14.9; see section 4).
+
+**Open follow-ups from this wave:** `TestCoreMatchesSchema` (needs `wire.Normalize` + `jsonschema-go`); the `mcp.AddTool` registration clause of `TestAgentToolsBundle` (needs go-sdk in `go.mod`, parent `go get` before Wave 3).

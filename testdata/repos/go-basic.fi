@@ -1,0 +1,32 @@
+blob
+mark :1
+data 34
+module example.com/basic
+
+go 1.22
+blob
+mark :2
+data 73
+package main
+
+import "fmt"
+
+func main() {
+	fmt.Println(greet("world"))
+}
+blob
+mark :3
+data 74
+package main
+
+func greet(name string) string {
+	return "hello, " + name
+}
+commit refs/heads/main
+author Stile Test <test@example.com> 1700000000 +0000
+committer Stile Test <test@example.com> 1700000000 +0000
+data 28
+Add small Go module fixture
+M 100644 :1 go.mod
+M 100644 :2 main.go
+M 100644 :3 util.go

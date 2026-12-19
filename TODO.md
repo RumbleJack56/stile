@@ -38,17 +38,17 @@
   - [ ] Author `schemas/common.schema.json` (Draft 2020-12 `$defs`: IDs with ULID prefix regexes, enums matching §02, shared records including `RuleFile`, `Problem`, `AnnotationIn`, `StatusStaleMark`, `StatusThread`, `StepHunk`, `DiffHunk`, `TreeNode`, `PlanMetrics`, `PlanNode`, `PlanOp`, `Stats*`, `ConfigSource`, `ActiveConfig`)
   - [ ] Author all 19 pairs in `schemas/agent/<tool>.{in,out}.json` (`get_status`, `get_review`, `set_tier`, `set_research_brief`, `upsert_subtask`, `delete_subtask`, `post_plan_review`, `request_plan_review`, `begin_subtask`, `begin_revision`, `commit_subtask`, `annotate_hunks`, `submit_for_review`, `reply_thread`, `ask`, `apply_rule_change`, `query_events`, `get_check_results`, `propose_config`)
   - [ ] Author `schemas/api/*.json` (M0/shared types: `HealthOut`, `AuthCodeOut`, `AuthExchangeIn/Out`, `Caller`, `ErrorBody`, `OKOut`, `OpenProjectIn/Out`, `CreateSessionIn`, `SessionDetail`, etc.)
-  - [ ] Implement `schemas/embed.go` (`AgentTool(name)` rewriting `../common.schema.json#/$defs/X` -> `#/$defs/X`, stripping `goJSONSchema`)
-  - [ ] Implement `schemas/schemas_test.go` (`TestAgentToolsBundle`, `TestSchemaEnumsMatchCore`, `TestCoreMatchesSchema`)
-  - [ ] Implement `internal/wire/generate.go`, `alias.go`, `normalize.go` (`Normalize` deep-copy turning nil slices/maps into empty except `[]byte`, `json.RawMessage`, `replacement`, `base`) and run `go generate ./internal/wire`
-  - [ ] Write `internal/wire` tests (`TestNormalizeNoNullArrays`, `TestNormalizeKeepsReplacementNil`, `TestNormalizeDoesNotMutate`)
+  - [x] Implement `schemas/embed.go` (`AgentTool(name)` rewriting `../common.schema.json#/$defs/X` -> `#/$defs/X`, stripping `goJSONSchema`)
+  - [ ] Implement `schemas/schemas_test.go` (`TestAgentToolsBundle`, `TestSchemaEnumsMatchCore`, `TestCoreMatchesSchema`) — _status: first two done (plus `TestSchemaEnumsCoverEveryCoreConstant`); `TestCoreMatchesSchema` and the `mcp.AddTool` clause of `TestAgentToolsBundle` still open (need `wire.Normalize` + jsonschema-go, and go-sdk in go.mod)_
+  - [x] Implement `internal/wire/generate.go`, `alias.go`, `normalize.go` (`Normalize` deep-copy turning nil slices/maps into empty except `[]byte`, `json.RawMessage`, `replacement`, `base`) and run `go generate ./internal/wire`
+  - [x] Write `internal/wire` tests (`TestNormalizeNoNullArrays`, `TestNormalizeKeepsReplacementNil`, `TestNormalizeDoesNotMutate`)
 - [ ] **M0.2 Core Types (`internal/core/`)**
   - [ ] `internal/core/ids.go`: prefixed ULIDs (`s_`, `st_`, `rev_`, `h_`, `th_`, `rv_`, `it_`, `dr_`, `cp_`, `rc_`, `ck_`) and `NewID`
   - [ ] `internal/core/errors.go`: `ErrCode`, `Error`, `E`, `Wrap`, `ErrHarnessNoInit`
   - [ ] `internal/core/types.go`: all domain structs (`Project`, `Session`, `Subtask`, `Revision`, `Hunk`, `StepPart`, `Step`, `Anchor`, `Item`, `HunkDecision`, `Draft`, `Review`, `Thread`, `ThreadItem`, `Directive`, `StaleMark`, `CheckResult`, `CheckRecord`, `ResearchRule`, `Finding`, `PlanReview`, `Annotation`, `RuleChange`, `Proposal`, `RawEntry`, `Action`, `RefUpdate`, `Identity`, `LineRange`, `TreeEntry`) and enums
   - [ ] `internal/core/rules.go`: pure helpers (`IsBlocking`, `HasCommit`, `ReviewOutcome`, `EventTags`)
   - [ ] `internal/core/events.go` & `internal/core/payloads.go`: `Event`, `EventFilter`, `EventType`, `SSEType`, and all §6 event payload structs
-  - [ ] `internal/core/interfaces.go`: `Publisher`, `Adapter`, `Turn`, `TurnRequest`, `AgentEvent`, `TurnResult`
+  - [x] `internal/core/interfaces.go`: `Publisher`, `Adapter`, `Turn`, `TurnRequest`, `AgentEvent`, `TurnResult` (also holds the stored-status transition table `core.NextStatus`/`core.Transition`, relocated from `turn.Next`; see backlog A1)
 - [ ] **M0.3 Ledger & Engine Core (`internal/ledger/`, `internal/engine/`)**
   - [ ] `internal/ledger/frame.go`: JSONL framing, scan, torn last-line truncation on load (`TestScanTornLastLine`)
   - [ ] `internal/ledger/log.go`: atomic `Append` with fsync (`TestAppendBatchIsOneWrite`, `TestAppendRollsBackShortWrite`)
@@ -83,9 +83,9 @@
   - [ ] `cmd/stile/`: `main.go`, `cli_common.go`, `cli_open.go` (`stile open`), `cli_session.go` (`stile new`, `stile sessions`, `stile show`), `cli_serve.go` (`stile serve`, `stile mcp`, `stile version`)
 - [ ] **M0.7 Plugin Draft, Fixtures, CI & M0 Integration Test**
   - [ ] `plugin/.claude-plugin/plugin.json` (no `.mcp.json`, no `hooks/`)
-  - [ ] `plugin/embed.go` (`Materialize` + 12-char `skill_version` SHA-256, tamper repair, symlink safety)
+  - [x] `plugin/embed.go` (`Materialize` + 12-char `skill_version` SHA-256, tamper repair, symlink safety)
   - [ ] `plugin/agents/implementer.md` and M0 `plugin/skills/stile-protocol/SKILL.md`
-  - [ ] `internal/testutil/` standard-library fixture helpers + `testdata/repos/go-basic.fi`, `testdata/restack/{clean,no-op}/`, `testdata/fakeharness/main.go` + `scripts/review-loop.json`
+  - [ ] `internal/testutil/` standard-library fixture helpers + `testdata/repos/go-basic.fi`, `testdata/restack/{clean,no-op}/`, `testdata/fakeharness/main.go` + `scripts/review-loop.json` — _status: `internal/testutil` and `go-basic.fi` done; restack fixtures and fakeharness open (Wave 5)_
   - [ ] `.github/workflows/ci.yml` (`go` job) + `TestGitignoreKeepsGitkeep` + `TestEmbedCompilesWithPlaceholder`
   - [ ] `TestM0FakeHarnessProducesAnnotatedSubtasks` (`//go:build integration`)
 

@@ -167,3 +167,99 @@ func ReviewOutcome(rv Review, st SubtaskID, cur SubtaskStatus, hunks []Hunk) Sub
 	}
 	return cur
 }
+
+// Transition names a stored-status transition. Triggers that a harness turn raises
+// (core.Trigger) are a different concept.
+type Transition string
+
+const (
+	TxBegin          Transition = "begin"
+	TxBeginRevision  Transition = "begin_revision"
+	TxReady          Transition = "ready"
+	TxFirstReviewed  Transition = "first_reviewed"
+	TxApprove        Transition = "approve"
+	TxRequestChanges Transition = "request_changes"
+	TxCommentOnly    Transition = "comment_only"
+	TxHumanRevision  Transition = "human_revision"
+	TxRestacked      Transition = "restacked"
+	TxApplied        Transition = "applied"
+	TxDrop           Transition = "drop"
+	TxHardDelete     Transition = "hard_delete"
+)
+
+// stored-status transition table: transition -> from -> to. Stored status never holds stale.
+var transitions = map[Transition]map[SubtaskStatus]SubtaskStatus{
+	TxBegin: {
+		SubtaskStatusPlanned:   SubtaskStatusDesigning,
+		SubtaskStatusDesigning: SubtaskStatusDesigning,
+	},
+	TxBeginRevision: {
+		SubtaskStatusDesigning:        SubtaskStatusDesigning,
+		SubtaskStatusReadyForReview:   SubtaskStatusDesigning,
+		SubtaskStatusInReview:         SubtaskStatusDesigning,
+		SubtaskStatusChangesRequested: SubtaskStatusDesigning,
+		SubtaskStatusApproved:         SubtaskStatusDesigning,
+	},
+	TxReady: {
+		SubtaskStatusDesigning: SubtaskStatusReadyForReview,
+	},
+	TxFirstReviewed: {
+		SubtaskStatusReadyForReview: SubtaskStatusInReview,
+	},
+	TxApprove: {
+		SubtaskStatusReadyForReview:   SubtaskStatusApproved,
+		SubtaskStatusInReview:         SubtaskStatusApproved,
+		SubtaskStatusChangesRequested: SubtaskStatusApproved,
+		SubtaskStatusApproved:         SubtaskStatusApproved,
+	},
+	TxRequestChanges: {
+		SubtaskStatusReadyForReview:   SubtaskStatusChangesRequested,
+		SubtaskStatusInReview:         SubtaskStatusChangesRequested,
+		SubtaskStatusChangesRequested: SubtaskStatusChangesRequested,
+		SubtaskStatusApproved:         SubtaskStatusChangesRequested,
+	},
+	TxCommentOnly: {
+		SubtaskStatusReadyForReview:   SubtaskStatusInReview,
+		SubtaskStatusInReview:         SubtaskStatusInReview,
+		SubtaskStatusChangesRequested: SubtaskStatusInReview,
+		SubtaskStatusApproved:         SubtaskStatusInReview,
+	},
+	TxHumanRevision: {
+		SubtaskStatusDesigning:        SubtaskStatusInReview,
+		SubtaskStatusReadyForReview:   SubtaskStatusInReview,
+		SubtaskStatusInReview:         SubtaskStatusInReview,
+		SubtaskStatusChangesRequested: SubtaskStatusInReview,
+		SubtaskStatusApproved:         SubtaskStatusInReview,
+	},
+	// The restacked approved subtask stays approved when its hunk fingerprint set is unchanged (RS5); the caller decides.
+	TxRestacked: {
+		SubtaskStatusApproved: SubtaskStatusReadyForReview,
+	},
+	TxApplied: {
+		SubtaskStatusApproved: SubtaskStatusApplied,
+	},
+	TxDrop: {
+		SubtaskStatusPlanned:          SubtaskStatusDropped,
+		SubtaskStatusDesigning:        SubtaskStatusDropped,
+		SubtaskStatusReadyForReview:   SubtaskStatusDropped,
+		SubtaskStatusInReview:         SubtaskStatusDropped,
+		SubtaskStatusChangesRequested: SubtaskStatusDropped,
+		SubtaskStatusApproved:         SubtaskStatusDropped,
+	},
+	// Removes the row; the caller checks that no active dependents exist.
+	TxHardDelete: {
+		SubtaskStatusPlanned: "",
+	},
+}
+
+// NextStatus returns the stored status after applying t to from. ok is false when the
+// transition is illegal from that status. The empty status with ok true (TxHardDelete from
+// planned) means the subtask row is removed.
+//
+// NextStatus checks only the status table. The Guard column of the spec table is checked
+// by the caller: for example, TxRestacked returns ready_for_review here, and the caller keeps
+// the subtask approved when the hunk fingerprint set is unchanged.
+func NextStatus(from SubtaskStatus, t Transition) (SubtaskStatus, bool) {
+	to, ok := transitions[t][from]
+	return to, ok
+}
