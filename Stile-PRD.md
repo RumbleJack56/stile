@@ -260,6 +260,8 @@ Review by moving through a change one very small segment at a time, forward or b
 - R8.5 Keys are configurable in `[keys]`. Browser-reserved combinations (Ctrl/Cmd+T, W, N, L, R, Tab) are never bound.
 - R8.6 Per-hunk approve and request-changes are draft items. They take effect on submit (F10).
 
+Built so far (R8.1 to R8.4, not R8.5's `[keys]` config): a registry that drives both the handlers and the hints, the hint bar, the `?` overlay (a native dialog), `[` `]` for commits, `{` `}` for files, `J` `K` for hunks, `Shift+R` for refresh (the table's `r` stays request changes) and `g s`; single keys are inert while typing, while a modal is open and with Ctrl, Meta or Alt held. Commits stand in for subtasks, and `]` goes to a newer commit.
+
 ### F9. Motion and responsive layout
 
 Motion

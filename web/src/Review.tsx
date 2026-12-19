@@ -1,7 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
 import { Hunk, SessionDetail } from "./api";
+import { announce } from "./Announcer";
 import { SizeCounts } from "./Commits";
+import { useShortcuts } from "./keys";
 
 const recommendedCommitLines = 250;
 
@@ -33,38 +35,57 @@ export function viewLabel(session: SessionDetail): string {
   return "No commits yet";
 }
 
-function RefreshButton() {
+function useRefresh() {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
 
   async function refresh() {
     setBusy(true);
-    setMessage("");
     try {
       await router.invalidate();
-      setMessage("Refreshed");
+      announce("Refreshed");
     } finally {
       setBusy(false);
     }
   }
 
-  return (
-    <>
-      <button type="button" className="secondary" onClick={refresh} disabled={busy}>
-        {busy ? "Refreshing..." : "Refresh"}
-      </button>
-      <span role="status" className="sr-only">
-        {message}
-      </span>
-    </>
-  );
+  return { busy, refresh };
+}
+
+const scrolledPastPixels = 24;
+
+function indexOfCurrent(elements: Element[]): number {
+  const focused = elements.findIndex((element) => element.contains(document.activeElement));
+  if (focused !== -1) return focused;
+  return elements.reduce((current, element, index) => (element.getBoundingClientRect().top <= scrolledPastPixels ? index : current), -1);
+}
+
+function moveTo(selector: string, direction: 1 | -1, noun: string, focusSelector: string) {
+  const elements = [...document.querySelectorAll<HTMLElement>(selector)];
+  if (elements.length === 0) {
+    announce(`No ${noun.toLowerCase()}s to move through`);
+    return;
+  }
+  const position = Math.min(elements.length - 1, Math.max(0, indexOfCurrent(elements) + direction));
+  const target = elements[position];
+  target.querySelector<HTMLElement>(focusSelector)?.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+  announce(`${noun} ${position + 1} of ${elements.length}`);
 }
 
 export function Review({ session }: { session: SessionDetail }) {
   const { commit, hunks, unshown, selected } = session;
   const previousSelected = useRef(selected);
   const section = useRef<HTMLElement>(null);
+  const { busy, refresh } = useRefresh();
+
+  useShortcuts([
+    { id: "file-previous", group: "Files", label: "Previous file", keys: ["{"], run: () => moveTo(".file", -1, "File", ".file-name") },
+    { id: "file-next", group: "Files", label: "Next file", keys: ["}"], run: () => moveTo(".file", 1, "File", ".file-name") },
+    { id: "hunk-next", group: "Hunks", label: "Next hunk", keys: ["J"], run: () => moveTo(".hunk", 1, "Hunk", ".diff-scroll") },
+    { id: "hunk-previous", group: "Hunks", label: "Previous hunk", keys: ["K"], run: () => moveTo(".hunk", -1, "Hunk", ".diff-scroll") },
+    { id: "refresh", group: "Refresh", label: "Refresh the changes", keys: ["R"], run: refresh },
+  ]);
 
   useEffect(() => {
     if (previousSelected.current !== selected) {
@@ -87,7 +108,7 @@ export function Review({ session }: { session: SessionDetail }) {
   return (
     <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby="review-title">
       <div className="review-head">
-        <h3 id="review-title">
+        <h3 id="review-title" tabIndex={-1}>
           {isUncommitted && "Uncommitted changes"}
           {commit && (
             <>
@@ -99,7 +120,9 @@ export function Review({ session }: { session: SessionDetail }) {
           )}
           {!isUncommitted && !commit && "Nothing to review yet"}
         </h3>
-        <RefreshButton />
+        <button type="button" className="secondary" onClick={refresh} disabled={busy}>
+          {busy ? "Refreshing..." : "Refresh"}
+        </button>
       </div>
 
       {!isUncommitted && !commit && (
@@ -132,7 +155,7 @@ export function Review({ session }: { session: SessionDetail }) {
 
       {files.map((file) => (
         <article className="file" key={file.file}>
-          <h4 className="file-name">
+          <h4 className="file-name" tabIndex={-1}>
             <code>{file.file}</code>
           </h4>
           {file.hunks.map((hunk) => (

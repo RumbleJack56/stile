@@ -1,5 +1,8 @@
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
+import { useRef } from "react";
 import { SessionDetail } from "./api";
+import { announce } from "./Announcer";
+import { useShortcuts } from "./keys";
 
 export function SizeCounts({ added, removed }: { added: number; removed: number }) {
   return (
@@ -16,10 +19,42 @@ function skipToDiff(event: React.MouseEvent) {
 
 export function Commits({ projectId, session }: { projectId: string; session: SessionDetail }) {
   const { uncommitted, commits, selected } = session;
+  const navigate = useNavigate();
+  const nav = useRef<HTMLElement>(null);
+  const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(uncommitted.error ? [] : ["uncommitted"])];
+
+  async function showNeighbour(direction: 1 | -1) {
+    const position = oldestFirst.indexOf(selected) + direction;
+    if (position < 0 || position >= oldestFirst.length) {
+      announce(direction > 0 ? "Already at the newest" : "Already at the oldest commit");
+      return;
+    }
+    const target = oldestFirst[position];
+    const focusInList = nav.current?.contains(document.activeElement) ?? false;
+    await navigate({
+      to: "/p/$projectId/s/$sessionId",
+      params: { projectId, sessionId: session.id },
+      search: { commit: target },
+      resetScroll: false,
+      viewTransition: false,
+    });
+    requestAnimationFrame(() => {
+      const next = focusInList ? document.querySelector<HTMLElement>(".commits a[aria-current]") : document.getElementById("review-title");
+      next?.focus({ preventScroll: true });
+    });
+    const subject = target === "uncommitted" ? "Uncommitted changes" : `Commit ${target.slice(0, 7)}: ${commits.find((commit) => commit.id === target)?.subject}`;
+    announce(`${subject}, ${position + 1} of ${oldestFirst.length}`);
+  }
+
+  useShortcuts([
+    { id: "commit-previous", group: "Commits", label: "Previous commit (older)", keys: ["["], run: () => showNeighbour(-1) },
+    { id: "commit-next", group: "Commits", label: "Next commit (newer, then the uncommitted changes)", keys: ["]"], run: () => showNeighbour(1) },
+  ]);
+
   const uncommittedClass = `commit ${uncommitted.large ? "large" : "normal"}${uncommitted.files === 0 ? " idle" : ""}`;
 
   return (
-    <nav className="commits" aria-labelledby="commits-title">
+    <nav className="commits" aria-labelledby="commits-title" ref={nav}>
       <h3 id="commits-title">Commits</h3>
       <a className="skip-inline" href="#diff" onClick={skipToDiff}>
         Skip to the diff

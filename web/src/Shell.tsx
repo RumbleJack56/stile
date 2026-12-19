@@ -1,7 +1,10 @@
-import { ErrorComponentProps, Link, Outlet, useLocation } from "@tanstack/react-router";
+import { ErrorComponentProps, Link, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { Project } from "./api";
+import { Announcer } from "./Announcer";
 import logoUrl from "./assets/logo.webp";
 import markUrl from "./assets/mark.webp";
+import { Keyboard } from "./Keyboard";
+import { useShortcuts } from "./keys";
 import { useDocumentTitle } from "./Page";
 
 function skipToMain(event: React.MouseEvent) {
@@ -16,6 +19,7 @@ export function Shell() {
       <a className="skip" href="#main" onClick={skipToMain}>
         Skip to content
       </a>
+      <Announcer />
       <main id="main" tabIndex={-1}>
         {!atHome && (
           <p className="brand">
@@ -25,6 +29,7 @@ export function Shell() {
         )}
         <Outlet />
       </main>
+      <Keyboard />
     </>
   );
 }
@@ -44,6 +49,16 @@ export function Home() {
 
 export function ProjectLayout({ project }: { project: Project }) {
   const inSession = useLocation({ select: (location) => location.pathname.startsWith(`/p/${project.id}/s/`) });
+  const navigate = useNavigate();
+  useShortcuts([
+    {
+      id: "sessions",
+      group: "Sessions",
+      label: "Go to the sessions page",
+      keys: ["g s"],
+      run: () => navigate({ to: "/p/$projectId/sessions", params: { projectId: project.id } }),
+    },
+  ]);
 
   return (
     <>

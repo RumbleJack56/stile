@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { announce } from "./Announcer";
 
 type CopyState = "idle" | "copied" | "failed";
 
@@ -10,9 +11,10 @@ export function CopyButton({ text }: { text: string }) {
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  function show(next: CopyState) {
+  function show(next: "copied" | "failed") {
     clearTimeout(timer.current);
     setState(next);
+    announce(messages[next]);
     timer.current = window.setTimeout(() => setState("idle"), 1800);
   }
 
@@ -24,15 +26,9 @@ export function CopyButton({ text }: { text: string }) {
     );
   }
 
-  const message = state === "idle" ? "" : messages[state];
   return (
-    <>
-      <button type="button" className="secondary" onClick={copy}>
-        {message || "Copy"}
-      </button>
-      <span className="sr-only" role="status">
-        {message}
-      </span>
-    </>
+    <button type="button" className="secondary" onClick={copy}>
+      {state === "idle" ? "Copy" : messages[state]}
+    </button>
   );
 }
