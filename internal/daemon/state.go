@@ -25,16 +25,31 @@ type state struct {
 	info     Info
 }
 
-func newState() (*state, error) {
-	dir := os.Getenv("XDG_STATE_HOME")
-	if dir == "" {
+func stileDir(envName, homeRelative string) (string, error) {
+	base := os.Getenv(envName)
+	if base == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return nil, err
+			return "", err
 		}
-		dir = filepath.Join(home, ".local", "state")
+		base = filepath.Join(home, filepath.FromSlash(homeRelative))
 	}
-	dir = filepath.Join(dir, "stile")
+	return filepath.Join(base, "stile"), nil
+}
+
+func projectsDir() (string, error) {
+	dir, err := stileDir("XDG_DATA_HOME", ".local/share")
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "projects"), nil
+}
+
+func newState() (*state, error) {
+	dir, err := stileDir("XDG_STATE_HOME", ".local/state")
+	if err != nil {
+		return nil, err
+	}
 
 	return &state{
 		dir:      dir,

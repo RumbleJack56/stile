@@ -27,6 +27,11 @@ func Serve() error {
 		return fmt.Errorf("already running on %s (pid %d)", s.info.Addr(), s.info.PID)
 	}
 
+	dir, err := projectsDir()
+	if err != nil {
+		return err
+	}
+
 	listener, err := net.Listen("tcp", host+":0")
 	if err != nil {
 		return err
@@ -43,7 +48,7 @@ func Serve() error {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, healthBody)
 	})
-	projects := newRegistry()
+	projects := &projectStore{dir: dir}
 	mux.HandleFunc("POST /projects", projects.handleRegister)
 	mux.HandleFunc("GET /projects/{id}", projects.handleProjectJSON)
 	mux.HandleFunc("GET /p/{id}", projects.handleProjectPage)

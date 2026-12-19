@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strings"
 	"syscall"
 	"time"
 )
@@ -72,7 +73,8 @@ func (i Info) Register(project Project) error {
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusNoContent {
-		return fmt.Errorf("daemon rejected the project: %s", resp.Status)
+		reason, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return fmt.Errorf("daemon rejected the project: %s: %s", resp.Status, strings.TrimSpace(string(reason)))
 	}
 	return nil
 }
