@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html/template"
 	"io/fs"
 	"log"
 	"mime"
@@ -24,20 +23,6 @@ var (
 	projectIDPattern    = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$`)
 	errInvalidProjectID = errors.New("project id must be letters, digits, '.', '_' or '-', at most 64 characters, starting with a letter or digit")
 )
-
-var projectPage = template.Must(template.New("project").Parse(`<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<title>{{.Name}} - stile</title>
-</head>
-<body>
-<h1>{{.Name}}</h1>
-<p>{{.Path}}</p>
-<p>project id: {{.ID}}</p>
-</body>
-</html>
-`))
 
 type Project struct {
 	ID   string `json:"id"`
@@ -137,16 +122,7 @@ func (s *projectStore) handleRegister(w http.ResponseWriter, req *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (s *projectStore) handleProjectPage(w http.ResponseWriter, req *http.Request) {
-	project, ok := s.projectFor(w, req)
-	if !ok {
-		return
-	}
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	projectPage.Execute(w, project)
-}
-
-func (s *projectStore) handleProjectJSON(w http.ResponseWriter, req *http.Request) {
+func (s *projectStore) handleProject(w http.ResponseWriter, req *http.Request) {
 	project, ok := s.projectFor(w, req)
 	if !ok {
 		return

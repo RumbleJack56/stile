@@ -11,6 +11,8 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+
+	"stile/web"
 )
 
 const (
@@ -49,9 +51,14 @@ func Serve() error {
 		fmt.Fprint(w, healthBody)
 	})
 	projects := &projectStore{dir: dir}
-	mux.HandleFunc("POST /projects", projects.handleRegister)
-	mux.HandleFunc("GET /projects/{id}", projects.handleProjectJSON)
-	mux.HandleFunc("GET /p/{id}", projects.handleProjectPage)
+	mux.HandleFunc("POST /api/projects", projects.handleRegister)
+	mux.HandleFunc("GET /api/projects/{id}", projects.handleProject)
+
+	uiFiles, err := web.Dist()
+	if err != nil {
+		return err
+	}
+	mux.Handle("GET /", uiHandler(uiFiles))
 	server := &http.Server{Handler: mux}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

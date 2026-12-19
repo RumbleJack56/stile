@@ -66,7 +66,7 @@ func (i Info) Register(project Project) error {
 	}
 
 	client := http.Client{Timeout: requestTimeout}
-	resp, err := client.Post("http://"+i.Addr()+"/projects", "application/json", bytes.NewReader(body))
+	resp, err := client.Post("http://"+i.Addr()+"/api/projects", "application/json", bytes.NewReader(body))
 	if err != nil {
 		return err
 	}
@@ -81,7 +81,7 @@ func (i Info) Register(project Project) error {
 
 func (i Info) Project(id string) (Project, error) {
 	client := http.Client{Timeout: requestTimeout}
-	resp, err := client.Get("http://" + i.Addr() + "/projects/" + url.PathEscape(id))
+	resp, err := client.Get("http://" + i.Addr() + "/api/projects/" + url.PathEscape(id))
 	if err != nil {
 		return Project{}, err
 	}

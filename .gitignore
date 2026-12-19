@@ -3,3 +3,6 @@
 .claude/.cc-writes/
 .claude/settings.local.json
 /stile
+/web/node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
