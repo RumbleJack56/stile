@@ -1,9 +1,12 @@
 package daemon
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"syscall"
@@ -11,9 +14,9 @@ import (
 )
 
 const (
-	startTimeout  = 3 * time.Second
-	pollInterval  = 50 * time.Millisecond
-	healthTimeout = time.Second
+	startTimeout   = 3 * time.Second
+	pollInterval   = 50 * time.Millisecond
+	requestTimeout = time.Second
 )
 
 func EnsureRunning() (info Info, started bool, err error) {
@@ -38,12 +41,35 @@ func EnsureRunning() (info Info, started bool, err error) {
 	return Info{}, false, fmt.Errorf("daemon did not start within %s (see %s)", startTimeout, s.logPath)
 }
 
+func (i Info) Register(project Project) error {
+	body, err := json.Marshal(project)
+	if err != nil {
+		return err
+	}
+
+	client := http.Client{Timeout: requestTimeout}
+	resp, err := client.Post("http://"+i.Addr()+"/projects", "application/json", bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusNoContent {
+		return fmt.Errorf("daemon rejected the project: %s", resp.Status)
+	}
+	return nil
+}
+
+func (i Info) ProjectURL(id string) string {
+	return "http://" + i.Addr() + "/p/" + url.PathEscape(id)
+}
+
 func (s *state) running() bool {
 	if err := s.read(); err != nil {
 		return false
 	}
 
-	client := http.Client{Timeout: healthTimeout}
+	client := http.Client{Timeout: requestTimeout}
 	resp, err := client.Get("http://" + s.info.Addr() + "/health")
 	if err != nil {
 		return false

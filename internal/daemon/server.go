@@ -43,6 +43,9 @@ func Serve() error {
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, healthBody)
 	})
+	projects := newRegistry()
+	mux.HandleFunc("POST /projects", projects.handleRegister)
+	mux.HandleFunc("GET /p/{id}", projects.handleProject)
 	server := &http.Server{Handler: mux}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
