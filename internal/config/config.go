@@ -4,14 +4,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-
-	"stile/internal/gitdeps"
 )
 
-const (
-	FileName          = "stile.toml"
-	defaultBaseBranch = "main"
-)
+const FileName = "stile.toml"
 
 func WriteDefault(repoRoot string) (written bool, err error) {
 	path := filepath.Join(repoRoot, FileName)
@@ -19,12 +14,7 @@ func WriteDefault(repoRoot string) (written bool, err error) {
 		return false, nil
 	}
 
-	baseBranch := defaultBaseBranch
-	if currentBranch, err := gitdeps.CurrentBranch(repoRoot); err == nil {
-		baseBranch = currentBranch
-	}
-
-	content := fmt.Sprintf("[project]\nname = %q\nbase_branch = %q\n", filepath.Base(repoRoot), baseBranch)
+	content := fmt.Sprintf("[project]\nname = %q\n", filepath.Base(repoRoot))
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return false, err
 	}

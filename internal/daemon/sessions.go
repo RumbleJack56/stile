@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -12,7 +13,9 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"time"
 
 	"stile/internal/gitdeps"
 )
@@ -31,11 +34,12 @@ var (
 )
 
 type Session struct {
-	ID         string `json:"id"`
-	Title      string `json:"title"`
-	Branch     string `json:"branch"`
-	BaseCommit string `json:"base_commit"`
-	Worktree   string `json:"worktree"`
+	ID         string    `json:"id"`
+	Title      string    `json:"title"`
+	Branch     string    `json:"branch"`
+	BaseCommit string    `json:"base_commit"`
+	Worktree   string    `json:"worktree"`
+	CreatedAt  time.Time `json:"created_at,omitzero"`
 }
 
 type baseError struct {
@@ -126,6 +130,9 @@ func (s *projectStore) listSessions(projectID string) ([]Session, error) {
 		}
 		sessions = append(sessions, session)
 	}
+	slices.SortFunc(sessions, func(a, b Session) int {
+		return cmp.Or(b.CreatedAt.Compare(a.CreatedAt), strings.Compare(a.ID, b.ID))
+	})
 	return sessions, nil
 }
 
@@ -150,6 +157,7 @@ func (s *projectStore) createSession(project Project, title string) (Session, er
 		Branch:     "stile/" + id,
 		BaseCommit: baseCommit,
 		Worktree:   filepath.Join(projectDir, "worktrees", id),
+		CreatedAt:  time.Now().UTC(),
 	}
 
 	if err := s.saveSession(project.ID, session); err != nil {

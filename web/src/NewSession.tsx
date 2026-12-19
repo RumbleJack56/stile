@@ -1,77 +1,55 @@
+import { useNavigate, useRouter } from "@tanstack/react-router";
 import { FormEvent, useState } from "react";
+import { createSession, Project } from "./api";
+import { useDocumentTitle } from "./Page";
 
-type Session = {
-  id: string;
-  title: string;
-  branch: string;
-  base_commit: string;
-  worktree: string;
-};
+type Outcome = { status: "idle" } | { status: "creating" } | { status: "failed"; message: string };
 
-type Outcome =
-  | { status: "idle" }
-  | { status: "creating" }
-  | { status: "created"; session: Session }
-  | { status: "failed"; message: string };
-
-async function createSession(projectId: string, title: string): Promise<Session> {
-  const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/sessions`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ title }),
-  });
-  if (!response.ok) {
-    throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);
-  }
-  return response.json();
-}
-
-export function NewSession({ projectId }: { projectId: string }) {
+export function NewSession({ project }: { project: Project }) {
+  const router = useRouter();
+  const navigate = useNavigate();
   const [title, setTitle] = useState("");
   const [outcome, setOutcome] = useState<Outcome>({ status: "idle" });
+  const creating = outcome.status === "creating";
+  useDocumentTitle(`New session | ${project.name} - Stile`);
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
     setOutcome({ status: "creating" });
-    createSession(projectId, title).then(
-      (session) => {
-        setTitle("");
-        setOutcome({ status: "created", session });
-      },
-      (error: Error) => setOutcome({ status: "failed", message: error.message }),
-    );
+    try {
+      const session = await createSession(project.id, title);
+      await router.invalidate();
+      await navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId: project.id, sessionId: session.id } });
+    } catch (error) {
+      setOutcome({ status: "failed", message: error instanceof Error ? error.message : String(error) });
+    }
   }
 
   return (
     <section>
       <h2>New session</h2>
+      <p className="muted lead">
+        A session is one task for your agent. Stile gives it its own branch and worktree, so your checkout stays
+        untouched.
+      </p>
       <form onSubmit={submit}>
         <input
           value={title}
           onChange={(event) => setTitle(event.target.value)}
-          placeholder="Session title, for example: login rate limiting"
+          placeholder="What is the task? For example: login rate limiting"
           aria-label="Session title"
           autoFocus
+          disabled={creating}
         />
-        <button type="submit" disabled={outcome.status === "creating" || title.trim() === ""}>
-          Create
+        <button type="submit" disabled={creating || title.trim() === ""}>
+          {creating ? "Creating..." : "Create"}
         </button>
       </form>
-      <p className="muted">
-        The session starts from the last commit of your main checkout. Uncommitted changes are not included.
-      </p>
-      {outcome.status === "failed" && <p className="error">{outcome.message}</p>}
-      {outcome.status === "created" && (
-        <dl>
-          <dt>Session</dt>
-          <dd>{outcome.session.id}</dd>
-          <dt>Branch</dt>
-          <dd>{outcome.session.branch}</dd>
-          <dt>Base commit</dt>
-          <dd>{outcome.session.base_commit}</dd>
-          <dt>Worktree</dt>
-          <dd>{outcome.session.worktree}</dd>
-        </dl>
+      <p className="muted hint">It starts from the last commit of your main checkout. Uncommitted changes are not included.</p>
+      {outcome.status === "failed" && (
+        <p className="alert" role="alert">
+          {outcome.message}
+        </p>
       )}
     </section>
   );

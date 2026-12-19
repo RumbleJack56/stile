@@ -12,6 +12,11 @@ Status: **Revised** · Version 1.1 · 2026-12-20 · Owner: Ujjwal (v1.0 was lock
 - Session ids are `<title-slug>-<6 hex>`. The project id is a random id kept in the repo's git config.
 - The CLI is `stile`, `init`, `open`, `status`, `doctor`, `serve` and `help`. Apply is a button in the web UI, not a command.
 - `stile.toml` and the skill are committed in the repo, because session worktrees only contain committed files.
+- No authentication and no token: Stile is a local-only tool (10.5 item 7).
+- The agent makes the plan and the subtasks and adds them through the CLI; Stile stores, shows and returns them and does nothing else to them (10.5 item 8).
+- Sessions start from HEAD, and `base_branch` is gone from `stile.toml` (10.5 item 9).
+- Code is delivered for comprehension: subtasks complete as hunks, in the order that is easiest to understand (10.5 item 10).
+- Stile is not auto-loaded in an agent; users who want that add a line to their own `CLAUDE.md` (10.5 item 11).
 
 ---
 
@@ -96,7 +101,6 @@ Status: **Revised** · Version 1.1 · 2026-12-20 · Owner: Ujjwal (v1.0 was lock
 | Shadow branch | `stile/<session>`: the branch the agent commits on. Your real branch changes only through Apply. |
 | Worktree | A separate checkout of the shadow branch where the agent works, under `~/.local/share/stile/projects/<project>/worktrees/<session>/`. One writer at a time (worktree lock). |
 | Base commit | `base_commit`: the commit the shadow branch started from, which is HEAD of the main checkout when the session was created. `stile base set` can move it. |
-| Base branch | The branch Apply targets (`base_branch` in `stile.toml`). |
 | Plan | The tree of subtasks with their `depends_on` links, reviewed at the plan review gate before code is written. |
 | Plan review gate | The pause after planning where you edit and approve the plan (F14). |
 | Git hunk | One hunk of raw `git diff` output. A hunk (above) is built from one or more of these. |
@@ -155,7 +159,7 @@ One daemon per machine serves all projects and sessions.
 
 - R1.1 `stile open`, run inside the repo, registers it, starts the daemon if it is not running, and opens the browser at `/p/<project>`. A running daemon is reused. Bare `stile` does the same; `stile init` does the same without opening a browser and also writes `stile.toml` and the skill.
 - R1.2 Project identity is a random 16-hex id created on first use and stored in the repo's local git config (`stile.projectId`). A moved repo keeps its id and its path is updated on the next `stile open` (a confirmation is planned, not built).
-- R1.3 Runtime info (pid, port; a token is planned) is written to `~/.local/state/stile/daemon.json`. The daemon binds `127.0.0.1` only.
+- R1.3 Runtime info (pid, port) is written to `~/.local/state/stile/daemon.json`. The daemon binds `127.0.0.1` only and has no authentication and no token: Stile is a local-only tool (owner decision, 2026-12-20).
 - R1.4 The daemon reports its version in the `Stile-Version` header of `GET /health`. The version is a hash of the stile executable, so every build has its own and identical copies share one. `stile open` and `stile init` replace a running daemon of a different version. Agent commands never start or stop a daemon: against one of a different version they fail with a message saying to run `stile open`.
 
 ### F2. Sessions and worktrees
@@ -171,7 +175,7 @@ One daemon per machine serves all projects and sessions.
 - R3.2 On `commit_subtask`, Stile derives hunks from the commit diff. Git hunks in the same file within 8 lines are grouped. Groups over `review.max_hunk_lines` (default 40) are split at git-hunk boundaries. A single git hunk over the limit is flagged `oversized`.
 - R3.3 Every hunk gets a stable fingerprint (file plus a hash of the normalised changed lines), used to anchor threads across revisions.
 - R3.4 A subtask cannot become `ready_for_review` until every hunk has a `why`, and every oversized hunk is split or waived with a logged reason.
-- R3.5 Hunks within a subtask are ordered by `review.order` globs (default: types and contracts, then logic, then wiring, then tests).
+- R3.5 Hunks within a subtask are ordered for comprehension: the order in which the edits are easiest to understand, and not by file path (owner decision, 2026-12-20; see 10.5 item 10). Who sets that order is open (10.5 item 12). Until then hunks are listed in git's order, and the `review.order` globs (default: types and contracts, then logic, then wiring, then tests) are only a possible fallback.
 - R3.6 Revisions never overwrite earlier ones.
 
 ### F4. Agent CLI
@@ -204,7 +208,7 @@ Layout at the wide tier (F9 defines the narrower tiers):
 
 Requirements
 
-- R6.1 All view state is in the URL: `/p/:project/s/:session?subtask=&hunk=&step=&rev=`.
+- R6.1 All view state is in the URL: `/p/:project/s/:session?subtask=&hunk=&step=&rev=`. Built so far: `/p/:project` (new session), `/p/:project/sessions` (the picker) and `/p/:project/s/:session` (a stub that shows the worktree path with a copy button).
 - R6.2 Live updates by SSE, with no reload. Hunks of an in-progress subtask stream in as they are annotated.
 - R6.3 The diff view supports unified and split modes, collapsing unchanged context, and file navigation.
 - R6.4 The UI shows whether your real branch has moved since `base_commit`.
@@ -423,7 +427,7 @@ Built so far: only `stile-protocol` exists. It is lean (about 3 KB, owner reques
                   ┌────────────────────────── browser tabs ───────────────────────────┐
                   │  React SPA (Vite): tree · step/diff · threads · editor · rules     │
                   └───────────────┬──────────────────────────────▲───────────────────┘
-                            HTTP /api (token)                  SSE /api/events
+                            HTTP /api                          SSE /api/events
                                   ▼                              │
 ┌─────────────────────────────────────────  stile daemon (Go)  ──────────────────────────────────────────┐
 │  http server │ event bus │ ledger (jsonl + sqlite index) │ gitx (worktree, restack, apply) │ checks    │
@@ -488,7 +492,7 @@ The names in steps 3 and 4 are capabilities from 8.1; each becomes a `stile` com
   projects/<project-id>/            # project-id = random id from git config
     project.json                    # id, name, path (mutable)
     sessions/<session-id>/
-      session.json                  # id, title, branch, base_commit, worktree (later: skill_version, adapter)
+      session.json                  # id, title, branch, base_commit, worktree, created_at (later: skill_version, adapter)
       events.jsonl                  # full, append-only
       reviews/<n>.json              # submitted bundles
       drafts/review.json            # current draft
@@ -499,7 +503,7 @@ The names in steps 3 and 4 are capabilities from 8.1; each becomes a `stile` com
   index.db                          # SQLite, derived, rebuildable from events.jsonl and git
   rules-backups/<ts>-<name>         # before each rule change
 ~/.local/state/stile/
-  daemon.json                       # pid, port (token planned)
+  daemon.json                       # pid, port
   daemon.log
 ~/.config/stile/config.toml         # global config
 <repo>/stile.toml                   # project config
@@ -570,10 +574,10 @@ There is no MCP server. These are the capabilities the agent needs. Each becomes
 | `get_check_results` | subtask_id? | results |
 | `propose_config` | toml, rationale | proposal id (needs your approval) |
 
-### 8.2 HTTP API (UI-facing, under `/api`; a token is planned)
+### 8.2 HTTP API (UI-facing, under `/api`)
 
 - `POST /projects` (register or update a project, built), `GET /projects/:p` (built), `GET /projects` (planned)
-- `POST /projects/:p/sessions` (built: body `{"title"}`, answers 201 with the session), `GET /projects/:p/sessions` (built: a JSON array of the project's sessions), `POST /projects/:p/sessions/:s/base` (built: body `{"ref"}`, answers the updated session; 400 for an unknown ref, 409 when the guard refuses)
+- `POST /projects/:p/sessions` (built: body `{"title"}`, answers 201 with the session), `GET /projects/:p/sessions` (built: a JSON array of the project's sessions, newest first by `created_at`, sessions without one last), `POST /projects/:p/sessions/:s/base` (built: body `{"ref"}`, answers the updated session; 400 for an unknown ref, 409 when the guard refuses)
 - `GET /sessions/:s`, `GET /sessions/:s/tree`
 - `GET /sessions/:s/subtasks/:id/diff?rev=`, `GET /sessions/:s/subtasks/:id/steps?rev=`, `GET /sessions/:s/file?path=&rev=`
 - `GET|PUT /sessions/:s/review/draft`, `POST /sessions/:s/review/submit`
@@ -604,7 +608,7 @@ stile help [command|terms|guide]  the manual, one command's page, the glossary, 
 stile <command> --help          same as `stile help <command>`
 ```
 
-Planned, not built: `stile open --resume` (a picker of the project's earlier sessions), `stile archive <session>`, `stile stats --since 14d --json`, `stile purge <project>`, and one agent command per capability in 8.1. There is no `stile new` and no `stile mcp`. Apply is a button in the web UI, not a command. `doctor` will later also check config validity.
+Built: `stile open --resume` opens `/p/<id>/sessions`, the picker of the project's earlier sessions. Planned, not built: `stile archive <session>`, `stile stats --since 14d --json`, `stile purge <project>`, and one agent command per capability in 8.1. There is no `stile new` and no `stile mcp`. Apply is a button in the web UI, not a command. `doctor` will later also check config validity.
 
 ### 8.5 Configuration
 
@@ -613,7 +617,6 @@ Planned, not built: `stile open --resume` (a picker of the project's earlier ses
 ```toml
 [project]
 name = "myrepo"
-base_branch = "main"
 
 [setup]
 commands  = ["pnpm install --frozen-lockfile"]
@@ -650,7 +653,7 @@ max_budget_usd = 10
 allowed_domains = []
 ```
 
-Built so far: `stile init` writes only `[project]` with `name` and `base_branch`. `base_branch` is recorded, but session creation does not use it yet (a session starts from HEAD of the main checkout).
+Built so far: `stile init` writes only `[project]` with `name`. There is no base branch setting: a session starts from HEAD of the main checkout (owner decision, 2026-12-20).
 
 `~/.config/stile/config.toml` (global): `port` (0 = random), `retention_days` (default 180), `default_adapter` (default `"manual"`), `open_browser`, `[ui]` (`motion = auto | full | reduced | off`, `code_font`) and `[keys]` (action to key overrides).
 
@@ -683,7 +686,7 @@ stile/
 ### 9.3 Stack and build
 
 - Go: standard `net/http` (1.22 routing). Planned: `modernc.org/sqlite` (pure Go, no CGO) and `fsnotify`. No MCP SDK.
-- Web: Vite, React, TypeScript, TanStack Query + Router + Virtual, CodeMirror 6 (`@codemirror/merge`, replacing `react-diff-view`), Tailwind 4, zustand, CSS transitions plus Web Animations API. Built so far: plain Vite, React and TypeScript; each library is added when a screen needs it.
+- Web: Vite, React, TypeScript, TanStack Query + Router + Virtual, CodeMirror 6 (`@codemirror/merge`, replacing `react-diff-view`), Tailwind 4, zustand, CSS transitions plus Web Animations API. Built so far: Vite, React, TypeScript and TanStack Router (code-based routes with loaders); each other library is added when a screen needs it.
 - Types: generate Go structs and TS types from `schemas/`, with one pinned generator per language.
 
 ```
@@ -745,11 +748,11 @@ By owner decision the build has no tests for now; the gate is `gofmt`, `go vet`,
 - **Driver:** a scripted fake harness (edits the worktree and runs `stile` commands) for integration tests with no model.
 - **Log and gate:** append-only, nothing dropped at write time; stats and retro read only from the log; evidence gate accept and reject cases.
 - **UI:** Playwright at 1400, 900 and 360 px container widths, with reduced motion on and off; frame-time benchmark for stepping on a 5,000-line file; keymap has no duplicates, no browser-reserved combos, and keys are inert while typing.
-- **Security:** Host and Origin rejection, path traversal, missing token.
+- **Security:** Host and Origin rejection, path traversal.
 
 ### 10.3 Security
 
-Bind to `127.0.0.1`. Auth uses a bearer token exchanged from a single-use `#k=<code>` URL fragment and stored in `localStorage` (no cookies, preventing cross-port leaks to local dev servers). Check the Host header and the Origin on mutating requests. Today there is no token: the daemon only binds `127.0.0.1`. Agent commands call the same HTTP API, so how they authenticate once the token exists is an open question. The file API is restricted to the worktree and the main repo. Setup and check commands run only after you approve their hash.
+Bind to `127.0.0.1`. There is no authentication and no token (owner decision, 2026-12-20: Stile is a local-only tool), so the UI and the agent commands call the same HTTP API with no credentials. Today a `POST` must carry `Content-Type: application/json`, which stops a web page from posting to the daemon with a simple cross-origin request. Checking the Host header and the Origin on mutating requests is planned. The file API is restricted to the worktree and the main repo. Setup and check commands run only after you approve their hash.
 
 ### 10.4 Risks
 
@@ -774,11 +777,12 @@ Bind to `127.0.0.1`. Auth uses a bearer token exchanged from a single-use `#k=<c
 4. Should the agent be able to attach optional notes to individual steps, or is the hunk-level why enough?
 5. Motion library or CSS view transitions? Decide in M1 by bundle size and frame times.
 6. Resolved by the owner (2026-12-20): `stile base set <ref>` refuses when the shadow branch has commits of its own, when the worktree has uncommitted changes (the move is a `reset --hard`), or when the worktree is not on the shadow branch.
-7. Once the daemon has a token, how do agent CLI commands authenticate (the 0600 socket is gone)?
-8. How do subtasks and the plan get created through the CLI, and does a session with no plan still show hunks (the planned hunk slice reads the newest commit without a subtask)?
-9. Should session creation use `base_branch` from `stile.toml` instead of HEAD of the main checkout?
-11. How does an agent started in a session worktree learn about Stile when its prompt does not name it? The skill loads only when Stile is named, and an agent without it does not run `stile` at all (measured with Haiku: 10 of 11 runs). One idea, untried: session creation writes `CLAUDE.md` and `AGENTS.md` into the directory that holds the worktrees, telling the agent to run `stile help` first.
-10. The "Writing and delivering code" rules (the skill's short list and `stile help guide`) are my defaults and the owner has not confirmed them: one concern per commit, no drive-by changes or reformatting, commit with plain git on the shadow branch with the why in the commit body (a stopgap until `annotate_hunks` exists), no amend, squash or rebase (fix forward with a new commit), never push or touch the human's branch, leave the worktree clean, and end with a message saying what changed, why, how it was verified and what is left.
+7. Resolved by the owner (2026-12-20): no authentication and no token. Stile is a local-only tool; the daemon binds `127.0.0.1` and the UI and the agent commands call the API with no credentials.
+8. Resolved by the owner (2026-12-20): the agent and its harness make the plan and the subtasks, taught by the skill, and add them to Stile with `stile` commands run in bash. Stile does nothing to them beyond create, read, update and delete, shows them in the UI so a human can understand the work, and answers the agent when it asks for session data. `stile status` returns the plan and subtask details, and the agent can read them in full with a further command. Since Stile does nothing to the plan, a session with no plan still shows hunks. Where F3 (`commit_subtask`), F14 (the plan review gate), F16 and 8.1 (the queue) have Stile validating, queuing or driving the plan, this decision wins; those sections are trimmed when the plan slice is built.
+9. Resolved by the owner (2026-12-20): sessions start from HEAD of the main checkout. `base_branch` is removed from `stile.toml`, the glossary and the config example.
+10. Resolved by the owner (2026-12-20) as a principle: code is delivered for comprehension. The work is split into subtasks, each subtask is completed as hunks, the hunks are reviewable steps, and their order is the order in which the edits are most understandable. The skill and `stile help guide` keep my earlier defaults until the subtask commands exist (one concern per commit, no drive-by changes or reformatting, the why in the commit body as a stopgap, no amend, squash or rebase, never push or touch the human's branch, leave the worktree clean, end with a message saying what changed, why, how it was verified and what is left); they are then rewritten around this principle.
+11. Resolved by the owner (2026-12-20): Stile is not loaded automatically, by design. A user who wants an agent to know about Stile without naming it adds a line to their own `CLAUDE.md`. Session creation writes no file for this. (Measured background: with no skill, Haiku did not run `stile` in 10 of 11 runs.)
+12. Open: who sets the comprehension order of hunks (R3.5, item 10)? Hunks are derived from the commit, so git gives them a path order. Recommendation: the agent sets an order number for each hunk when it annotates the hunk with its why (the planned `annotate_hunks` slice), and hunks without one keep git's order.
 
 ### 10.6 Key decisions
 
@@ -798,3 +802,8 @@ Bind to `127.0.0.1`. Auth uses a bearer token exchanged from a single-use `#k=<c
 | Agent interface | The `stile` CLI taught by the `stile-protocol` skill; no MCP | No approval prompt, works with any harness that has a shell, and the human types the same commands |
 | Session | A title only; id `<title-slug>-<6 hex>` | The objective, tier and traceability check were over-engineering for a personal tool |
 | Setup files | `stile.toml` and the skill are committed | Worktrees are built from HEAD |
+| Authentication | None; the daemon binds `127.0.0.1` | A local-only tool, so a token adds work and nothing else |
+| Plan and subtasks | Made by the agent, added through the CLI; Stile stores, shows and returns them | Planning is the agent's work; Stile is the place a human reads it |
+| Session base | HEAD of the main checkout; no `base_branch` setting | One mechanism, and `stile base set` covers the exceptions |
+| Hunk order | The order in which the edits are most understandable | Review is for comprehension, and path order is not |
+| Discovery | Stile is not auto-loaded; users add a line to their own `CLAUDE.md` | The skill loads when Stile is named, by design |

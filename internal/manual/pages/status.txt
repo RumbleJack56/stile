@@ -17,13 +17,15 @@ output, text:
 
 output, --json:
   {"project":{"id","name","path"},"session":null}
-  {"project":{...},"session":{"id","title","branch","base_commit","worktree"}}
+  {"project":{...},"session":{"id","title","branch","base_commit","worktree",
+  "created_at"}}
   "session" is null in the human's own checkout and an object inside a session
-  worktree. That is how you tell which one you are in.
+  worktree. That is how you tell which one you are in. "created_at" is an
+  RFC 3339 UTC time and is absent for a session made before it was recorded.
 
 example:
   $ stile status --json
-  {"project":{"id":"4f2a...","name":"myapp","path":"/home/me/myapp"},"session":{"id":"fix-login-3f9a2c","title":"Fix login","branch":"stile/fix-login-3f9a2c","base_commit":"9d8e7f...","worktree":"/home/me/.local/share/stile/projects/4f2a.../worktrees/fix-login-3f9a2c"}}
+  {"project":{"id":"4f2a...","name":"myapp","path":"/home/me/myapp"},"session":{"id":"fix-login-3f9a2c","title":"Fix login","branch":"stile/fix-login-3f9a2c","base_commit":"9d8e7f...","worktree":"/home/me/.local/share/stile/projects/4f2a.../worktrees/fix-login-3f9a2c","created_at":"2026-12-20T09:14:03Z"}}
 
 exit codes: 0 ok, 1 failure, 2 wrong usage (unknown flag or extra argument).
 On failure stdout is empty and stderr has one line; tell the human and stop:

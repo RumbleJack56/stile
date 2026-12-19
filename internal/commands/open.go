@@ -9,11 +9,16 @@ import (
 	"stile/internal/gitdeps"
 )
 
-const OpenUsage = "open"
+const OpenUsage = "open [--resume]"
 
 func Open(args []string) int {
-	if exit := rejectArguments("open", args); exit != 0 {
-		return exit
+	flags := newFlags("open")
+	resume := flags.Bool("resume", false, "")
+	if err := flags.Parse(args); err != nil {
+		return usageError("open", OpenUsage, err.Error())
+	}
+	if flags.NArg() != 0 {
+		return usageError("open", OpenUsage, fmt.Sprintf("takes no arguments, got %q", flags.Arg(0)))
 	}
 	repoRoot, err := gitdeps.FindRepoRoot()
 	if err != nil {
@@ -36,10 +41,13 @@ func Open(args []string) int {
 		return 1
 	}
 
-	projectURL := info.ProjectURL(project.ID)
+	pageURL := info.ProjectURL(project.ID)
+	if *resume {
+		pageURL += "/sessions"
+	}
 	fmt.Printf("project: %s (%s)\n", project.Name, project.ID)
-	fmt.Printf("url:     %s\n", projectURL)
-	if err := browser.Open(projectURL); err != nil {
+	fmt.Printf("url:     %s\n", pageURL)
+	if err := browser.Open(pageURL); err != nil {
 		fmt.Fprintf(os.Stderr, "stile open: could not open a browser (%v), open the url yourself\n", err)
 	}
 	return 0

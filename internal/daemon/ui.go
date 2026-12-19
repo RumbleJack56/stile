@@ -8,10 +8,14 @@ import (
 )
 
 const (
-	apiPrefix  = "/api/"
-	indexName  = "index.html"
-	notBuilt   = "the web UI is not built into this binary: run `make web`, then `make build`"
-	uiRootPath = "/"
+	apiPrefix    = "/api/"
+	assetsPrefix = "assets/"
+	pagesPrefix  = "p/"
+	indexName    = "index.html"
+	notBuilt     = "the web UI is not built into this binary: run `make web`, then `make build`"
+	uiRootPath   = "/"
+	revalidate   = "no-cache"
+	immutable    = "public, max-age=31536000, immutable"
 )
 
 func uiHandler(files fs.FS) http.Handler {
@@ -27,8 +31,19 @@ func uiHandler(files fs.FS) http.Handler {
 		}
 
 		name := strings.TrimPrefix(path.Clean(req.URL.Path), "/")
-		if info, err := fs.Stat(files, name); name == "" || err != nil || info.IsDir() {
+		info, err := fs.Stat(files, name)
+		isFile := name != "" && err == nil && !info.IsDir()
+		isPage := name == "" || strings.HasPrefix(name, pagesPrefix)
+		if !isFile && !isPage {
+			http.NotFound(w, req)
+			return
+		}
+		if !isFile {
 			req.URL.Path = uiRootPath
+		}
+		w.Header().Set("Cache-Control", revalidate)
+		if isFile && strings.HasPrefix(name, assetsPrefix) {
+			w.Header().Set("Cache-Control", immutable)
 		}
 		fileServer.ServeHTTP(w, req)
 	})
