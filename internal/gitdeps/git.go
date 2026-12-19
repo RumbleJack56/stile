@@ -5,7 +5,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -17,6 +19,12 @@ const (
 )
 
 var versionPattern = regexp.MustCompile(`(\d+)\.(\d+)`)
+
+type Commit struct {
+	ID      string `json:"id"`
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+}
 
 type Version struct {
 	Text  string
@@ -150,4 +158,133 @@ func ResetHard(repoRoot, commit string) error {
 		return fmt.Errorf("git reset --hard: %s", strings.TrimSpace(string(output)))
 	}
 	return nil
+}
+
+type BranchCommit struct {
+	ID      string `json:"id"`
+	Subject string `json:"subject"`
+	Merge   bool   `json:"merge"`
+	Added   int    `json:"added"`
+	Removed int    `json:"removed"`
+}
+
+type DiffTotals struct {
+	Files   int
+	Added   int
+	Removed int
+}
+
+func BranchCommits(repoRoot, base, ref string) ([]BranchCommit, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "log", "--first-parent", "-m", "--numstat", "--no-renames", "--no-show-signature",
+		"--format=%x01%H%x00%P%x00%s", base+".."+ref, "--").Output()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return nil, fmt.Errorf("listing the commits of %s since %s: %s", ref, base, strings.TrimSpace(string(exitErr.Stderr)))
+		}
+		return nil, err
+	}
+
+	commits := []BranchCommit{}
+	for _, record := range strings.Split(string(output), "\x01")[1:] {
+		header, stats, _ := strings.Cut(record, "\n")
+		fields := strings.SplitN(header, "\x00", 3)
+		if len(fields) != 3 {
+			return nil, fmt.Errorf("cannot read the commit record %q", header)
+		}
+		totals := sumNumstat(stats)
+		commits = append(commits, BranchCommit{ID: fields[0], Subject: fields[2], Merge: strings.Contains(fields[1], " "), Added: totals.Added, Removed: totals.Removed})
+	}
+	return commits, nil
+}
+
+func sumNumstat(numstat string) DiffTotals {
+	var totals DiffTotals
+	for _, line := range strings.Split(numstat, "\n") {
+		columns := strings.SplitN(line, "\t", 3)
+		if len(columns) < 3 {
+			continue
+		}
+		added, _ := strconv.Atoi(columns[0])
+		removed, _ := strconv.Atoi(columns[1])
+		totals.Files++
+		totals.Added += added
+		totals.Removed += removed
+	}
+	return totals
+}
+
+func DiffTotalsBetween(repoRoot, from, to string) (DiffTotals, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "diff", "--numstat", "--no-renames", "--no-ext-diff", "--no-textconv", from, to, "--").Output()
+	if err != nil {
+		return DiffTotals{}, fmt.Errorf("counting the changes from %s to %s: %w", from, to, err)
+	}
+	return sumNumstat(string(output)), nil
+}
+
+func ReadCommit(repoRoot, ref string) (Commit, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "log", "-1", "--no-show-signature", "--format=%H%x00%B", ref, "--").Output()
+	if err != nil {
+		return Commit{}, fmt.Errorf("reading commit %s: %w", ref, err)
+	}
+	id, message, _ := strings.Cut(string(output), "\x00")
+	subject, body, _ := strings.Cut(strings.TrimSpace(message), "\n")
+	return Commit{ID: id, Subject: subject, Body: strings.TrimSpace(body)}, nil
+}
+
+func DiffPatch(repoRoot, from, to string, contextLines int) (string, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "-c", "core.quotePath=false",
+		"diff", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
+		"--src-prefix=a/", "--dst-prefix=b/", "--inter-hunk-context=0", "--unified="+strconv.Itoa(contextLines), from, to, "--").Output()
+	if err != nil {
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			return "", fmt.Errorf("git diff %s %s: %s", from, to, strings.TrimSpace(string(exitErr.Stderr)))
+		}
+		return "", err
+	}
+	return string(output), nil
+}
+
+func SnapshotWorktree(worktree string) (string, error) {
+	if _, err := os.Stat(worktree); err != nil {
+		return "", fmt.Errorf("the worktree folder %s cannot be read (was it deleted or moved?)", worktree)
+	}
+	indexPath, err := exec.Command("git", "-C", worktree, "rev-parse", "--path-format=absolute", "--git-path", "index").Output()
+	if err != nil {
+		return "", fmt.Errorf("finding the index of %s: %w", worktree, err)
+	}
+	scratchDir, err := os.MkdirTemp("", "stile-snapshot-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(scratchDir)
+
+	scratchIndex := filepath.Join(scratchDir, "index")
+	environment := append(os.Environ(), "GIT_INDEX_FILE="+scratchIndex)
+	run := func(args ...string) ([]byte, error) {
+		command := exec.Command("git", append([]string{"-C", worktree}, args...)...)
+		command.Env = environment
+		output, err := command.CombinedOutput()
+		if err != nil {
+			return nil, fmt.Errorf("git %s: %s", args[0], strings.TrimSpace(string(output)))
+		}
+		return output, nil
+	}
+
+	if realIndex, err := os.ReadFile(strings.TrimSpace(string(indexPath))); err == nil {
+		if err := os.WriteFile(scratchIndex, realIndex, 0o600); err != nil {
+			return "", err
+		}
+	} else if _, err := run("read-tree", "HEAD"); err != nil {
+		return "", err
+	}
+	if _, err := run("add", "-A", "--", "."); err != nil {
+		return "", err
+	}
+	tree, err := run("write-tree")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(tree)), nil
 }

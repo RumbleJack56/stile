@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { fetchProject, fetchSessions } from "./api";
+import { fetchProject, fetchSession, fetchSessions } from "./api";
 import { NewSession } from "./NewSession";
 import { watchNavigation } from "./Page";
 import { SessionPage } from "./SessionPage";
@@ -32,33 +32,30 @@ const newSessionRoute = createRoute({
   },
 });
 
-const sessionListRoute = createRoute({
-  getParentRoute: () => projectRoute,
-  id: "session-list",
-  loader: ({ params }) => fetchSessions(params.projectId),
-});
-
 const sessionsRoute = createRoute({
-  getParentRoute: () => sessionListRoute,
+  getParentRoute: () => projectRoute,
   path: "sessions",
+  loader: ({ params }) => fetchSessions(params.projectId),
   component: function SessionsView() {
-    return <Sessions project={projectRoute.useLoaderData()} sessions={sessionListRoute.useLoaderData()} />;
+    return <Sessions project={projectRoute.useLoaderData()} sessions={sessionsRoute.useLoaderData()} />;
   },
 });
 
 const sessionRoute = createRoute({
-  getParentRoute: () => sessionListRoute,
+  getParentRoute: () => projectRoute,
   path: "s/$sessionId",
+  validateSearch: (search: Record<string, unknown>): { commit?: string } => ({
+    commit: typeof search.commit === "string" && search.commit !== "" ? search.commit : undefined,
+  }),
+  loaderDeps: ({ search }) => ({ commit: search.commit }),
+  loader: ({ params, deps }) => fetchSession(params.projectId, params.sessionId, deps.commit),
   component: function SessionView() {
     const { sessionId } = sessionRoute.useParams();
-    return <SessionPage project={projectRoute.useLoaderData()} sessions={sessionListRoute.useLoaderData()} sessionId={sessionId} />;
+    return <SessionPage project={projectRoute.useLoaderData()} session={sessionRoute.useLoaderData()} sessionId={sessionId} />;
   },
 });
 
-const routeTree = rootRoute.addChildren([
-  homeRoute,
-  projectRoute.addChildren([newSessionRoute, sessionListRoute.addChildren([sessionsRoute, sessionRoute])]),
-]);
+const routeTree = rootRoute.addChildren([homeRoute, projectRoute.addChildren([newSessionRoute, sessionsRoute, sessionRoute])]);
 
 export const router = createRouter({
   routeTree,

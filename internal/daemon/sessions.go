@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"stile/internal/gitdeps"
+	"stile/internal/ledger"
 )
 
 const (
@@ -42,12 +43,38 @@ type Session struct {
 	CreatedAt  time.Time `json:"created_at,omitzero"`
 }
 
-type baseError struct {
+const uncommittedSelection = "uncommitted"
+
+type commitSummary struct {
+	gitdeps.BranchCommit
+	Large bool `json:"large"`
+}
+
+type uncommittedSummary struct {
+	Files   int    `json:"files"`
+	Added   int    `json:"added"`
+	Removed int    `json:"removed"`
+	Large   bool   `json:"large"`
+	Error   string `json:"error,omitempty"`
+}
+
+type sessionDetail struct {
+	Session
+	CommitsAhead int                `json:"commits_ahead"`
+	Commits      []commitSummary    `json:"commits"`
+	Uncommitted  uncommittedSummary `json:"uncommitted"`
+	Selected     string             `json:"selected"`
+	Commit       *gitdeps.Commit    `json:"commit"`
+	Hunks        []ledger.Hunk      `json:"hunks"`
+	Unshown      []ledger.Unshown   `json:"unshown"`
+}
+
+type requestError struct {
 	status  int
 	message string
 }
 
-func (e *baseError) Error() string {
+func (e *requestError) Error() string {
 	return e.message
 }
 
@@ -177,7 +204,7 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 
 	newBase, err := gitdeps.ResolveCommit(project.Path, ref)
 	if err != nil {
-		return Session{}, &baseError{http.StatusBadRequest, err.Error()}
+		return Session{}, &requestError{http.StatusBadRequest, err.Error()}
 	}
 	if newBase == session.BaseCommit {
 		return session, nil
@@ -185,10 +212,10 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 
 	branch, err := gitdeps.CurrentBranch(session.Worktree)
 	if err != nil {
-		return Session{}, &baseError{http.StatusConflict, fmt.Sprintf("the worktree is not on the shadow branch %q (it is on a detached HEAD, or it cannot be read): switch back to the shadow branch first, then run it again", session.Branch)}
+		return Session{}, &requestError{http.StatusConflict, fmt.Sprintf("the worktree is not on the shadow branch %q (it is on a detached HEAD, or it cannot be read): switch back to the shadow branch first, then run it again", session.Branch)}
 	}
 	if branch != session.Branch {
-		return Session{}, &baseError{http.StatusConflict, fmt.Sprintf("the worktree is on branch %q, not the shadow branch %q: switch back to it first, then run it again", branch, session.Branch)}
+		return Session{}, &requestError{http.StatusConflict, fmt.Sprintf("the worktree is on branch %q, not the shadow branch %q: switch back to it first, then run it again", branch, session.Branch)}
 	}
 
 	ahead, err := gitdeps.CommitsAhead(session.Worktree, session.BaseCommit, session.Branch)
@@ -196,7 +223,7 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 		return Session{}, err
 	}
 	if ahead > 0 {
-		return Session{}, &baseError{http.StatusConflict, fmt.Sprintf("the shadow branch already has %d commit(s) of its own, and moving the base after that needs a rebase, which Stile does not do yet", ahead)}
+		return Session{}, &requestError{http.StatusConflict, fmt.Sprintf("the shadow branch already has %d commit(s) of its own, and moving the base after that needs a rebase, which Stile does not do yet", ahead)}
 	}
 
 	dirty, err := gitdeps.HasUncommittedChanges(session.Worktree, ".")
@@ -204,7 +231,7 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 		return Session{}, err
 	}
 	if dirty {
-		return Session{}, &baseError{http.StatusConflict, "the worktree has uncommitted changes: discard or stash them first, then run it again"}
+		return Session{}, &requestError{http.StatusConflict, "the worktree has uncommitted changes: discard or stash them first, then run it again"}
 	}
 
 	oldBase := session.BaseCommit
@@ -217,6 +244,112 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 		return Session{}, err
 	}
 	return session, nil
+}
+
+func describeSession(project Project, session Session, selection string) (sessionDetail, error) {
+	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []ledger.Hunk{}, Unshown: []ledger.Unshown{}}
+
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	if err != nil {
+		return sessionDetail{}, err
+	}
+	detail.CommitsAhead = len(commits)
+	for _, commit := range commits {
+		detail.Commits = append(detail.Commits, commitSummary{BranchCommit: commit, Large: ledger.IsLargeCommit(commit.Added, commit.Removed)})
+	}
+
+	snapshot, snapshotErr := gitdeps.SnapshotWorktree(session.Worktree)
+	if snapshotErr == nil {
+		var totals gitdeps.DiffTotals
+		if totals, snapshotErr = gitdeps.DiffTotalsBetween(session.Worktree, "HEAD", snapshot); snapshotErr == nil {
+			detail.Uncommitted = uncommittedSummary{Files: totals.Files, Added: totals.Added, Removed: totals.Removed, Large: ledger.IsLargeCommit(totals.Added, totals.Removed)}
+		}
+	}
+	if snapshotErr != nil {
+		log.Printf("reading the uncommitted changes of session %q: %v", session.ID, snapshotErr)
+		detail.Uncommitted.Error = snapshotErr.Error()
+	}
+
+	switch {
+	case selection == uncommittedSelection:
+		if snapshotErr != nil {
+			return sessionDetail{}, snapshotErr
+		}
+		detail.Selected = uncommittedSelection
+	case selection != "":
+		if !slices.ContainsFunc(commits, func(commit gitdeps.BranchCommit) bool { return commit.ID == selection }) {
+			return sessionDetail{}, &requestError{http.StatusNotFound, fmt.Sprintf("this session has no commit %q on its branch", selection)}
+		}
+		detail.Selected = selection
+	case snapshotErr == nil && detail.Uncommitted.Files > 0:
+		detail.Selected = uncommittedSelection
+	case len(commits) > 0:
+		detail.Selected = commits[0].ID
+	default:
+		return detail, nil
+	}
+
+	var patch string
+	if detail.Selected == uncommittedSelection {
+		patch, err = gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
+	} else {
+		var commit gitdeps.Commit
+		if commit, err = gitdeps.ReadCommit(project.Path, detail.Selected); err != nil {
+			return sessionDetail{}, err
+		}
+		detail.Commit = &commit
+		patch, err = gitdeps.DiffPatch(project.Path, detail.Selected+"^1", detail.Selected, ledger.ContextLines)
+	}
+	if err != nil {
+		return sessionDetail{}, err
+	}
+	derived, err := ledger.Derive(patch)
+	if err != nil {
+		return sessionDetail{}, fmt.Errorf("reading the diff of %s: %w", detail.Selected, err)
+	}
+	detail.Hunks = derived.Hunks
+	detail.Unshown = derived.Unshown
+	return detail, nil
+}
+
+func (s *projectStore) sessionFor(w http.ResponseWriter, req *http.Request, project Project) (Session, bool) {
+	sessionID := req.PathValue("session")
+	session, err := s.getSession(project.ID, sessionID)
+	switch {
+	case err == nil:
+		return session, true
+	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errInvalidSessionID):
+		http.NotFound(w, req)
+	default:
+		log.Printf("reading session %q of project %q: %v", sessionID, project.ID, err)
+		http.Error(w, "cannot read the session", http.StatusInternalServerError)
+	}
+	return Session{}, false
+}
+
+func (s *projectStore) handleSession(w http.ResponseWriter, req *http.Request) {
+	project, ok := s.projectFor(w, req)
+	if !ok {
+		return
+	}
+	session, ok := s.sessionFor(w, req, project)
+	if !ok {
+		return
+	}
+
+	detail, err := describeSession(project, session, req.URL.Query().Get("commit"))
+	var refusal *requestError
+	if errors.As(err, &refusal) {
+		http.Error(w, refusal.message, refusal.status)
+		return
+	}
+	if err != nil {
+		log.Printf("describing session %q of project %q: %v", session.ID, project.ID, err)
+		http.Error(w, "cannot read the session's commits: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(detail)
 }
 
 func (s *projectStore) handleCreateSession(w http.ResponseWriter, req *http.Request) {
@@ -269,16 +402,8 @@ func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	sessionID := req.PathValue("session")
-	session, err := s.getSession(project.ID, sessionID)
-	switch {
-	case err == nil:
-	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errInvalidSessionID):
-		http.NotFound(w, req)
-		return
-	default:
-		log.Printf("reading session %q of project %q: %v", sessionID, project.ID, err)
-		http.Error(w, "cannot read the session", http.StatusInternalServerError)
+	session, ok := s.sessionFor(w, req, project)
+	if !ok {
 		return
 	}
 
@@ -295,13 +420,13 @@ func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {
 	}
 
 	updated, err := s.moveBase(project, session, ref)
-	var refusal *baseError
+	var refusal *requestError
 	if errors.As(err, &refusal) {
 		http.Error(w, refusal.message, refusal.status)
 		return
 	}
 	if err != nil {
-		log.Printf("moving the base of session %q in project %q: %v", sessionID, project.ID, err)
+		log.Printf("moving the base of session %q in project %q: %v", session.ID, project.ID, err)
 		http.Error(w, "cannot move the base: "+err.Error(), http.StatusInternalServerError)
 		return
 	}

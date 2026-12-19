@@ -1,12 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { Project, Session } from "./api";
+import { Project, SessionDetail } from "./api";
 import { CopyButton } from "./CopyButton";
 import { PageHeading, useDocumentTitle } from "./Page";
+import { Commits } from "./Commits";
+import { Review, viewLabel } from "./Review";
 import { Time } from "./Time";
 
-export function SessionPage({ project, sessions, sessionId }: { project: Project; sessions: Session[]; sessionId: string }) {
-  const session = sessions.find((candidate) => candidate.id === sessionId);
-  useDocumentTitle(`${session ? session.title : "Session not found"} | ${project.name} - Stile`);
+export function SessionPage({ project, session, sessionId }: { project: Project; session: SessionDetail | null; sessionId: string }) {
+  useDocumentTitle(session ? `${session.title}: ${viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
 
   if (!session) {
     return (
@@ -21,7 +22,7 @@ export function SessionPage({ project, sessions, sessionId }: { project: Project
   }
 
   return (
-    <section>
+    <section className="session">
       <PageHeading>{session.title}</PageHeading>
       <p className="muted subtitle">
         {session.created_at && (
@@ -48,9 +49,9 @@ export function SessionPage({ project, sessions, sessionId }: { project: Project
         <dd>{session.id}</dd>
       </dl>
 
-      <div className="empty">
-        <p className="empty-title">Nothing to review yet</p>
-        <p className="muted">Reviewing the agent's commits is not built yet. For now this page gives you the worktree.</p>
+      <div className="workbench">
+        <Commits projectId={project.id} session={session} />
+        <Review session={session} />
       </div>
     </section>
   );

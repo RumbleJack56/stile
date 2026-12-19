@@ -172,11 +172,12 @@ One daemon per machine serves all projects and sessions.
 ### F3. Change ledger
 
 - R3.1 Each subtask is one commit on the shadow branch, stacked in plan order.
-- R3.2 On `commit_subtask`, Stile derives hunks from the commit diff. Git hunks in the same file within 8 lines are grouped. Groups over `review.max_hunk_lines` (default 40) are split at git-hunk boundaries. A single git hunk over the limit is flagged `oversized`.
+- R3.2 On `commit_subtask`, Stile derives hunks from the commit diff. Git hunks in the same file within 8 lines are grouped. Groups over `review.max_hunk_lines` (default 40) are split at git-hunk boundaries. A single git hunk over the limit is flagged `oversized`. Built (`internal/ledger`): one `git show -U4` of the commit, because git itself merges changes at most 8 unchanged lines apart when it is given 4 lines of context; a hunk's size is its changed lines plus the unchanged lines between them, without the outer context; `review.max_hunk_lines` is not configurable yet.
 - R3.3 Every hunk gets a stable fingerprint (file plus a hash of the normalised changed lines), used to anchor threads across revisions.
 - R3.4 A subtask cannot become `ready_for_review` until every hunk has a `why`, and every oversized hunk is split or waived with a logged reason.
 - R3.5 Hunks within a subtask are ordered for comprehension: the order in which the edits are easiest to understand, and not by file path (owner decision, 2026-12-20; see 10.5 item 10). Who sets that order is open (10.5 item 12). Until then hunks are listed in git's order, and the `review.order` globs (default: types and contracts, then logic, then wiring, then tests) are only a possible fallback.
 - R3.6 Revisions never overwrite earlier ones.
+- R3.7 A commit (subtask) has a recommended size of about 250 changed lines (added plus removed), set by the owner on 2026-12-20 as a guess to tune. It is advice to the agent (in `stile help guide`) and a flag on the commit in the UI, never a block: a feature can need more, and the size of a commit is not known in advance. Any commit on the shadow branch can be opened on its own, with its hunks, whoever made it.
 
 ### F4. Agent CLI
 
@@ -208,7 +209,7 @@ Layout at the wide tier (F9 defines the narrower tiers):
 
 Requirements
 
-- R6.1 All view state is in the URL: `/p/:project/s/:session?subtask=&hunk=&step=&rev=`. Built so far: `/p/:project` (new session), `/p/:project/sessions` (the picker) and `/p/:project/s/:session` (a stub that shows the worktree path with a copy button).
+- R6.1 All view state is in the URL: `/p/:project/s/:session?subtask=&hunk=&step=&rev=`. Built so far: `/p/:project` (new session), `/p/:project/sessions` (the picker) and `/p/:project/s/:session` (the worktree path with a copy button, a list of the branch's commits and the uncommitted changes, and the chosen one's hunks as a diff; `?commit=<id>` or `?commit=uncommitted`; no `why`, no steps, no `hunk` or `step` parameters yet). `GET /api/projects/{id}/sessions/{session}[?commit=]` returns the session, `commits_ahead`, the branch's own history since the base (`git log --first-parent`, newest first, each with its size and a `large` flag over R3.7's 250 lines), the uncommitted summary, the selected view (the uncommitted changes if there are any, otherwise the newest commit), that commit's message, its hunks and the files that have no line changes to show (binary files, mode changes, empty files). Uncommitted changes include untracked files and respect `.gitignore`; they are read through a temporary index, never the agent's own.
 - R6.2 Live updates by SSE, with no reload. Hunks of an in-progress subtask stream in as they are annotated.
 - R6.3 The diff view supports unified and split modes, collapsing unchanged context, and file navigation.
 - R6.4 The UI shows whether your real branch has moved since `base_commit`.

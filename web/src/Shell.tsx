@@ -1,23 +1,44 @@
 import { ErrorComponentProps, Link, Outlet, useLocation } from "@tanstack/react-router";
 import { Project } from "./api";
+import logoUrl from "./assets/logo.webp";
+import markUrl from "./assets/mark.webp";
 import { useDocumentTitle } from "./Page";
 
+function skipToMain(event: React.MouseEvent) {
+  event.preventDefault();
+  document.getElementById("main")?.focus();
+}
+
 export function Shell() {
+  const atHome = useLocation({ select: (location) => location.pathname === "/" });
   return (
-    <main>
-      <p className="brand">stile</p>
-      <Outlet />
-    </main>
+    <>
+      <a className="skip" href="#main" onClick={skipToMain}>
+        Skip to content
+      </a>
+      <main id="main" tabIndex={-1}>
+        {!atHome && (
+          <p className="brand">
+            <img src={markUrl} alt="" width="28" height="30" />
+            <span>stile</span>
+          </p>
+        )}
+        <Outlet />
+      </main>
+    </>
   );
 }
 
 export function Home() {
   useDocumentTitle("Stile");
   return (
-    <>
+    <div className="hero">
+      <img src={logoUrl} alt="Stile" width="200" height="225" />
       <h1>Open a project</h1>
-      <p className="muted">Run `stile open` inside a git repo to open its project.</p>
-    </>
+      <p className="muted">
+        Run <code>stile open</code> inside a git repo to open its project.
+      </p>
+    </div>
   );
 }
 
@@ -32,7 +53,7 @@ export function ProjectLayout({ project }: { project: Project }) {
           {project.path}
         </p>
       </header>
-      <nav aria-label="Project">
+      <nav className="tabs" aria-label="Project">
         <Link to="/p/$projectId" params={{ projectId: project.id }} activeOptions={{ exact: true }}>
           New session
         </Link>
@@ -50,6 +71,7 @@ export function Pending() {
 }
 
 export function ErrorView({ error }: ErrorComponentProps) {
+  useDocumentTitle("Something went wrong | Stile");
   return (
     <p className="alert" role="alert">
       {error instanceof Error ? error.message : String(error)}

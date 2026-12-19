@@ -10,6 +10,18 @@
   --accent-text: light-dark(#ffffff, #0f1220);
   --danger: light-dark(#a8200f, #ff9a8f);
   --danger-bg: light-dark(#fdeceA, #2b1a18);
+  --add-bg: light-dark(#e6f5e9, #12291a);
+  --add-gutter: light-dark(#d4eed9, #16341f);
+  --add-text: light-dark(#1a6b32, #7fd99a);
+  --remove-bg: light-dark(#fdeeec, #2f1815);
+  --remove-gutter: light-dark(#fbdfdb, #4a211c);
+  --remove-text: light-dark(#a8200f, #ff9a8f);
+  --warn-bg: light-dark(#fff3d6, #2e2410);
+  --warn-text: light-dark(#7a4f00, #f0c36a);
+  --ok-bg: light-dark(#e9f5ec, #132318);
+  --ok-border: light-dark(#b9dcc2, #25492f);
+  --large-bg: light-dark(#fff1c2, #33290d);
+  --large-border: light-dark(#ecd27a, #5d4a14);
   --radius: 0.75rem;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -46,6 +58,12 @@ h2 {
   letter-spacing: -0.01em;
 }
 
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+  line-height: 1.3;
+}
+
 a {
   color: var(--accent);
   text-underline-offset: 0.2em;
@@ -63,12 +81,76 @@ code {
 }
 
 .brand {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   margin: 0;
   color: var(--accent);
   font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
+}
+
+.brand img {
+  display: block;
+  inline-size: auto;
+  block-size: 1.9rem;
+}
+
+.hero {
+  display: grid;
+  justify-items: center;
+  padding-block: 2rem;
+  text-align: center;
+}
+
+.hero img {
+  max-inline-size: 100%;
+  block-size: auto;
+}
+
+.hero h1 {
+  margin-block: 0.75rem 0.25rem;
+}
+
+.skip,
+.skip-inline {
+  padding: 0.55rem 1rem;
+  color: var(--accent-text);
+  font-weight: 600;
+  text-decoration: none;
+  background: var(--accent);
+  border-radius: var(--radius);
+}
+
+.skip {
+  position: absolute;
+  inset-block-start: -4rem;
+  inset-inline-start: 0.75rem;
+  z-index: 10;
+}
+
+.skip:focus {
+  inset-block-start: 0.75rem;
+}
+
+.skip-inline {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.skip-inline:focus {
+  position: static;
+  display: inline-block;
+  inline-size: auto;
+  block-size: auto;
+  margin-block-end: 0.6rem;
+  clip-path: none;
 }
 
 .muted {
@@ -95,14 +177,14 @@ code {
   font-size: 0.85rem;
 }
 
-nav {
+.tabs {
   display: flex;
   gap: 0.25rem;
   margin: 1.5rem 0 1.75rem;
   border-bottom: 1px solid var(--border);
 }
 
-nav a {
+.tabs a {
   margin-bottom: -1px;
   padding: 0.55rem 0.85rem;
   color: var(--muted);
@@ -111,11 +193,11 @@ nav a {
   transition: color 0.12s;
 }
 
-nav a:hover {
+.tabs a:hover {
   color: var(--text);
 }
 
-nav a[aria-current="page"] {
+.tabs a[aria-current="page"] {
   color: var(--text);
   font-weight: 600;
   border-bottom-color: var(--accent);
@@ -368,7 +450,7 @@ button.secondary:hover:not(:disabled) {
 }
 
 @media (forced-colors: active) {
-  nav a[aria-current="page"] {
+  .tabs a[aria-current="page"] {
     text-decoration: underline;
     text-decoration-thickness: 2px;
   }
@@ -386,5 +468,309 @@ button.secondary:hover:not(:disabled) {
   ::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+main:has(.session) {
+  max-width: 76rem;
+}
+
+.review {
+  margin-top: 2rem;
+}
+
+.commit-line {
+  margin: 0 0 0.35rem;
+}
+
+.commit-body {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.summary {
+  margin: 0.75rem 0 0;
+}
+
+.add-text {
+  color: var(--add-text);
+}
+
+.remove-text {
+  color: var(--remove-text);
+}
+
+.file {
+  margin: 1.25rem 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.file-name {
+  margin: 0;
+  padding: 0.55rem 0.9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  background: var(--surface-hover);
+  border-bottom: 1px solid var(--border);
+}
+
+.hunk + .hunk {
+  border-top: 1px solid var(--border);
+}
+
+.hunk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.hunk-range {
+  font-weight: 600;
+}
+
+.badge {
+  padding: 0.05rem 0.5rem;
+  color: var(--warn-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn-text) 40%, transparent);
+  border-radius: 999px;
+}
+
+.diff-scroll {
+  overflow-x: auto;
+}
+
+.diff-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.diff {
+  min-inline-size: 100%;
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  line-height: 1.5;
+  border-collapse: collapse;
+  tab-size: 4;
+}
+
+.diff td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.diff .num {
+  min-inline-size: 3.2rem;
+  padding-inline: 0.6rem;
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+}
+
+.diff .mark {
+  inline-size: 1.4rem;
+  text-align: center;
+  user-select: none;
+}
+
+.diff .code {
+  inline-size: 100%;
+  padding-inline: 0.4rem 1rem;
+  white-space: pre;
+}
+
+.diff tr.add {
+  background: var(--add-bg);
+}
+
+.diff tr.add .num {
+  background: var(--add-gutter);
+}
+
+.diff tr.add .mark {
+  color: var(--add-text);
+}
+
+.diff tr.remove {
+  background: var(--remove-bg);
+}
+
+.diff tr.remove .num {
+  background: var(--remove-gutter);
+}
+
+.diff tr.remove .mark {
+  color: var(--remove-text);
+}
+
+.unshown {
+  margin-top: 1.25rem;
+}
+
+.unshown h4 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.unshown ul {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.workbench {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.workbench > .review {
+  min-inline-size: 0;
+  margin-top: 0;
+}
+
+@media (min-width: 60rem) {
+  .workbench {
+    grid-template-columns: 19rem minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .commits {
+    position: sticky;
+    inset-block-start: 1rem;
+    max-block-size: calc(100dvh - 2rem);
+    padding: 0.25rem;
+    margin: -0.25rem;
+    overflow-y: auto;
+  }
+}
+
+.commits h3 {
+  margin-bottom: 0.6rem;
+}
+
+.commits ol {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commit {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.6rem 0.8rem;
+  color: inherit;
+  text-decoration: none;
+  border: 1px solid;
+  border-radius: var(--radius);
+  transition:
+    box-shadow 0.12s,
+    transform 0.12s;
+}
+
+.commit.normal {
+  background: var(--ok-bg);
+  border-color: var(--ok-border);
+}
+
+.commit.large {
+  background: var(--large-bg);
+  border-color: var(--large-border);
+}
+
+.commit.idle {
+  border-style: dashed;
+}
+
+.commit.unavailable {
+  color: var(--muted);
+  background: var(--surface);
+  border-color: var(--border);
+  border-style: dashed;
+}
+
+a.commit:hover {
+  box-shadow: 0 3px 10px color-mix(in srgb, var(--accent) 16%, transparent);
+  transform: translateY(-1px);
+}
+
+a.commit[aria-current] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.commit-subject {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.commit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.tag {
+  padding: 0 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+}
+
+.large-tag {
+  color: var(--warn-text);
+  border-color: color-mix(in srgb, var(--warn-text) 45%, transparent);
+}
+
+.session-start {
+  padding: 0.2rem 0.8rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.review-head h3 {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.9rem;
+  color: var(--warn-text);
+  background: var(--large-bg);
+  border: 1px solid var(--large-border);
+  border-radius: var(--radius);
+}
+
+@media (forced-colors: active) {
+  a.commit[aria-current] {
+    outline: 3px solid Highlight;
   }
 }
