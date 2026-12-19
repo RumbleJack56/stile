@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tree",
+  "type": "object",
+  "required": ["nodes", "metrics", "tier", "floor", "submitted", "base_seq"],
+  "properties": {
+    "nodes": { "type": "array", "items": { "$ref": "../common.schema.json#/$defs/TreeNode" } },
+    "metrics": { "$ref": "../common.schema.json#/$defs/PlanMetrics" },
+    "plan_review": { "$ref": "../common.schema.json#/$defs/PlanReview" },
+    "tier": { "$ref": "../common.schema.json#/$defs/Tier" },
+    "floor": { "$ref": "../common.schema.json#/$defs/Tier" },
+    "submitted": { "type": "boolean" },
+    "base_seq": { "type": "integer" }
+  }
+}

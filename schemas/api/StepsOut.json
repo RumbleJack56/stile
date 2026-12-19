@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StepsOut",
+  "type": "object",
+  "required": ["subtask", "revision", "hunks", "files", "steps", "visited"],
+  "properties": {
+    "subtask": { "$ref": "../common.schema.json#/$defs/SubtaskID" },
+    "revision": { "$ref": "../common.schema.json#/$defs/RevisionRef" },
+    "compare": { "$ref": "../common.schema.json#/$defs/StepsCompare" },
+    "hunks": { "type": "array", "items": { "$ref": "../common.schema.json#/$defs/StepHunk" } },
+    "files": { "type": "array", "items": { "$ref": "../common.schema.json#/$defs/StepsFile" } },
+    "steps": { "type": "array", "items": { "$ref": "../common.schema.json#/$defs/Step" } },
+    "visited": { "type": "array", "items": { "type": "string" } }
+  }
+}

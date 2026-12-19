@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GetStatusOut",
+  "type": "object",
+  "required": [
+    "phase",
+    "tier",
+    "queue",
+    "objective",
+    "worktree",
+    "subtasks",
+    "stale",
+    "open_threads",
+    "directives",
+    "rules"
+  ],
+  "properties": {
+    "phase": {
+      "$ref": "../common.schema.json#/$defs/SessionStatus",
+      "description": "Current session phase."
+    },
+    "tier": {
+      "$ref": "../common.schema.json#/$defs/Tier",
+      "description": "Current session tier."
+    },
+    "queue": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/Action" },
+      "description": "Ordered action queue; handle queue[0] first."
+    },
+    "objective": {
+      "type": "string",
+      "description": "Session objective statement."
+    },
+    "worktree": {
+      "type": "string",
+      "description": "Absolute path to the session worktree."
+    },
+    "subtasks": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/StatusSubtask" },
+      "description": "Planned and implemented subtasks in plan order."
+    },
+    "stale": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/StatusStaleMark" },
+      "description": "Active staleness marks across subtasks."
+    },
+    "open_threads": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/StatusThread" },
+      "description": "Open, reopened, or needs_input review threads."
+    },
+    "directives": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/StatusDirective" },
+      "description": "Active standing instructions from the human."
+    },
+    "setup": {
+      "$ref": "../common.schema.json#/$defs/StatusSetup",
+      "description": "Latest setup run result, if setup has run."
+    },
+    "rules": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/RuleFile" },
+      "description": "Pending uncommitted rule file edits from the main checkout."
+    },
+    "truncated": {
+      "type": "boolean",
+      "goJSONSchema": { "pointer": false },
+      "description": "True when list fields were shortened to fit output cap."
+    }
+  }
+}

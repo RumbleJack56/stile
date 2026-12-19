@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SetTierIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tier"],
+  "properties": {
+    "tier": {
+      "$ref": "../common.schema.json#/$defs/Tier",
+      "description": "Proposed change tier: trivial, standard, or heavy."
+    },
+    "reason": {
+      "type": "string",
+      "goJSONSchema": { "pointer": false },
+      "description": "One-line justification for the tier."
+    }
+  }
+}

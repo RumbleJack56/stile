@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UpsertSubtaskIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["title", "objective_clause", "depends_on", "files_hint"],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/SubtaskID",
+      "goJSONSchema": { "pointer": false },
+      "description": "Existing subtask ID to update; omit to create a new subtask."
+    },
+    "parent_id": {
+      "$ref": "../common.schema.json#/$defs/SubtaskID",
+      "description": "Optional parent subtask ID."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Short descriptive title for the subtask."
+    },
+    "objective_clause": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Clause from the session objective served by this subtask."
+    },
+    "depends_on": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/SubtaskID" },
+      "description": "Subtask IDs that must precede this subtask."
+    },
+    "files_hint": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Expected repository paths touched by this subtask."
+    },
+    "order": {
+      "type": "integer",
+      "goJSONSchema": { "pointer": false },
+      "description": "1-based position in plan order; omit or 0 to append or preserve."
+    }
+  }
+}

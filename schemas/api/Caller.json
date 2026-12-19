@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Caller",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cwd"],
+  "properties": {
+    "env_session": { "type": "string", "goJSONSchema": { "pointer": false } },
+    "cwd": { "type": "string" },
+    "session_id": { "type": "string", "goJSONSchema": { "pointer": false } }
+  }
+}

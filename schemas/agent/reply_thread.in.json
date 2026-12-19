@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReplyThreadIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["thread_id", "status", "text"],
+  "properties": {
+    "thread_id": {
+      "$ref": "../common.schema.json#/$defs/ThreadID",
+      "description": "ID of the thread being replied to."
+    },
+    "status": {
+      "type": "string",
+      "enum": ["addressed", "wont_do", "needs_input"],
+      "description": "New status for the thread: addressed, wont_do, or needs_input."
+    },
+    "text": {
+      "type": "string",
+      "description": "Reply text explaining the change, wont_do rationale, or question."
+    },
+    "revision": {
+      "type": "integer",
+      "goJSONSchema": { "pointer": false },
+      "description": "Latest revision number when status is addressed."
+    }
+  }
+}

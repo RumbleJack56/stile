@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BeginSubtaskOut",
+  "type": "object",
+  "required": ["worktree", "revision"],
+  "properties": {
+    "worktree": {
+      "type": "string",
+      "description": "Absolute path to the session worktree."
+    },
+    "revision": {
+      "type": "integer",
+      "description": "Current revision number (0 for a newly started subtask)."
+    }
+  }
+}

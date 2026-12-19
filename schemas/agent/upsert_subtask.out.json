@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UpsertSubtaskOut",
+  "type": "object",
+  "required": ["subtask"],
+  "properties": {
+    "subtask": {
+      "$ref": "../common.schema.json#/$defs/Subtask",
+      "description": "The created or updated subtask."
+    }
+  }
+}

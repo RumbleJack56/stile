@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Settings",
+  "type": "object",
+  "required": ["ui", "keys"],
+  "properties": {
+    "ui": {
+      "type": "object",
+      "required": ["motion", "code_font"],
+      "properties": {
+        "motion": { "type": "string", "enum": ["auto", "full", "reduced", "off"] },
+        "code_font": { "type": "string" }
+      }
+    },
+    "keys": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    }
+  }
+}

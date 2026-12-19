@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SetResearchBriefIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["markdown", "rules"],
+  "properties": {
+    "markdown": {
+      "type": "string",
+      "description": "Markdown summary of research findings."
+    },
+    "rules": {
+      "type": "array",
+      "maxItems": 10,
+      "items": { "$ref": "../common.schema.json#/$defs/ResearchRule" },
+      "description": "At most 10 sourced research rules."
+    }
+  }
+}

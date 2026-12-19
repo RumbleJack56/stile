@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "BeginSubtaskIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id"],
+  "properties": {
+    "id": {
+      "$ref": "../common.schema.json#/$defs/SubtaskID",
+      "description": "ID of the planned subtask to begin."
+    }
+  }
+}

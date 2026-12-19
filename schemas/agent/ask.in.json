@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AskIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["question"],
+  "properties": {
+    "question": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Question for the human when you cannot proceed without an answer."
+    },
+    "options": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Optional suggested answer choices."
+    },
+    "subtask_id": {
+      "$ref": "../common.schema.json#/$defs/SubtaskID",
+      "goJSONSchema": { "pointer": false },
+      "description": "Optional subtask ID this question relates to."
+    }
+  }
+}

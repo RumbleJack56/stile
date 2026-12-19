@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnnotateHunksOut",
+  "type": "object",
+  "required": ["ok", "missing_hunk_ids"],
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "description": "True if the annotations were saved."
+    },
+    "missing_hunk_ids": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/HunkID" },
+      "description": "Hunk IDs in this revision that still lack a why annotation."
+    },
+    "truncated": {
+      "type": "boolean",
+      "goJSONSchema": { "pointer": false },
+      "description": "True when missing_hunk_ids was truncated."
+    }
+  }
+}

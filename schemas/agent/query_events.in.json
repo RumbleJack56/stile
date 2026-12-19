@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QueryEventsIn",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "types": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Filter by event type names."
+    },
+    "tags": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/Tag" },
+      "description": "Filter by human-attributed tags (e.g. mistake)."
+    },
+    "categories": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/Category" },
+      "description": "Filter by review categories."
+    },
+    "since": {
+      "type": "string",
+      "goJSONSchema": { "pointer": false },
+      "description": "RFC 3339 lower bound on event timestamp."
+    },
+    "sessions": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/SessionID" },
+      "description": "Filter by session IDs."
+    },
+    "limit": {
+      "type": "integer",
+      "default": 50,
+      "minimum": 1,
+      "maximum": 200,
+      "goJSONSchema": { "pointer": false },
+      "description": "Maximum number of events to return (default 50, max 200)."
+    },
+    "cursor": {
+      "type": "string",
+      "goJSONSchema": { "pointer": false },
+      "description": "Event ID cursor for pagination."
+    }
+  }
+}

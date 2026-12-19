@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SessionDetail",
+  "type": "object",
+  "required": ["session", "base_moved", "worktree_dirty", "agent_pending", "directives", "agent"],
+  "properties": {
+    "session": { "$ref": "../common.schema.json#/$defs/Session" },
+    "research": {
+      "type": "object",
+      "required": ["markdown", "rules"],
+      "properties": {
+        "markdown": { "type": "string" },
+        "rules": { "type": "array", "items": { "$ref": "../common.schema.json#/$defs/ResearchRule" } }
+      }
+    },
+    "base_moved": { "type": "boolean" },
+    "worktree_dirty": { "type": "boolean" },
+    "agent_pending": { "type": "boolean" },
+    "directives": { "type": "array", "items": { "$ref": "../common.schema.json#/$defs/Directive" } },
+    "lock": {
+      "type": "object",
+      "required": ["holder", "reason"],
+      "properties": {
+        "holder": { "$ref": "../common.schema.json#/$defs/LockHolder" },
+        "reason": { "type": "string" }
+      }
+    },
+    "agent": {
+      "type": "object",
+      "required": ["mode", "running", "turn"],
+      "properties": {
+        "mode": { "type": "string", "enum": ["driver", "manual"] },
+        "running": { "type": "boolean" },
+        "turn": { "type": "integer" },
+        "last_error": { "type": ["string", "null"] }
+      }
+    },
+    "setup": {
+      "type": "object",
+      "required": ["ok", "log_tail"],
+      "properties": {
+        "ok": { "type": ["boolean", "null"] },
+        "log_tail": { "type": "string" }
+      }
+    },
+    "tier_reason": { "type": ["string", "null"] }
+  }
+}

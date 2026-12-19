@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "QueryEventsOut",
+  "type": "object",
+  "required": ["events"],
+  "properties": {
+    "events": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/Event" },
+      "description": "Matching events from the append-only ledger."
+    },
+    "next_cursor": {
+      "type": "string",
+      "goJSONSchema": { "pointer": false },
+      "description": "Event ID cursor for the next page, if any."
+    },
+    "truncated": {
+      "type": "boolean",
+      "goJSONSchema": { "pointer": false },
+      "description": "True when events were truncated to fit output cap."
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ApplyRuleChangeIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["path", "rationale", "evidence_event_ids"],
+  "properties": {
+    "path": {
+      "type": "string",
+      "description": "Repository-relative rule file path within [rules].paths."
+    },
+    "content": {
+      "type": "string",
+      "goJSONSchema": { "pointer": false },
+      "description": "Full updated file content."
+    },
+    "patch": {
+      "type": "string",
+      "goJSONSchema": { "pointer": false },
+      "description": "Unsupported patch field; supply full content instead."
+    },
+    "rationale": {
+      "type": "string",
+      "description": "Rationale naming the repeated human-tagged mistake pattern."
+    },
+    "evidence_event_ids": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Event IDs of human-tagged mistake events supporting this rule change."
+    }
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "HealthOut",
+  "type": "object",
+  "required": ["version", "api"],
+  "properties": {
+    "version": {
+      "type": "string"
+    },
+    "api": {
+      "type": "integer"
+    }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AnnotateHunksIn",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["subtask_id", "annotations"],
+  "properties": {
+    "subtask_id": {
+      "$ref": "../common.schema.json#/$defs/SubtaskID",
+      "description": "ID of the subtask whose latest revision hunks are being annotated."
+    },
+    "annotations": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/AnnotationIn" },
+      "description": "Hunk annotations (why, optional alt_rejected, breaks_if, waive_reason)."
+    }
+  }
+}

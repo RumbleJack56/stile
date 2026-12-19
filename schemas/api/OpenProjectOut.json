@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OpenProjectOut",
+  "type": "object",
+  "required": ["project", "outcome", "new_path"],
+  "properties": {
+    "project": { "$ref": "../common.schema.json#/$defs/Project" },
+    "outcome": { "type": "string", "enum": ["opened", "created", "needs_move_confirm"] },
+    "new_path": { "type": "string" }
+  }
+}

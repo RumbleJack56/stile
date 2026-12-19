@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CommitSubtaskOut",
+  "type": "object",
+  "required": ["revision", "hunks", "checks", "errors"],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "description": "New revision number created by this commit."
+    },
+    "hunks": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/CommitHunk" },
+      "description": "Derived hunks for this revision."
+    },
+    "checks": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/CheckResult" },
+      "description": "Check results run against this revision."
+    },
+    "errors": {
+      "type": "array",
+      "items": { "$ref": "../common.schema.json#/$defs/Problem" },
+      "description": "Advisory problems such as oversized hunks or downstream restack conflicts."
+    },
+    "truncated": {
+      "type": "boolean",
+      "goJSONSchema": { "pointer": false },
+      "description": "True when list fields were shortened to fit output cap."
+    }
+  }
+}
