@@ -20,3 +20,34 @@ h1 {
 .muted {
   opacity: 0.65;
 }
+
+form {
+  display: flex;
+  gap: 0.5rem;
+}
+
+input {
+  flex: 1;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+button {
+  padding: 0.5rem 1rem;
+  font: inherit;
+}
+
+dt {
+  margin-top: 0.75rem;
+  opacity: 0.65;
+}
+
+dd {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  color: #c62828;
+}

@@ -15,7 +15,7 @@ import (
 )
 
 const (
-	maxRegisterBody = 64 << 10
+	maxJSONBody     = 64 << 10
 	projectFileName = "project.json"
 )
 
@@ -94,16 +94,22 @@ func (s *projectStore) projectFor(w http.ResponseWriter, req *http.Request) (Pro
 	return Project{}, false
 }
 
-func (s *projectStore) handleRegister(w http.ResponseWriter, req *http.Request) {
+func readJSON(w http.ResponseWriter, req *http.Request, into any) bool {
 	if mediaType, _, _ := mime.ParseMediaType(req.Header.Get("Content-Type")); mediaType != "application/json" {
 		http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType)
-		return
+		return false
 	}
+	body := http.MaxBytesReader(w, req.Body, maxJSONBody)
+	if err := json.NewDecoder(body).Decode(into); err != nil {
+		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
+		return false
+	}
+	return true
+}
 
+func (s *projectStore) handleRegister(w http.ResponseWriter, req *http.Request) {
 	var project Project
-	body := http.MaxBytesReader(w, req.Body, maxRegisterBody)
-	if err := json.NewDecoder(body).Decode(&project); err != nil {
-		http.Error(w, "invalid project: "+err.Error(), http.StatusBadRequest)
+	if !readJSON(w, req, &project) {
 		return
 	}
 	if project.Name == "" {

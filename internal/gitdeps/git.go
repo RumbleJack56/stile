@@ -89,3 +89,34 @@ func LoadOrCreateProjectID(repoRoot string) (string, error) {
 	}
 	return projectID, nil
 }
+
+func HeadCommit(repoRoot string) (string, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").Output()
+	if err == nil {
+		return strings.TrimSpace(string(output)), nil
+	}
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		return "", err
+	}
+	if exitErr.ExitCode() == 1 {
+		return "", fmt.Errorf("%s has no commits yet: make a commit, then try again", repoRoot)
+	}
+	return "", fmt.Errorf("reading HEAD of %s: %s", repoRoot, strings.TrimSpace(string(exitErr.Stderr)))
+}
+
+func AddWorktree(repoRoot, worktreePath, branch, baseCommit string) error {
+	output, err := exec.Command("git", "-C", repoRoot, "worktree", "add", "-b", branch, worktreePath, baseCommit).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git worktree add: %s", strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
+func HasUncommittedChanges(repoRoot, path string) (bool, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "status", "--porcelain", "--", path).Output()
+	if err != nil {
+		return false, fmt.Errorf("checking %s with git status: %w", path, err)
+	}
+	return strings.TrimSpace(string(output)) != "", nil
+}

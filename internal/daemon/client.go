@@ -95,7 +95,7 @@ func (i Info) Project(id string) (Project, error) {
 	}
 
 	var project Project
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxRegisterBody)).Decode(&project); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxJSONBody)).Decode(&project); err != nil {
 		return Project{}, err
 	}
 	return project, nil

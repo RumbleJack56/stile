@@ -21,8 +21,10 @@ Stile is a local review gate between you and the human's real branch. You drive 
 The user wants to create or initialize Stile for this repo.
 
 1. Run `stile init` from the repo root (the directory that contains `.git`). It checks git, starts the Stile daemon, and writes `stile.toml` and this skill.
-2. Show the human what it printed and tell them to run `stile open` to see the project.
-3. If `stile` is not found or `stile init` fails, tell the human exactly what it said and stop. Do not install Stile or write its files by hand.
+2. Show the human what it printed.
+3. If it printed a `commit:` notice, the setup files are not committed yet. Stile sessions start from the last commit, so you cannot see those files inside a session until they are committed. Tell the human that, and offer to run the git command from the notice. Run that command only after the human says yes. Never commit without their yes. Run the command exactly as printed, and do not amend the commit or change its message afterwards.
+4. Tell the human to run `stile open` to see the project.
+5. If `stile` is not found or `stile init` fails, tell the human exactly what it said and stop. Do not install Stile or write its files by hand.
 
 ## Using Stile
 

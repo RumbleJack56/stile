@@ -53,6 +53,7 @@ func Serve() error {
 	projects := &projectStore{dir: dir}
 	mux.HandleFunc("POST /api/projects", projects.handleRegister)
 	mux.HandleFunc("GET /api/projects/{id}", projects.handleProject)
+	mux.HandleFunc("POST /api/projects/{id}/sessions", projects.handleCreateSession)
 
 	uiFiles, err := web.Dist()
 	if err != nil {

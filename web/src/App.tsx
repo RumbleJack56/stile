@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { NewSession } from "./NewSession";
 
 type Project = {
   id: string;
@@ -70,6 +71,7 @@ export function App() {
       <h1>{loaded.project.name}</h1>
       <p className="muted">{loaded.project.path}</p>
       <p className="muted">project id: {loaded.project.id}</p>
+      <NewSession projectId={loaded.project.id} />
     </main>
   );
 }

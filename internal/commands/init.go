@@ -3,6 +3,7 @@ package commands
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"stile/internal/config"
 	"stile/internal/daemon"
@@ -57,12 +58,42 @@ func Init(args []string) int {
 		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
 		return 1
 	}
+	setupPaths := []string{config.FileName}
 	for _, skill := range installed {
 		if skill.Written {
 			fmt.Printf("skills:  wrote %s\n", skill.Path)
 		} else {
 			fmt.Printf("skills:  %s already exists, left as is\n", skill.Path)
 		}
+		setupPaths = append(setupPaths, skill.Path)
+	}
+
+	if err := printCommitNotice(repoRoot, setupPaths); err != nil {
+		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
+		return 1
 	}
 	return 0
+}
+
+func printCommitNotice(repoRoot string, setupPaths []string) error {
+	var uncommitted []string
+	for _, path := range setupPaths {
+		changed, err := gitdeps.HasUncommittedChanges(repoRoot, path)
+		if err != nil {
+			return err
+		}
+		if changed {
+			uncommitted = append(uncommitted, path)
+		}
+	}
+	if len(uncommitted) == 0 {
+		return nil
+	}
+
+	paths := strings.Join(uncommitted, " ")
+	fmt.Printf("commit:  not committed yet: %s\n", paths)
+	fmt.Println("         Stile sessions start from your last commit, so the agent cannot see these files until you commit them.")
+	fmt.Println("         To commit just these files, run:")
+	fmt.Printf("           git -C %q add %s && git -C %q commit -m \"Add Stile setup\" -- %s\n", repoRoot, paths, repoRoot, paths)
+	return nil
 }
