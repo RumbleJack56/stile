@@ -1,0 +1,62 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+const (
+	healthBody      = "stile\n"
+	shutdownTimeout = 5 * time.Second
+)
+
+func Serve() error {
+	s, err := newState()
+	if err != nil {
+		return err
+	}
+	if s.running() {
+		return fmt.Errorf("already running on %s (pid %d)", s.info.Addr(), s.info.PID)
+	}
+
+	listener, err := net.Listen("tcp", host+":0")
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+
+	s.info = Info{PID: os.Getpid(), Port: listener.Addr().(*net.TCPAddr).Port}
+	if err := s.write(); err != nil {
+		return err
+	}
+	defer s.remove()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, healthBody)
+	})
+	server := &http.Server{Handler: mux}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		server.Shutdown(shutdownCtx)
+	}()
+
+	log.Printf("listening on %s (pid %d)", s.info.Addr(), s.info.PID)
+	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}

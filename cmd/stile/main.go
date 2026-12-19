@@ -9,6 +9,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"stile/internal/daemon"
 )
 
 const (
@@ -30,6 +32,7 @@ func main() {
 	commands = []command{
 		{"init", "set up stile in the current git repo", runInit},
 		{"open", "register the project and open the review UI", runOpen},
+		{"serve", "run the daemon in the foreground", runServe},
 		{"mcp", "run the MCP server for the agent (stdio)", runMCP},
 		{"doctor", "check that your environment can run stile", runDoctor},
 		{"help", "show this help", runHelp},
@@ -75,21 +78,43 @@ func runHelp(args []string) int {
 }
 
 func runInit(args []string) int {
+	if runDoctor(nil) != 0 {
+		fmt.Fprintln(os.Stderr, "\nstile init: fix the problems above first, nothing was changed")
+		return 1
+	}
+	fmt.Println()
+
 	repoRoot, err := findRepoRoot()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "stile init: needs a git repo (is git installed, and are you inside your project?)")
+		fmt.Fprintln(os.Stderr, "stile init: not inside a git repo, run it from your project")
 		return 1
 	}
 
-	notImplemented("daemon")
+	info, started, err := daemon.EnsureRunning()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
+		return 1
+	}
+	if started {
+		fmt.Printf("daemon:  started on %s (pid %d)\n", info.Addr(), info.PID)
+	} else {
+		fmt.Printf("daemon:  already running on %s (pid %d)\n", info.Addr(), info.PID)
+	}
+
 	if err := writeConfig(repoRoot); err != nil {
 		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
 		return 1
 	}
 	notImplemented("skills")
+	return 0
+}
 
-	fmt.Println()
-	return runDoctor(nil)
+func runServe(args []string) int {
+	if err := daemon.Serve(); err != nil {
+		fmt.Fprintf(os.Stderr, "stile serve: %v\n", err)
+		return 1
+	}
+	return 0
 }
 
 func writeConfig(repoRoot string) error {
