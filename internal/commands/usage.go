@@ -12,6 +12,11 @@ func usageError(name, usage, problem string) int {
 	return 2
 }
 
+func failure(name string, err error) int {
+	fmt.Fprintf(os.Stderr, "stile %s: %v\n", name, err)
+	return 1
+}
+
 func newFlags(name string) *flag.FlagSet {
 	flags := flag.NewFlagSet(name, flag.ContinueOnError)
 	flags.SetOutput(io.Discard)

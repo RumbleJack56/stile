@@ -27,13 +27,11 @@ func Status(args []string) int {
 
 	ws, err := openWorkspace()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "stile status: %v\n", err)
-		return 1
+		return failure("status", err)
 	}
 	session, inSession, err := ws.session()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "stile status: %v\n", err)
-		return 1
+		return failure("status", err)
 	}
 
 	report := statusReport{Project: ws.project}
@@ -42,8 +40,7 @@ func Status(args []string) int {
 	}
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
-			fmt.Fprintf(os.Stderr, "stile status: %v\n", err)
-			return 1
+			return failure("status", err)
 		}
 		return 0
 	}

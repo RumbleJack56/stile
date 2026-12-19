@@ -23,6 +23,8 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 | Command | Use it when |
 |---|---|
 | `stile status --json` | the start of every turn |
+| `stile hunks [--json]` | right after every commit: lists its hunks and their ids |
+| `stile annotate --hunk <id> --why <text> [--order <n>]` | after `stile hunks`, once per hunk (chain with `&&`): a why, an optional `--alt` rejected alternative and an order |
 | `stile base set [--json] <ref>` | the human asks to start the session from another commit |
 | `stile init` | the human asks you to set Stile up |
 | `stile doctor` | you need to know whether git is the problem |
@@ -32,10 +34,11 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 
 - Do what was asked and nothing more: no drive-by refactors, renames or reformatting.
 - One concern per commit, and keep each change small (a hunk over 40 lines is flagged oversized).
-- Commit message: the subject says what changed, the body says why and what alternative you rejected.
+- Commit message: the subject says what changed, the body says in a line or two what it does and why.
+- After each commit, run `stile hunks`, then `stile annotate` for every hunk: a why (the reason, not the code), an `--alt` only when a real alternative existed, and an `--order` (easiest to understand first).
 - Run the repo's own tests first. Report what you ran, failures included. Never claim a check you did not run.
 - Never amend, squash or rebase: fix forward with a new commit.
-- Finish with nothing uncommitted, then tell the human what changed, why, how you verified it, and that it is ready for review (`stile open`).
+- Finish with nothing uncommitted and every hunk explained, then tell the human what changed, why, how you verified it, and that it is ready for review (`stile open`).
 - Full rules: `stile help guide`.
 
 ## Setting up

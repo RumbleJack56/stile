@@ -734,7 +734,8 @@ a.commit[aria-current] {
   border-radius: 999px;
 }
 
-.large-tag {
+.large-tag,
+.warn-tag {
   color: var(--warn-text);
   border-color: color-mix(in srgb, var(--warn-text) 45%, transparent);
 }
@@ -985,4 +986,46 @@ dialog::backdrop {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+}
+
+.hunk-id {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.why {
+  padding: 0.55rem 0.9rem;
+  background: var(--surface-hover);
+  border-bottom: 1px solid var(--border);
+}
+
+.why p,
+.stepbar-why {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.why p + p {
+  margin-block-start: 0.35rem;
+}
+
+.why-label {
+  margin-inline-end: 0.3rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stepbar-why {
+  display: -webkit-box;
+  flex: 1 1 100%;
+  overflow: hidden;
+  font-size: 0.9rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
 }

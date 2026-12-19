@@ -1,0 +1,52 @@
+Lists the hunks Stile built from one of your commits, each with the id that
+`stile annotate` needs, and says which still have no why. Read-only. Run it
+after every commit, from inside the session worktree. Never write ids yourself:
+copy them from this output.
+
+flags:
+  --commit <ref>  the commit to list: a sha, a short sha or an expression such
+                  as HEAD~1. Default HEAD. It must be a commit made on the
+                  shadow branch since the base. It is read in the worktree.
+  --json          print JSON instead of text
+
+output, text:
+  commit:  <short sha> <subject>
+  hunks:   <n>, <m> without a why
+  then a table, one row per hunk, in the order the human sees them:
+    id                 8 hex characters
+    where              <file>:<line> or <file>:<first>-<last> in the new file;
+                       "(removed)" is added when the change only deletes lines
+    change             +<added> -<removed>
+    why                yes or no
+    order              the order number you gave it, or - when none
+    first changed line the first added line (or removed line), cut at 60 chars
+
+output, --json:
+  {"commit":{"id","subject"},"hunks":[{"id","file","old_start","old_count",
+  "new_start","new_count","added","removed","size","oversized","preview",
+  "why","alt_rejected","order"}]}
+  Hunks come in display order: by order number, then the rest in git's order.
+  "why" and "alt_rejected" are "" and "order" is 0 when not set. "oversized"
+  means one unbroken change over 40 lines.
+
+ids: made from the file and the changed lines, not the line numbers, so an id
+survives the hunk moving. Two hunks with identical changed lines in one commit
+get "-2", "-3" after the id.
+
+example:
+  $ stile hunks
+  commit:  cf42549 Change alpha and beta in several places
+  hunks:   2, 2 without a why
+
+  id        where             change  why  order  first changed line
+  3fa9c1d2  src/alpha.txt:3   +1 -1   no   -      alpha line 3 changed
+  b81e07a4  src/beta.txt:5    +1 -1   no   -      beta line 5 changed
+
+It exits 1 and prints one line on stderr when:
+  - the commit is not a commit of this session's branch since its base. This is
+    what HEAD is when you have not committed yet: commit with git first.
+  - <ref> names no commit
+  - this directory is not a session worktree
+Tell the human what it said. It also fails with the errors listed under
+`stile help status`. Exit codes: 0 ok, 1 failure, 2 wrong usage (an unknown
+flag or an argument).

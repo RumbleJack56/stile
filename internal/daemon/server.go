@@ -59,6 +59,8 @@ func Serve() error {
 	mux.HandleFunc("GET /api/projects/{id}/sessions", projects.handleListSessions)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}", projects.handleSession)
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/base", projects.handleSetBase)
+	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/hunks", projects.handleHunks)
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/annotations", projects.handleAnnotate)
 
 	uiFiles, err := web.Dist()
 	if err != nil {

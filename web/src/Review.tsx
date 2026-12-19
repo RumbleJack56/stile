@@ -185,6 +185,8 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const summary = commit ? session.commits.find((candidate) => candidate.id === commit.id) : undefined;
   const changedLines = isUncommitted ? session.uncommitted.added + session.uncommitted.removed : summary ? summary.added + summary.removed : 0;
   const large = isUncommitted ? session.uncommitted.large : (summary?.large ?? false);
+  const explained = hunks.filter((hunk) => hunk.why).length;
+  const inAgentOrder = hunks.some((hunk) => hunk.order > 0);
 
   return (
     <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby="review-title">
@@ -232,7 +234,9 @@ export function Review({ session, projectId }: { session: SessionDetail; project
       {(isUncommitted || commit) &&
         (hunks.length > 0 ? (
           <p className="muted summary">
-            {plural(hunks.length, "hunk")} in {plural(files.length, "file")} · <SizeCounts added={added} removed={removed} />
+            {plural(hunks.length, "hunk")} in {plural(new Set(hunks.map((hunk) => hunk.file)).size, "file")} · <SizeCounts added={added} removed={removed} />
+            {!isUncommitted && <> · {explained === 0 ? "none explained" : `${explained} of ${hunks.length} explained`}</>}
+            {inAgentOrder && " · in the order the agent chose"}
           </p>
         ) : (
           <div className="empty">
@@ -260,16 +264,26 @@ export function Review({ session, projectId }: { session: SessionDetail; project
               Done <kbd>Esc</kbd>
             </button>
           </span>
+          {hunks[active.hunk].why && (
+            <p className="stepbar-why">
+              <span className="why-label">Why</span> {hunks[active.hunk].why}
+            </p>
+          )}
         </div>
       )}
 
-      {files.map((file) => (
-        <article className="file" key={file.file}>
+      {files.map((file, fileIndex) => (
+        <article className="file" key={`${fileIndex}:${file.file}`}>
           <h4 className="file-name" tabIndex={-1}>
             <code>{file.file}</code>
           </h4>
           {file.hunks.map((hunk) => (
-            <HunkView key={`${hunk.old_start}:${hunk.new_start}`} hunk={hunk} stepping={active && hunks[active.hunk] === hunk ? active.step : undefined} />
+            <HunkView
+              key={hunk.id}
+              hunk={hunk}
+              stepping={active && hunks[active.hunk] === hunk ? active.step : undefined}
+              missingWhy={isUncommitted || hunk.why ? null : explained > 0 ? "warn" : "quiet"}
+            />
           ))}
         </article>
       ))}
@@ -290,7 +304,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   );
 }
 
-function HunkView({ hunk, stepping }: { hunk: Hunk; stepping?: number }) {
+function HunkView({ hunk, stepping, missingWhy }: { hunk: Hunk; stepping?: number; missingWhy: "warn" | "quiet" | null }) {
   const headingId = useId();
   const label = rangeLabel(hunk);
   const table = useRef<HTMLTableElement>(null);
@@ -311,7 +325,23 @@ function HunkView({ hunk, stepping }: { hunk: Hunk; stepping?: number }) {
         <span className="remove-text">−{hunk.removed}</span>
         <span className="muted">{plural(hunk.size, "line")}</span>
         {hunk.oversized && <span className="badge">oversized</span>}
+        {missingWhy && <span className={`tag${missingWhy === "warn" ? " warn-tag" : ""}`}>no why</span>}
+        <code className="hunk-id" title="Hunk id, the one stile hunks and stile annotate use">
+          {hunk.id}
+        </code>
       </p>
+      {hunk.why && (
+        <div className="why">
+          <p>
+            <span className="why-label">Why</span> {hunk.why}
+          </p>
+          {hunk.alt_rejected && (
+            <p>
+              <span className="why-label">Rejected</span> {hunk.alt_rejected}
+            </p>
+          )}
+        </div>
+      )}
       <div className="diff-scroll" role="region" aria-label={`${hunk.file}, ${label}`} tabIndex={0}>
         <table className="diff" ref={table}>
           <tbody>

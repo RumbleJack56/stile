@@ -8,13 +8,13 @@ Available now:
 - **Worktree**: a separate checkout of the shadow branch. It is the only place you edit.
 - **Base commit** (`base_commit`): the commit the shadow branch started from, which is HEAD of the human's checkout when the session was created. `stile base set` moves it.
 - **Git hunk**: one hunk of raw `git diff` output.
-- **Hunk**: one reviewable unit of change in one file, built by Stile from a commit on the shadow branch (or from the uncommitted changes), never written by you, and shown to the human on the session page. Git hunks in the same file within 8 lines are grouped, a group over 40 lines is split, and a single git hunk over the limit is flagged **oversized**. A commit over about 250 changed lines is flagged **large**. You have no command for hunks.
+- **Hunk**: one reviewable unit of change in one file, built by Stile from a commit on the shadow branch (or from the uncommitted changes), never written by you, and shown to the human on the session page. Git hunks in the same file within 8 lines are grouped, a group over 40 lines is split, and a single git hunk over the limit is flagged **oversized**. A commit over about 250 changed lines is flagged **large**. Each hunk has an id (8 hex characters made from the file and the changed lines), listed by `stile hunks`.
+- **Why, alternative rejected (`alt_rejected`), order**: your explanation of a hunk (the reason for the change, not a description of the code), the real alternative you rejected where one existed, and a number that says in which order the human should read the hunks. You save them with `stile annotate`. The page shows them next to the hunk and flags hunks without a why.
+- **Step**: the smallest change block inside a hunk (a run of added or removed lines, runs at most 2 lines apart merged). The human moves through steps forward and backward with `j` and `k`, and the page shows the code with the steps so far applied. You have no command for steps.
 
 Not available yet. If the human asks for one of these, say Stile cannot do it yet. Never invent a command for it:
 
 - **Plan, subtask**: the plan is a tree of subtasks. Each subtask is one commit on the shadow branch.
-- **Why, alternative rejected**: your explanation of a hunk and, where a real alternative existed, the one you rejected. Stile cannot store them yet.
-- **Step**: the smallest change block inside a hunk (a `git diff -U0` block, blocks at most 2 lines apart merged). The human moves through steps forward and backward, with the code and the explanation moving together.
 - **Revision**: a new version of a subtask commit, made by you or by the human. Earlier revisions are never overwritten, and the human's version is ground truth: never revert it.
 - **Review, item, thread, scope, verdict**: the human's feedback. A review is a bundle of items (comment, suggestion, direct edit) submitted once with a verdict (approve, request changes, comment only). A thread is a conversation anchored to a hunk, a subtask or the plan. Scope says what an item applies to: this hunk, this subtask, or the future.
 - **Directive**: a future-scoped item that stays in force for the remaining subtasks until withdrawn.

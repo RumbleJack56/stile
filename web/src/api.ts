@@ -27,6 +27,10 @@ export type DiffLine = {
 };
 
 export type Hunk = {
+  id: string;
+  why: string;
+  alt_rejected: string;
+  order: number;
   file: string;
   old_start: number;
   old_count: number;

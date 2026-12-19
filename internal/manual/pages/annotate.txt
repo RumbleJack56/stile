@@ -1,0 +1,73 @@
+Explains hunks of one of your commits so the human can understand them: a why
+for each hunk, the alternative you rejected where a real one existed, and the
+order in which the hunks are easiest to read. Run `stile hunks` first for the
+ids, and do this after every commit, from inside the session worktree. The
+human sees it next to each hunk, and hunks without a why are flagged.
+
+two ways to call it:
+  one hunk:    stile annotate --hunk <id> --why "<text>" [--alt "<text>"]
+                              [--order <n>]
+               For a commit with several hunks, call it once per hunk, chained
+               in one command:
+                 stile annotate --hunk 3fa9c1d2 --why "..." --order 1 &&
+                 stile annotate --hunk b81e07a4 --why "..." --order 2
+               This always works, because there is no JSON to quote.
+  many hunks:  stile annotate --stdin
+               with a JSON array on standard input, in one call for the whole
+               commit. Use a quoted heredoc so quotes and newlines in the text
+               stay as written:
+                 stile annotate --stdin <<'JSON'
+                 [{"hunk":"3fa9c1d2","why":"...","alt_rejected":"...","order":1},
+                  {"hunk":"b81e07a4","why":"...","order":2}]
+                 JSON
+               "alt_rejected" and "order" may be left out. Any other field is an
+               error. Some shell tools refuse or ask about this heredoc, because
+               they cannot check quotes inside braces before running it: if
+               yours does, use one --hunk call per hunk. Do not write the JSON to
+               a file in the worktree: an untracked file there is left over work.
+
+flags:
+  --hunk <id>     a hunk id from `stile hunks`
+  --why <text>    the reason for the change: why it is needed and why it is
+                  written this way. Not a description of the code. Required.
+  --alt <text>    the real alternative you rejected, and why. Leave it out when
+                  there was none. Do not invent one.
+  --order <n>     a positive number. The human reads hunks with order 1 first,
+                  then 2 and so on, and hunks with no order last in git's order.
+                  Choose the order in which the change is easiest to
+                  understand, for example the types and contracts first, then
+                  the logic that uses them, then the wiring, then the tests.
+                  Not file path order.
+  --stdin         read the JSON array described above
+  --commit <ref>  the commit the hunks belong to. Default HEAD. It must be a
+                  commit of this session's branch since its base.
+  --json          print the result as JSON (the output of `stile hunks --json`
+                  plus "updated", the ids you saved)
+
+Annotating a hunk again replaces everything about it (why, alternative and
+order), so send all three again when you change one. Each text is limited to
+4000 characters. A call saves all its hunks or none.
+
+output, text:
+  commit:  <short sha> <subject>
+  saved:   <ids>
+  then either: all <n> hunks of this commit have a why
+  or:          missing: <m> of <n> hunks still have no why:
+                 <id>  <where>      (one line per hunk, annotate these too)
+
+example:
+  $ stile annotate --hunk 3fa9c1d2 --why "The greeting needs the user's name" --order 1
+  commit:  cf42549 Change alpha and beta in several places
+  saved:   3fa9c1d2
+  missing: 1 of 2 hunks still have no why:
+    b81e07a4  src/beta.txt:5
+
+It saves nothing, exits 1 and prints one line on stderr when:
+  - a hunk id is not in the commit (the message lists the ids) or is listed twice
+  - a why is empty or too long, or an order is negative
+  - the commit is not a commit of this session's branch (commit with git first)
+  - this directory is not a session worktree
+Tell the human what it said. It also fails with the errors listed under
+`stile help status`. Exit 2 means you called it wrongly: not exactly one of
+--hunk and --stdin, no --why, an unknown flag or field, or --stdin with no input
+piped in. Exit codes: 0 ok, 1 failure, 2 wrong usage.

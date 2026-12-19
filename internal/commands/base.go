@@ -2,7 +2,6 @@ package commands
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 )
@@ -30,28 +29,21 @@ func Base(args []string) int {
 
 	ws, err := openWorkspace()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "stile base set: %v\n", err)
-		return 1
+		return failure("base set", err)
 	}
-	session, inSession, err := ws.session()
-	if err == nil && !inSession {
-		err = errors.New("this directory is not a stile session worktree: run it from the worktree path the web UI shows")
-	}
+	session, err := ws.sessionHere()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "stile base set: %v\n", err)
-		return 1
+		return failure("base set", err)
 	}
 
 	updated, err := ws.info.SetBase(ws.project.ID, session.ID, flags.Arg(0))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "stile base set: %v\n", err)
-		return 1
+		return failure("base set", err)
 	}
 
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(updated); err != nil {
-			fmt.Fprintf(os.Stderr, "stile base set: %v\n", err)
-			return 1
+			return failure("base set", err)
 		}
 		return 0
 	}

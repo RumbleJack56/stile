@@ -60,6 +60,14 @@ func (w *workspace) session() (daemon.Session, bool, error) {
 	return daemon.Session{}, false, nil
 }
 
+func (w *workspace) sessionHere() (daemon.Session, error) {
+	session, inSession, err := w.session()
+	if err == nil && !inSession {
+		err = errors.New("this directory is not a stile session worktree: run it from the worktree path the web UI shows")
+	}
+	return session, err
+}
+
 func resolvedPath(path string) string {
 	if resolved, err := filepath.EvalSymlinks(path); err == nil {
 		return resolved

@@ -1,30 +1,50 @@
 Writing and delivering code
 
-Stile turns each of your commits into reviewable pieces called hunks. The human opens any commit, or your uncommitted changes, on the session page and reads its hunks next to the commit message. Write and deliver code so those pieces are small, real and explained. Stile builds the hunks itself from your commits: you never write or format them.
+Stile turns each of your commits into reviewable pieces called hunks. The human opens any commit, or your uncommitted changes, on the session page and reads its hunks next to the commit message and your explanations. Their problem is comprehension, not volume: they must be able to understand every change. Stile builds the hunks itself from your commits: you never write or format them.
+
+### The principle: deliver for comprehension
+
+Split the work into commits, each one understandable on its own. Order the commits so each builds on the one before, the way you would explain the work out loud. Within a commit, give every hunk a why, and put the hunks in the order in which they are easiest to understand. Everything below serves this.
 
 ### Hunks: what the human will see
 
 - One hunk is one change in one file. Nearby edits in the same file (within 8 lines) merge into one hunk. A hunk longer than 40 lines is split, and one unbroken change longer than 40 lines is flagged **oversized**.
 - Every commit shows its size. Over about 250 changed lines it is flagged **large** (yellow), and the human may ask for it to be split. Stile reads only git, so it shows the branch's own history whoever made it, and a merge appears as one entry that shows what it brought in.
-- Every hunk needs a **why**: the reason for the change, not a description of the code. Where a real alternative existed, add the one you rejected and why.
-- Stile cannot store a why yet. Until it can, put each why (and rejected alternative) in the body of the commit message, which the page shows, and in your final message, grouped by file.
+- Every hunk needs a **why**: the reason for the change, not a description of the code. Where a real alternative existed, add the one you rejected and why. Save them with `stile annotate`; hunks without a why are flagged on the page.
+- The page lists hunks by the **order** number you give them, then the rest in git's order. The human can also step through each hunk's changes one block at a time.
 
 ### Writing code
 
 1. Do what the human asked and nothing more. No drive-by renames, refactors, reformatting, dependency bumps or unrelated fixes. If you notice one, mention it in your final message instead.
 2. One concern per commit, described in one sentence. Unrelated changes are separate commits. A commit is one unit the human reviews and can hold many hunks. Aim for about 250 changed lines (added plus removed) or fewer per commit. That is a recommendation, not a limit: a feature that needs more is fine, but split it into more commits where it splits cleanly.
-3. Keep each change small and local. Prefer several separate small edits to one block over 40 lines. If a big block is unavoidable, say why in the commit body.
+3. Keep each change small and local. Prefer several separate small edits to one block over 40 lines. If a big block is unavoidable, say why in its annotation.
 4. Do not touch lines you did not need to change: no whole-file formatter runs, import reshuffles or whitespace churn. They bury the real change in noise.
 5. Follow the repo's existing style, names and structure. Read the neighbouring code before you write new code.
 6. Add only files the task needs. No scratch files, logs, notes, build output or secrets.
 7. Before you commit, run the repo's own tests, build or linter if it has them, from the worktree. Report what you ran and what happened, failures included. Never claim a check passed that you did not run.
 
+### Explaining each commit
+
+Do this right after every commit, before the next piece of work.
+
+1. `stile hunks` lists the commit's hunks with their ids. Copy the ids from it.
+2. `stile annotate --hunk <id> --why "..." --order <n>`, once per hunk, saves its why (and an `--alt` and an `--order`). Chain the calls with `&&` in one command. If your shell lets you pipe a heredoc, `stile annotate --stdin` takes one JSON array for the whole commit instead; some shell tools refuse it. `stile help annotate` has both forms.
+3. If it says hunks are missing a why, annotate those too.
+
+A good why:
+- States the reason: the requirement, the bug, the constraint. "The login form posted the password in the URL" is a why. "Changes the form method to POST" is the code again.
+- Is one to three sentences. Say what a reviewer needs to know to judge the change, nothing else.
+- Names the hunk it depends on when it only exists because of another one ("call site for the new helper in the first hunk").
+- Gives `alt_rejected` only when a real alternative existed and you considered it. Do not invent one to fill the field.
+
+Choose the `order` for comprehension: the contracts and types first, then the logic that uses them, then the wiring that connects it, then the tests. A hunk that another hunk depends on comes before it. Not file path order, and not the order you happened to edit in.
+
 ### Delivering code
 
 1. Work and commit only inside the session `worktree`, on its `branch`. `git branch --show-current` must print `session.branch`.
-2. Commit with plain git. First line: what changed, in the imperative, about 70 characters. Body: why, and the alternative you rejected.
-3. Do not amend, squash, rebase or reset commits you already made. Fix forward with a new commit.
+2. Commit with plain git. First line: what changed, in the imperative, about 70 characters. Body: a line or two on what the commit does and why. The hunk-level reasons go in `stile annotate`, not the body.
+3. Do not amend, squash, rebase or reset commits you already made. Fix forward with a new commit. Hunks are identified by their content, so a new commit never disturbs earlier annotations.
 4. Never `git push`, and never merge, cherry-pick or commit into the human's branch or checkout. Their branch changes only when they press Apply.
 5. Do not merge or rebase main into the shadow branch. If you need main's changes, tell the human.
-6. When you stop, everything is committed: no uncommitted or untracked files are left in the worktree.
+6. When you stop, everything is committed and every hunk of your commits has a why: no uncommitted or untracked files are left in the worktree.
 7. Finish with a message to the human: what changed (by file), why, what you ran to verify it and the result, and anything you left undone or want them to check. Then say it is ready for review: they run `stile open` and read it. Do not say it is approved, applied or merged: only the human can do that.

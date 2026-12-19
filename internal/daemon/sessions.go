@@ -65,7 +65,7 @@ type sessionDetail struct {
 	Uncommitted  uncommittedSummary `json:"uncommitted"`
 	Selected     string             `json:"selected"`
 	Commit       *gitdeps.Commit    `json:"commit"`
-	Hunks        []ledger.Hunk      `json:"hunks"`
+	Hunks        []reviewHunk       `json:"hunks"`
 	Unshown      []ledger.Unshown   `json:"unshown"`
 }
 
@@ -246,8 +246,8 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 	return session, nil
 }
 
-func describeSession(project Project, session Session, selection string) (sessionDetail, error) {
-	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []ledger.Hunk{}, Unshown: []ledger.Unshown{}}
+func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
+	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, Unshown: []ledger.Unshown{}}
 
 	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
 	if err != nil {
@@ -289,25 +289,25 @@ func describeSession(project Project, session Session, selection string) (sessio
 		return detail, nil
 	}
 
-	var patch string
-	if detail.Selected == uncommittedSelection {
-		patch, err = gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
-	} else {
-		var commit gitdeps.Commit
-		if commit, err = gitdeps.ReadCommit(project.Path, detail.Selected); err != nil {
+	if detail.Selected != uncommittedSelection {
+		commit, err := gitdeps.ReadCommit(project.Path, detail.Selected)
+		if err != nil {
 			return sessionDetail{}, err
 		}
 		detail.Commit = &commit
-		patch, err = gitdeps.DiffPatch(project.Path, detail.Selected+"^1", detail.Selected, ledger.ContextLines)
+		detail.Hunks, detail.Unshown, err = s.commitHunks(project, session, detail.Selected)
+		return detail, err
 	}
+
+	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
 	if err != nil {
 		return sessionDetail{}, err
 	}
 	derived, err := ledger.Derive(patch)
 	if err != nil {
-		return sessionDetail{}, fmt.Errorf("reading the diff of %s: %w", detail.Selected, err)
+		return sessionDetail{}, fmt.Errorf("reading the uncommitted changes: %w", err)
 	}
-	detail.Hunks = derived.Hunks
+	detail.Hunks = withAnnotations(derived.Hunks, nil)
 	detail.Unshown = derived.Unshown
 	return detail, nil
 }
@@ -337,15 +337,9 @@ func (s *projectStore) handleSession(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	detail, err := describeSession(project, session, req.URL.Query().Get("commit"))
-	var refusal *requestError
-	if errors.As(err, &refusal) {
-		http.Error(w, refusal.message, refusal.status)
-		return
-	}
+	detail, err := s.describeSession(project, session, req.URL.Query().Get("commit"))
 	if err != nil {
-		log.Printf("describing session %q of project %q: %v", session.ID, project.ID, err)
-		http.Error(w, "cannot read the session's commits: "+err.Error(), http.StatusInternalServerError)
+		writeFailure(w, err, "read the session's commits")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -420,14 +414,8 @@ func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {
 	}
 
 	updated, err := s.moveBase(project, session, ref)
-	var refusal *requestError
-	if errors.As(err, &refusal) {
-		http.Error(w, refusal.message, refusal.status)
-		return
-	}
 	if err != nil {
-		log.Printf("moving the base of session %q in project %q: %v", session.ID, project.ID, err)
-		http.Error(w, "cannot move the base: "+err.Error(), http.StatusInternalServerError)
+		writeFailure(w, err, "move the base")
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")

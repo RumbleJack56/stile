@@ -20,7 +20,8 @@ const (
 	stopTimeout    = 6 * time.Second
 	pollInterval   = 50 * time.Millisecond
 	requestTimeout = time.Second
-	baseTimeout    = 30 * time.Second
+	gitTimeout     = 30 * time.Second
+	maxReplyBody   = 4 << 20
 )
 
 var (
@@ -131,32 +132,64 @@ func (i Info) Sessions(projectID string) ([]Session, error) {
 	return sessions, nil
 }
 
-func (i Info) SetBase(projectID, sessionID, ref string) (Session, error) {
-	body, err := json.Marshal(map[string]string{"ref": ref})
-	if err != nil {
-		return Session{}, err
+func (i Info) sessionCall(method, projectID, sessionID, endpoint string, request, response any) error {
+	var body io.Reader
+	if request != nil {
+		data, err := json.Marshal(request)
+		if err != nil {
+			return err
+		}
+		body = bytes.NewReader(data)
 	}
-	endpoint := "http://" + i.Addr() + "/api/projects/" + url.PathEscape(projectID) + "/sessions/" + url.PathEscape(sessionID) + "/base"
-	client := http.Client{Timeout: baseTimeout}
-	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(body))
+	target := "http://" + i.Addr() + "/api/projects/" + url.PathEscape(projectID) + "/sessions/" + url.PathEscape(sessionID) + endpoint
+	httpRequest, err := http.NewRequest(method, target, body)
 	if err != nil {
-		return Session{}, err
+		return err
+	}
+	if request != nil {
+		httpRequest.Header.Set("Content-Type", "application/json")
+	}
+	client := http.Client{Timeout: gitTimeout}
+	resp, err := client.Do(httpRequest)
+	if err != nil {
+		return err
 	}
 	defer resp.Body.Close()
 
-	reason, _ := io.ReadAll(io.LimitReader(resp.Body, maxJSONBody))
+	reply, err := io.ReadAll(io.LimitReader(resp.Body, maxReplyBody))
+	if err != nil {
+		return err
+	}
 	switch resp.StatusCode {
 	case http.StatusOK:
-		var session Session
-		if err := json.Unmarshal(reason, &session); err != nil {
-			return Session{}, err
-		}
-		return session, nil
-	case http.StatusBadRequest, http.StatusConflict, http.StatusInternalServerError:
-		return Session{}, errors.New(strings.TrimSpace(string(reason)))
+		return json.Unmarshal(reply, response)
+	case http.StatusBadRequest, http.StatusNotFound, http.StatusConflict, http.StatusInternalServerError:
+		return errors.New(strings.TrimSpace(string(reply)))
 	default:
-		return Session{}, fmt.Errorf("daemon answered %s", resp.Status)
+		return fmt.Errorf("daemon answered %s", resp.Status)
 	}
+}
+
+func (i Info) SetBase(projectID, sessionID, ref string) (Session, error) {
+	var session Session
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/base", map[string]string{"ref": ref}, &session)
+	return session, err
+}
+
+func (i Info) Hunks(projectID, sessionID, ref string) (HunkReport, error) {
+	endpoint := "/hunks"
+	if ref != "" {
+		endpoint += "?commit=" + url.QueryEscape(ref)
+	}
+	var report HunkReport
+	err := i.sessionCall(http.MethodGet, projectID, sessionID, endpoint, nil, &report)
+	return report, err
+}
+
+func (i Info) Annotate(projectID, sessionID, ref string, annotations []AnnotationInput) (HunkReport, error) {
+	var report HunkReport
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/annotations", annotateRequest{Commit: ref, Annotations: annotations}, &report)
+	return report, err
 }
 
 func (i Info) ProjectURL(id string) string {

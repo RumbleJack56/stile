@@ -1,6 +1,8 @@
 package ledger
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -13,6 +15,7 @@ const (
 	MaxHunkLines  = 40
 
 	RecommendedCommitLines = 250
+	fingerprintLength      = 8
 
 	LineContext = "context"
 	LineAdd     = "add"
@@ -29,6 +32,7 @@ type Line struct {
 }
 
 type Hunk struct {
+	ID        string `json:"id"`
 	File      string `json:"file"`
 	OldStart  int    `json:"old_start"`
 	OldCount  int    `json:"old_count"`
@@ -78,7 +82,34 @@ func Derive(patch string) (Result, error) {
 			return Result{}, err
 		}
 	}
+	assignIDs(result.Hunks)
 	return result, nil
+}
+
+func assignIDs(hunks []Hunk) {
+	seen := map[string]int{}
+	for index := range hunks {
+		id := fingerprint(hunks[index])
+		seen[id]++
+		if seen[id] > 1 {
+			id = fmt.Sprintf("%s-%d", id, seen[id])
+		}
+		hunks[index].ID = id
+	}
+}
+
+func fingerprint(hunk Hunk) string {
+	digest := sha256.New()
+	digest.Write([]byte(hunk.File))
+	for _, line := range hunk.Lines {
+		switch line.Kind {
+		case LineAdd:
+			fmt.Fprintf(digest, "\x00+%s", strings.TrimRight(line.Text, " \t\r"))
+		case LineRemove:
+			fmt.Fprintf(digest, "\x00-%s", strings.TrimRight(line.Text, " \t\r"))
+		}
+	}
+	return hex.EncodeToString(digest.Sum(nil))[:fingerprintLength]
 }
 
 func (p *parser) parseFile(file string, result *Result) error {
