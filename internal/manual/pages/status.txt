@@ -1,0 +1,36 @@
+Reports which stile project this directory belongs to and whether it is a
+session worktree. Read-only: it changes nothing and starts nothing, so run it
+at the start of every turn. It works from any subdirectory.
+
+flags:
+  --json   print JSON instead of text
+
+output, text:
+  project:  <name>
+  id:       <project id>
+  path:     <the human's checkout>
+  session:  <session id>            (or: none (this directory is not a stile
+  title:    <title>                  session worktree) and nothing below)
+  branch:   stile/<session id>
+  base:     <base commit sha>
+  worktree: <session worktree path>
+
+output, --json:
+  {"project":{"id","name","path"},"session":null}
+  {"project":{...},"session":{"id","title","branch","base_commit","worktree"}}
+  "session" is null in the human's own checkout and an object inside a session
+  worktree. That is how you tell which one you are in.
+
+example:
+  $ stile status --json
+  {"project":{"id":"4f2a...","name":"myapp","path":"/home/me/myapp"},"session":{"id":"fix-login-3f9a2c","title":"Fix login","branch":"stile/fix-login-3f9a2c","base_commit":"9d8e7f...","worktree":"/home/me/.local/share/stile/projects/4f2a.../worktrees/fix-login-3f9a2c"}}
+
+exit codes: 0 ok, 1 failure, 2 wrong usage (unknown flag or extra argument).
+On failure stdout is empty and stderr has one line; tell the human and stop:
+  not inside a git repo ...                 you started outside the project
+  this repo has no stile project yet ...    the human must run `stile open`
+  the stile daemon is not running ...       the human must run `stile open`
+  this project is not registered ...        the human must run `stile open`
+  started by a different build of stile ... the human must run `stile open`
+                                            with this same stile, which
+                                            restarts the daemon

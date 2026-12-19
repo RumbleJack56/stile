@@ -2,33 +2,44 @@ package commands
 
 import (
 	"encoding/json"
-	"errors"
-	"flag"
 	"fmt"
 	"os"
 
 	"stile/internal/daemon"
-	"stile/internal/gitdeps"
 )
 
+const StatusUsage = "status [--json]"
+
 type statusReport struct {
-	Project daemon.Project `json:"project"`
+	Project daemon.Project  `json:"project"`
+	Session *daemon.Session `json:"session"`
 }
 
 func Status(args []string) int {
-	flags := flag.NewFlagSet("status", flag.ContinueOnError)
-	asJSON := flags.Bool("json", false, "print the status as JSON")
+	flags := newFlags("status")
+	asJSON := flags.Bool("json", false, "")
 	if err := flags.Parse(args); err != nil {
-		return 2
+		return usageError("status", StatusUsage, err.Error())
+	}
+	if flags.NArg() != 0 {
+		return usageError("status", StatusUsage, fmt.Sprintf("takes no arguments, got %q", flags.Arg(0)))
 	}
 
-	project, err := currentProject()
+	ws, err := openWorkspace()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "stile status: %v\n", err)
+		return 1
+	}
+	session, inSession, err := ws.session()
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "stile status: %v\n", err)
 		return 1
 	}
 
-	report := statusReport{Project: project}
+	report := statusReport{Project: ws.project}
+	if inSession {
+		report.Session = &session
+	}
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
 			fmt.Fprintf(os.Stderr, "stile status: %v\n", err)
@@ -36,40 +47,18 @@ func Status(args []string) int {
 		}
 		return 0
 	}
-	fmt.Printf("project: %s\n", project.Name)
-	fmt.Printf("id:      %s\n", project.ID)
-	fmt.Printf("path:    %s\n", project.Path)
+
+	fmt.Printf("project:  %s\n", ws.project.Name)
+	fmt.Printf("id:       %s\n", ws.project.ID)
+	fmt.Printf("path:     %s\n", ws.project.Path)
+	if !inSession {
+		fmt.Println("session:  none (this directory is not a stile session worktree)")
+		return 0
+	}
+	fmt.Printf("session:  %s\n", session.ID)
+	fmt.Printf("title:    %s\n", session.Title)
+	fmt.Printf("branch:   %s\n", session.Branch)
+	fmt.Printf("base:     %s\n", session.BaseCommit)
+	fmt.Printf("worktree: %s\n", session.Worktree)
 	return 0
-}
-
-func currentProject() (daemon.Project, error) {
-	repoRoot, err := gitdeps.FindRepoRoot()
-	if err != nil {
-		return daemon.Project{}, errors.New("not inside a git repo: start from your project directory")
-	}
-
-	projectID, err := gitdeps.ReadProjectID(repoRoot)
-	if err != nil {
-		return daemon.Project{}, err
-	}
-	if projectID == "" {
-		return daemon.Project{}, errors.New("this repo has no stile project yet: ask the human to run `stile open`")
-	}
-
-	info, err := daemon.Find()
-	if errors.Is(err, daemon.ErrNotRunning) {
-		return daemon.Project{}, errors.New("the stile daemon is not running: ask the human to run `stile open`")
-	}
-	if err != nil {
-		return daemon.Project{}, err
-	}
-
-	project, err := info.Project(projectID)
-	if errors.Is(err, daemon.ErrProjectNotFound) {
-		return daemon.Project{}, errors.New("this project is not registered with the stile daemon: ask the human to run `stile open`")
-	}
-	if err != nil {
-		return daemon.Project{}, err
-	}
-	return project, nil
 }

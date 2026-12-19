@@ -31,8 +31,9 @@ type Project struct {
 }
 
 type projectStore struct {
-	mu  sync.Mutex
-	dir string
+	mu        sync.Mutex
+	sessionMu sync.Mutex
+	dir       string
 }
 
 func (s *projectStore) projectDir(id string) (string, error) {

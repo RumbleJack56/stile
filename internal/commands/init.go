@@ -11,7 +11,12 @@ import (
 	"stile/internal/skills"
 )
 
+const InitUsage = "init"
+
 func Init(args []string) int {
+	if exit := rejectArguments("init", args); exit != 0 {
+		return exit
+	}
 	if Doctor(nil) != 0 {
 		fmt.Fprintln(os.Stderr, "\nstile init: fix the problems above first, nothing was changed")
 		return 1

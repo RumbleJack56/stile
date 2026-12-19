@@ -1,0 +1,24 @@
+Words Stile uses
+
+Available now:
+
+- **Project**: a git repo Stile knows, identified by an id kept in the repo's git config.
+- **Session**: one task, with a title the human types in the web UI. It has one worktree and one shadow branch.
+- **Shadow branch**: `stile/<session id>`, the branch you commit on. The human's real branch changes only on Apply.
+- **Worktree**: a separate checkout of the shadow branch. It is the only place you edit.
+- **Base commit** (`base_commit`): the commit the shadow branch started from, which is HEAD of the human's checkout when the session was created. `stile base set` moves it.
+
+Not available yet. If the human asks for one of these, say Stile cannot do it yet. Never invent a command for it:
+
+- **Plan, subtask**: the plan is a tree of subtasks. Each subtask is one commit on the shadow branch.
+- **Git hunk**: one hunk of raw `git diff` output.
+- **Hunk**: one reviewable unit of change in one file, built by Stile from a commit, never written by you. Git hunks in the same file within 8 lines are grouped, a group over 40 lines is split, and a single git hunk over the limit is flagged **oversized**. Each hunk gets a **why** (your explanation) and, where a real alternative existed, an **alternative rejected**.
+- **Step**: the smallest change block inside a hunk (a `git diff -U0` block, blocks at most 2 lines apart merged). The human moves through steps forward and backward, with the code and the explanation moving together.
+- **Revision**: a new version of a subtask commit, made by you or by the human. Earlier revisions are never overwritten, and the human's version is ground truth: never revert it.
+- **Review, item, thread, scope, verdict**: the human's feedback. A review is a bundle of items (comment, suggestion, direct edit) submitted once with a verdict (approve, request changes, comment only). A thread is a conversation anchored to a hunk, a subtask or the plan. Scope says what an item applies to: this hunk, this subtask, or the future.
+- **Directive**: a future-scoped item that stays in force for the remaining subtasks until withdrawn.
+- **Turn, queue**: a turn is one agent invocation. The queue is the ordered list of actions Stile returns for it, and you end your turn when it is empty or says `await_human`.
+- **Stale**: a subtask whose inputs changed, so its commit may no longer be valid. It means "re-check me", not "wrong".
+- **Restack**: re-applying later subtask commits on top of a rewritten earlier one, stopping at the first conflict.
+- **Check**: a command from `stile.toml` run in the worktree after each subtask commit.
+- **Apply**: moving approved subtasks from the shadow branch onto the human's real branch. Only the human does this, with a button in the web UI.

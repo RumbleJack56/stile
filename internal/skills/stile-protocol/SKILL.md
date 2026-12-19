@@ -1,41 +1,47 @@
 ---
 name: stile-protocol
-description: Use when the user wants to create or initialize Stile in a repo, or to use Stile (names it or asks to work through it) in a repo whose root has a stile.toml. Do not use when Stile is not being invoked.
+description: Use whenever the user mentions Stile, a Stile session, a shadow branch (stile/...), a Stile worktree or a base commit, asks which Stile session you are in, wants to set up or initialize Stile, or asks you to work through Stile, in a repo or worktree whose root has a stile.toml. Do not use when Stile is not being invoked.
 ---
 
 # Stile protocol
 
-Stile is a local review gate between you and the human's real branch. You drive it with the `stile` command in your shell. Work out which situation you are in.
+Stile is a local review gate. You work in a git worktree on a shadow branch, the human reviews your commits in a browser, and their real branch changes only when they press Apply. You use the `stile` command. `stile help` is the manual: believe it over this file.
 
-## How every stile command behaves
+## Rules
 
-- Data goes to stdout. Pass `--json` when a command offers it and read stdout as JSON.
-- A failure prints a message to stderr and exits non-zero (1 for a failure, 2 for wrong usage).
-- If a command exits non-zero, tell the human exactly what stderr said and stop. Do not guess, work around it, or run other `stile` commands to fix it.
-- Pipes and combined commands are fine, for example `stile status --json | jq -r .project.name`. A pipeline reports only its last command's exit status, so a failing `stile` inside it looks like success. Its `stile <command>: ...` message still prints on stderr: treat that as a failure. Your shell tool already shows a non-zero exit, so you do not need `echo $?`.
-- `stile --help` lists the commands. Never invent flags or commands that are not listed there.
-- `stile open` launches a browser on the human's machine. Only the human runs it.
+- Run `stile status --json` at the start of every turn. `"session": null` means you are in the human's checkout: do not work there, tell them to run `stile open`.
+- Edit and commit only inside `session.worktree`, on `session.branch`, with plain git.
+- Never switch, reset, rebase or delete the shadow branch. Never `git push`. Never touch the human's branch.
+- A `stile` command that exits 1: tell the human exactly what stderr said, then stop. Do not work around it.
+- Exit 2 means you called it wrongly: read `stile help <command>` and call it again correctly.
+- Never run `stile open` or bare `stile`: they launch the human's browser.
+- Never invent a command or flag. Only the ones in `stile help` exist.
+- Never say anything is approved, applied or merged: only the human can do that.
 
-## Setting up Stile
+## Commands
 
-The user wants to create or initialize Stile for this repo.
+| Command | Use it when |
+|---|---|
+| `stile status --json` | the start of every turn |
+| `stile base set [--json] <ref>` | the human asks to start the session from another commit |
+| `stile init` | the human asks you to set Stile up |
+| `stile doctor` | you need to know whether git is the problem |
+| `stile help [command\|terms\|guide]` | exact usage, the words Stile uses (hunk, step, base commit), or the code rules |
 
-1. Run `stile init` from the repo root (the directory that contains `.git`). It checks git, starts the Stile daemon, and writes `stile.toml` and this skill.
-2. Show the human what it printed.
-3. If it printed a `commit:` notice, the setup files are not committed yet. Stile sessions start from the last commit, so you cannot see those files inside a session until they are committed. Tell the human that, and offer to run the git command from the notice. Run that command only after the human says yes. Never commit without their yes. Run the command exactly as printed, and do not amend the commit or change its message afterwards.
-4. Tell the human to run `stile open` to see the project.
-5. If `stile` is not found or `stile init` fails, tell the human exactly what it said and stop. Do not install Stile or write its files by hand.
+## Writing and delivering code
 
-## Using Stile
+- Do what was asked and nothing more: no drive-by refactors, renames or reformatting.
+- One concern per commit, and keep each change small (a hunk over 40 lines is flagged oversized).
+- Commit message: the subject says what changed, the body says why and what alternative you rejected.
+- Run the repo's own tests first. Report what you ran, failures included. Never claim a check you did not run.
+- Never amend, squash or rebase: fix forward with a new commit.
+- Finish with nothing uncommitted, then tell the human what changed, why, how you verified it, and that it is ready for review (`stile open`).
+- Full rules: `stile help guide`.
 
-The user has invoked Stile (named it or asked you to work through it) and the repo root has a `stile.toml`.
+## Setting up
 
-1. At the start of each turn, run `stile status --json`. It prints the Stile project you are in as `{"project":{"id","name","path"}}`.
-2. If it exits non-zero, follow the rule above: relay stderr and stop.
-3. Otherwise, carry on with the request.
+- Asked to set Stile up: run `stile init`, show its output, and stop on any error.
+- If `init` prints a `commit:` notice, offer the git command it printed and run it only after the human says yes, exactly as printed.
+- No `stile.toml` at the repo root means Stile is not set up here: say so and offer `stile init`.
 
-If the repo root has no `stile.toml`, Stile is not set up here. Say so and offer to set it up. Run `stile init` only once the human agrees.
-
-## Any other time
-
-If the user is not invoking Stile, ignore this skill. Work normally, and do not run `stile` commands or bring up Stile.
+If the user is not invoking Stile, ignore this skill.

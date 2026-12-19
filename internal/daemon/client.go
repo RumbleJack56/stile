@@ -17,13 +17,16 @@ import (
 
 const (
 	startTimeout   = 3 * time.Second
+	stopTimeout    = 6 * time.Second
 	pollInterval   = 50 * time.Millisecond
 	requestTimeout = time.Second
+	baseTimeout    = 30 * time.Second
 )
 
 var (
 	ErrNotRunning      = errors.New("daemon is not running")
 	ErrProjectNotFound = errors.New("project is not registered with the daemon")
+	ErrDifferentBuild  = errors.New("the stile daemon was started by a different build of stile than this one: ask the human to run `stile open` with this same stile, which restarts the daemon")
 )
 
 func Find() (Info, error) {
@@ -34,6 +37,9 @@ func Find() (Info, error) {
 	if !s.running() {
 		return Info{}, ErrNotRunning
 	}
+	if s.version != Version() {
+		return Info{}, ErrDifferentBuild
+	}
 	return s.info, nil
 }
 
@@ -43,7 +49,12 @@ func EnsureRunning() (info Info, started bool, err error) {
 		return Info{}, false, err
 	}
 	if s.running() {
-		return s.info, false, nil
+		if s.version == Version() {
+			return s.info, false, nil
+		}
+		if err := s.stop(); err != nil {
+			return Info{}, false, err
+		}
 	}
 	if err := s.spawn(); err != nil {
 		return Info{}, false, err
@@ -101,6 +112,53 @@ func (i Info) Project(id string) (Project, error) {
 	return project, nil
 }
 
+func (i Info) Sessions(projectID string) ([]Session, error) {
+	client := http.Client{Timeout: requestTimeout}
+	resp, err := client.Get("http://" + i.Addr() + "/api/projects/" + url.PathEscape(projectID) + "/sessions")
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("daemon answered %s", resp.Status)
+	}
+
+	var sessions []Session
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxJSONBody)).Decode(&sessions); err != nil {
+		return nil, err
+	}
+	return sessions, nil
+}
+
+func (i Info) SetBase(projectID, sessionID, ref string) (Session, error) {
+	body, err := json.Marshal(map[string]string{"ref": ref})
+	if err != nil {
+		return Session{}, err
+	}
+	endpoint := "http://" + i.Addr() + "/api/projects/" + url.PathEscape(projectID) + "/sessions/" + url.PathEscape(sessionID) + "/base"
+	client := http.Client{Timeout: baseTimeout}
+	resp, err := client.Post(endpoint, "application/json", bytes.NewReader(body))
+	if err != nil {
+		return Session{}, err
+	}
+	defer resp.Body.Close()
+
+	reason, _ := io.ReadAll(io.LimitReader(resp.Body, maxJSONBody))
+	switch resp.StatusCode {
+	case http.StatusOK:
+		var session Session
+		if err := json.Unmarshal(reason, &session); err != nil {
+			return Session{}, err
+		}
+		return session, nil
+	case http.StatusBadRequest, http.StatusConflict, http.StatusInternalServerError:
+		return Session{}, errors.New(strings.TrimSpace(string(reason)))
+	default:
+		return Session{}, fmt.Errorf("daemon answered %s", resp.Status)
+	}
+}
+
 func (i Info) ProjectURL(id string) string {
 	return "http://" + i.Addr() + "/p/" + url.PathEscape(id)
 }
@@ -118,7 +176,30 @@ func (s *state) running() bool {
 	defer resp.Body.Close()
 
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, int64(len(healthBody))+1))
-	return resp.StatusCode == http.StatusOK && string(body) == healthBody
+	if resp.StatusCode != http.StatusOK || string(body) != healthBody {
+		return false
+	}
+	s.version = resp.Header.Get(versionHeader)
+	return true
+}
+
+func (s *state) stop() error {
+	pid := s.info.PID
+	if pid <= 1 {
+		return fmt.Errorf("daemon.json has no usable pid (%d): stop the old daemon yourself, then run the command again", pid)
+	}
+	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
+		return fmt.Errorf("stopping the old daemon (pid %d): %w", pid, err)
+	}
+
+	deadline := time.Now().Add(stopTimeout)
+	for time.Now().Before(deadline) {
+		if !s.running() {
+			return nil
+		}
+		time.Sleep(pollInterval)
+	}
+	return fmt.Errorf("the old daemon (pid %d) did not stop within %s: stop it yourself, then run the command again", pid, stopTimeout)
 }
 
 func (s *state) spawn() error {

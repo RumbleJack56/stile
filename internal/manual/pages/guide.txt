@@ -1,0 +1,28 @@
+Writing and delivering code
+
+Stile turns each of your commits into reviewable pieces called hunks, and the human steps through them one at a time. Write and deliver code so those pieces are small, real and explained. Stile builds the hunks itself from your commits: you never write or format them.
+
+### Hunks: what the human will see
+
+- One hunk is one change in one file. Nearby edits in the same file (within 8 lines) merge into one hunk. A hunk longer than 40 lines is split, and one unbroken change longer than 40 lines is flagged **oversized**.
+- Every hunk needs a **why**: the reason for the change, not a description of the code. Where a real alternative existed, add the one you rejected and why.
+- Stile cannot store a why yet. Until it can, put each why (and rejected alternative) in the body of the commit message and in your final message, grouped by file.
+
+### Writing code
+
+1. Do what the human asked and nothing more. No drive-by renames, refactors, reformatting, dependency bumps or unrelated fixes. If you notice one, mention it in your final message instead.
+2. One concern per commit, described in one sentence. Unrelated changes are separate commits.
+3. Keep each change small and local. Prefer several separate small edits to one block over 40 lines. If a big block is unavoidable, say why in the commit body.
+4. Do not touch lines you did not need to change: no whole-file formatter runs, import reshuffles or whitespace churn. They bury the real change in noise.
+5. Follow the repo's existing style, names and structure. Read the neighbouring code before you write new code.
+6. Add only files the task needs. No scratch files, logs, notes, build output or secrets.
+7. Before you commit, run the repo's own tests, build or linter if it has them, from the worktree. Report what you ran and what happened, failures included. Never claim a check passed that you did not run.
+
+### Delivering code
+
+1. Work and commit only inside the session `worktree`, on its `branch`. `git branch --show-current` must print `session.branch`.
+2. Commit with plain git. First line: what changed, in the imperative, about 70 characters. Body: why, and the alternative you rejected.
+3. Do not amend, squash, rebase or reset commits you already made. Fix forward with a new commit.
+4. Never `git push`, and never merge, cherry-pick or commit into the human's branch or checkout. Their branch changes only when they press Apply.
+5. When you stop, everything is committed: no uncommitted or untracked files are left in the worktree.
+6. Finish with a message to the human: what changed (by file), why, what you ran to verify it and the result, and anything you left undone or want them to check. Then say it is ready for review: they run `stile open` and step through it. Do not say it is approved, applied or merged: only the human can do that.

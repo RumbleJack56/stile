@@ -46,14 +46,18 @@ func Serve() error {
 	}
 	defer s.remove()
 
+	version := Version()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set(versionHeader, version)
 		fmt.Fprint(w, healthBody)
 	})
 	projects := &projectStore{dir: dir}
 	mux.HandleFunc("POST /api/projects", projects.handleRegister)
 	mux.HandleFunc("GET /api/projects/{id}", projects.handleProject)
 	mux.HandleFunc("POST /api/projects/{id}/sessions", projects.handleCreateSession)
+	mux.HandleFunc("GET /api/projects/{id}/sessions", projects.handleListSessions)
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/base", projects.handleSetBase)
 
 	uiFiles, err := web.Dist()
 	if err != nil {

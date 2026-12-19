@@ -120,3 +120,34 @@ func HasUncommittedChanges(repoRoot, path string) (bool, error) {
 	}
 	return strings.TrimSpace(string(output)) != "", nil
 }
+
+func ResolveCommit(repoRoot, ref string) (string, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "rev-parse", "--verify", "--quiet", ref+"^{commit}").Output()
+	if err == nil {
+		return strings.TrimSpace(string(output)), nil
+	}
+	var exitErr *exec.ExitError
+	if !errors.As(err, &exitErr) {
+		return "", err
+	}
+	if exitErr.ExitCode() == 1 {
+		return "", fmt.Errorf("%q does not name a commit in %s", ref, repoRoot)
+	}
+	return "", fmt.Errorf("resolving %q in %s: %s", ref, repoRoot, strings.TrimSpace(string(exitErr.Stderr)))
+}
+
+func CommitsAhead(repoRoot, base, branch string) (int, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "rev-list", "--count", base+".."+branch).Output()
+	if err != nil {
+		return 0, fmt.Errorf("counting the commits of %s since %s: %w", branch, base, err)
+	}
+	return strconv.Atoi(strings.TrimSpace(string(output)))
+}
+
+func ResetHard(repoRoot, commit string) error {
+	output, err := exec.Command("git", "-C", repoRoot, "reset", "--hard", "--quiet", commit).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git reset --hard: %s", strings.TrimSpace(string(output)))
+	}
+	return nil
+}

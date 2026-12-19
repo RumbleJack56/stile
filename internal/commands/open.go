@@ -9,7 +9,12 @@ import (
 	"stile/internal/gitdeps"
 )
 
+const OpenUsage = "open"
+
 func Open(args []string) int {
+	if exit := rejectArguments("open", args); exit != 0 {
+		return exit
+	}
 	repoRoot, err := gitdeps.FindRepoRoot()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "stile open: not inside a git repo, run it from your project")

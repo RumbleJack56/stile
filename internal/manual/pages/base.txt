@@ -1,0 +1,36 @@
+Starts the session from a different commit: the shadow branch and the files in
+the worktree become exactly <ref>. Run it only when the human asks for it (for
+example "base this on the release branch"), from inside the session worktree,
+before you commit anything. The only subcommand is `set`.
+
+arguments:
+  <ref>    a branch, tag, commit id or expression such as main~2. It is read in
+           the human's main repository, so HEAD means the human's checkout. It
+           must not start with "-".
+
+flags:
+  --json   print the updated session as JSON (the "session" object of status)
+
+output, text:
+  session: <session id>
+  base:    <new sha> (was <old sha>)         or: <sha> (unchanged)
+  "(unchanged)" means <ref> was already the base: nothing moved.
+
+example:
+  $ stile base set v1.2.0
+  session: fix-login-3f9a2c
+  base:    5c1e9a0... (was 9d8e7f...)
+
+It refuses, changes nothing and exits 1 when:
+  - <ref> names no commit in the project
+  - the shadow branch already has commits of its own (moving it later needs a
+    rebase, which stile does not do yet)
+  - the worktree has uncommitted changes, new files included
+  - the worktree is not on its shadow branch (detached HEAD, or another branch)
+  - this directory is not a session worktree: it needs the worktree path
+  Tell the human what it said. Do not work around a refusal with git reset,
+  rebase or checkout, and do not discard or stash changes unless they say so.
+
+It also fails with the errors listed under `stile help status` (no project, no
+daemon, a different build). Exit codes: 0 ok, 1 failure, 2 wrong usage (no
+`set`, no <ref> or more than one, an unknown flag).

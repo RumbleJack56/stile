@@ -1,0 +1,26 @@
+Sets up stile in the current git repo. The human normally runs it; run it
+yourself only when they ask you to set stile up. It works from anywhere inside
+the repo and takes no arguments or flags.
+
+In order:
+  1. Runs the checks of `stile doctor`. If one fails it stops, changes nothing
+     and says "fix the problems above first".
+  2. Starts the daemon, or replaces one started by a different build.
+  3. Registers the project: stores a random project id in the repo's local git
+     config (.git/config) and tells the daemon about it.
+  4. Writes stile.toml if it does not exist.
+  5. Writes .claude/skills/stile-protocol if it does not exist.
+It never overwrites a file, so running it twice is safe.
+
+output: lines starting `daemon:`, `project:`, `config:`, `skills:`, and when
+the files it wrote are not committed yet, a `commit:` notice with a ready git
+command.
+
+The commit notice matters. A session starts from the last commit, so an agent
+in a session cannot see stile.toml or the skill until they are committed. When
+it appears: tell the human, offer to run the printed command, and run it only
+after they say yes, exactly as printed. Do not amend it or change its message.
+
+exit codes: 0 ok, 1 failure, 2 wrong usage (any argument). Failures are one
+line on stderr: a failed doctor check, not inside a git repo, or the daemon did
+not start within 3s (the message names the log file).

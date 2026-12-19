@@ -23,6 +23,7 @@ type state struct {
 	infoPath string
 	logPath  string
 	info     Info
+	version  string
 }
 
 func stileDir(envName, homeRelative string) (string, error) {

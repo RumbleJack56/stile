@@ -1,0 +1,29 @@
+Stile has you work in a git worktree on a shadow branch (stile/<session>). The
+human reviews your commits in a browser, and their real branch changes only
+when they press Apply.
+
+@commands@
+
+who: agent = you. human = only the person at the keyboard. either = whoever
+needs it. internal = stile runs it.
+
+rules:
+  - Start every turn with `stile status --json`. "session": null means this is
+    the human's own checkout: do not work here, tell them to run `stile open`.
+  - Edit and commit only inside the session's "worktree", on its "branch", with
+    plain git. Stile has no commit, plan or apply command yet.
+  - Never switch, reset, rebase or delete the shadow branch, never push, never
+    merge into the human's branch.
+  - Data goes to stdout: pass --json where offered and parse it.
+  - Exit 1: tell the human exactly what stderr said, then stop. The message
+    says what to do next. Do not work around it.
+  - Exit 2: you called it wrongly. Read `stile help <command>`, call it again.
+  - A pipeline hides stile's exit status, but its stderr message still prints:
+    treat that message as a failure.
+  - Never run bare `stile`: with no command it runs `open`, which launches the
+    human's browser. Never invent a command or flag.
+
+more:
+  stile help <command>   usage, flags, output, errors and an example
+  stile help terms       the words stile uses, and which are not built yet
+  stile help guide       how to write and deliver code that reviews well

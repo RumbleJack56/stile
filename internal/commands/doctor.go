@@ -11,7 +11,12 @@ const (
 	minGitMinor = 38
 )
 
+const DoctorUsage = "doctor"
+
 func Doctor(args []string) int {
+	if exit := rejectArguments("doctor", args); exit != 0 {
+		return exit
+	}
 	installedGit, err := gitdeps.DetectVersion()
 	if err != nil {
 		printCheck("FAIL", "git: %v", err)

@@ -1,0 +1,20 @@
+Registers the project if needed, starts the daemon if needed, and opens the
+review page in the human's browser. It is also what bare `stile` runs.
+
+HUMAN ONLY. It launches a browser on the human's machine, so an agent must
+never run it. When the human needs it, tell them to run `stile open` themselves.
+
+On the page the human creates a session by typing a title. Stile makes the
+shadow branch and the worktree and shows the worktree path to start you in.
+
+takes no arguments or flags.
+
+output:
+  daemon:  started on 127.0.0.1:<port> (pid <pid>)   only if it had to start one
+  project: <name> (<id>)
+  url:     http://127.0.0.1:<port>/p/<id>
+If no browser can be opened it prints "could not open a browser" on stderr,
+shows the url, and still exits 0.
+
+exit codes: 0 ok, 1 failure (not inside a git repo; the daemon did not start
+within 3s, the message names the log file), 2 wrong usage (any argument).

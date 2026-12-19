@@ -5,19 +5,23 @@ import (
 
 	"stile/internal/cli"
 	"stile/internal/commands"
+	"stile/internal/manual"
 )
 
 func main() {
 	app := &cli.CLI{
 		Name:           "stile",
-		Description:    "review gate between a coding agent and your repo",
+		Description:    "a review gate between a coding agent and a git repo",
 		DefaultCommand: "open",
+		Overview:       manual.Overview(),
+		Page:           manual.Page,
 		Commands: []cli.Command{
-			{Name: "init", Summary: "set up stile in the current git repo", Run: commands.Init},
-			{Name: "open", Summary: "register the project and open the review UI", Run: commands.Open},
-			{Name: "serve", Summary: "run the daemon in the foreground", Run: commands.Serve},
-			{Name: "status", Summary: "show the stile project for the current repo", Run: commands.Status},
-			{Name: "doctor", Summary: "check that your environment can run stile", Run: commands.Doctor},
+			{Name: "status", Usage: commands.StatusUsage, Who: "agent", Summary: "project and session here (every turn)", Run: commands.Status},
+			{Name: "base", Usage: commands.BaseUsage, Who: "agent", Summary: "move the session's base (when asked)", Run: commands.Base},
+			{Name: "init", Usage: commands.InitUsage, Who: "either", Summary: "set stile up here (when asked)", Run: commands.Init},
+			{Name: "doctor", Usage: commands.DoctorUsage, Who: "either", Summary: "check git and the environment", Run: commands.Doctor},
+			{Name: "open", Usage: commands.OpenUsage, Who: "human", Summary: "open the review page in a browser", Run: commands.Open},
+			{Name: "serve", Usage: commands.ServeUsage, Who: "internal", Summary: "run the daemon (started for you)", Run: commands.Serve},
 		},
 	}
 	os.Exit(app.Run(os.Args[1:]))

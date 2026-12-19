@@ -1,0 +1,11 @@
+Checks that this machine can run stile. Read-only: it needs no repo and no
+daemon, and takes no arguments or flags.
+
+output, one line per check, level first:
+  ok    git 2.43.0 (need 2.38+ for merge-tree --write-tree)
+  ok    inside git repo /home/me/myapp
+  info  not inside a git repo (needed for stile init / open)
+  FAIL  git: <why>        (git is missing, unreadable, or older than 2.38)
+
+exit codes: 0 when nothing is FAIL (info is not a failure), 1 when a check
+failed, 2 wrong usage (any argument).
