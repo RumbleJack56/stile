@@ -23,9 +23,9 @@ func Work(args []string) int {
 	var state string
 	switch args[0] {
 	case workStart:
-		state = "working"
+		state = daemon.StateWorking
 	case workDone:
-		state = "idle"
+		state = daemon.StateIdle
 	default:
 		return usageError("work", WorkUsage, fmt.Sprintf("unknown subcommand %q, use `start` or `done`", args[0]))
 	}

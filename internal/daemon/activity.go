@@ -15,8 +15,8 @@ const (
 	agentHeader       = "X-Stile-Agent"
 	heartbeatInterval = 5 * time.Second
 	maxActivityNote   = 200
-	stateIdle         = "idle"
-	stateWorking      = "working"
+	StateIdle         = "idle"
+	StateWorking      = "working"
 )
 
 type Activity struct {
@@ -29,15 +29,15 @@ type Activity struct {
 func (s *projectStore) readActivity(projectID, sessionID string) Activity {
 	dir, err := s.sessionDir(projectID, sessionID)
 	if err != nil {
-		return Activity{State: stateIdle}
+		return Activity{State: StateIdle}
 	}
 	var activity Activity
 	found, err := readJSONFile(filepath.Join(dir, activityFileName), &activity)
 	if err != nil {
 		log.Printf("reading the activity of session %q: %v", sessionID, err)
 	}
-	if !found || err != nil || (activity.State != stateWorking && activity.State != stateIdle) {
-		return Activity{State: stateIdle}
+	if !found || err != nil || (activity.State != StateWorking && activity.State != StateIdle) {
+		return Activity{State: StateIdle}
 	}
 	return activity
 }
@@ -55,14 +55,14 @@ func (s *projectStore) writeActivity(projectID, sessionID string, activity Activ
 }
 
 func (s *projectStore) setActivity(project Project, session Session, state, note string) (Activity, error) {
-	if state != stateWorking && state != stateIdle {
-		return Activity{}, &requestError{http.StatusBadRequest, fmt.Sprintf("invalid state %q: use %q or %q", state, stateWorking, stateIdle)}
+	if state != StateWorking && state != StateIdle {
+		return Activity{}, &requestError{http.StatusBadRequest, fmt.Sprintf("invalid state %q: use %q or %q", state, StateWorking, StateIdle)}
 	}
 	note = strings.TrimSpace(note)
 	if utf8.RuneCountInString(note) > maxActivityNote {
 		return Activity{}, &requestError{http.StatusBadRequest, fmt.Sprintf("invalid note: at most %d characters", maxActivityNote)}
 	}
-	if state == stateIdle {
+	if state == StateIdle {
 		note = ""
 	}
 
@@ -83,7 +83,7 @@ func (s *projectStore) touchActivity(projectID, sessionID string) {
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 	activity := s.readActivity(projectID, sessionID)
-	if activity.State != stateWorking || time.Since(activity.LastSeen) < heartbeatInterval {
+	if activity.State != StateWorking || time.Since(activity.LastSeen) < heartbeatInterval {
 		return
 	}
 	activity.LastSeen = time.Now().UTC()
