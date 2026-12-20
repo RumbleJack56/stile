@@ -1,12 +1,32 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Hunk, SessionDetail } from "./api";
+import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Comment, DiffLine, Hunk, SessionDetail, Side } from "./api";
 import { announce } from "./Announcer";
 import { SizeCounts } from "./Commits";
+import { CommentActions, CommentBlock, Composer, Placed, placeComments, SubmitDialog, useCommentActions } from "./Comments";
 import { useShortcuts } from "./keys";
 import { deriveSteps, rowInStep, StepSearch } from "./steps";
 
 type Walk = { hunk: number; step: number };
+
+type Composing = { hunk: string; line: number; side: Side };
+
+const maxQuoteCharacters = 200;
+
+function quoteOf(line: DiffLine): string {
+  const text = `${line.kind === "add" ? "+" : line.kind === "remove" ? "-" : " "} ${line.text}`;
+  const characters = [...text];
+  return characters.length > maxQuoteCharacters ? `${characters.slice(0, maxQuoteCharacters).join("")}…` : text;
+}
+
+function anchorOf(line: DiffLine): { line: number; side: Side } {
+  return line.kind === "remove" ? { line: line.old ?? 0, side: "old" } : { line: line.new ?? 0, side: "new" };
+}
+
+function sitsOn(comment: Comment, line: DiffLine): boolean {
+  const anchor = anchorOf(line);
+  return comment.line > 0 && comment.line === anchor.line && comment.side === anchor.side && comment.quote === quoteOf(line);
+}
 
 function clampWalk(walk: Walk | null, counts: number[]): Walk | null {
   if (!walk || walk.hunk >= counts.length) return null;
@@ -96,12 +116,55 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const [walk, setWalk] = useState<Walk | null>(() => restoreWalk(router.state.location.search as StepSearch, counts));
   const walkRef = useRef(walk);
   const active = clampWalk(walk, counts);
+  const actions = useCommentActions(projectId, session.id);
+  const placedByHunk = useMemo(() => placeComments(session.draft, session.reviews), [session.draft, session.reviews]);
+  const [composing, setComposing] = useState<Composing | null>(null);
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const opener = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     const restored = restoreWalk(router.state.location.search as StepSearch, counts);
     walkRef.current = restored;
     setWalk(restored);
+    setComposing(null);
   }, [selected]);
+
+  function startComment(next: Composing) {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setComposing(next);
+  }
+
+  function stopComment() {
+    setComposing(null);
+    requestAnimationFrame(() => {
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+    });
+  }
+
+  async function saveComment(text: string) {
+    if (!composing) return;
+    await actions.add({ commit: selected, hunk: composing.hunk, line: composing.line, side: composing.side, text });
+    stopComment();
+  }
+
+  function commentOnCurrent() {
+    if (hunks.length === 0) {
+      announce("No hunks to comment on");
+      return;
+    }
+    const current = clampWalk(walkRef.current, counts);
+    if (current) {
+      const hunk = hunks[current.hunk];
+      const { stepOf } = deriveSteps(hunk.lines);
+      const line = hunk.lines.find((_, index) => stepOf[index] === current.step);
+      if (line) {
+        startComment({ hunk: hunk.id, ...anchorOf(line) });
+        return;
+      }
+    }
+    const position = Math.max(0, indexOfCurrent([...document.querySelectorAll(".hunk")]));
+    startComment({ hunk: hunks[position].id, line: 0, side: "" });
+  }
 
   function goTo(next: Walk | null) {
     walkRef.current = next;
@@ -165,6 +228,8 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     { id: "step-next", group: "Steps", label: "Next step (starts stepping at the current hunk)", keys: ["j"], run: () => stepBy(1) },
     { id: "step-previous", group: "Steps", label: "Previous step", keys: ["k"], run: () => stepBy(-1) },
     ...(active ? [{ id: "step-leave", group: "Steps" as const, label: "Leave step mode", keys: ["Escape"], run: leave }] : []),
+    { id: "comment", group: "Comments", label: "Comment on the current step, or on the current hunk", keys: ["c"], run: commentOnCurrent },
+    { id: "submit-review", group: "Comments", label: "Submit your comments for revision", keys: ["S"], run: () => setSubmitOpen(true) },
     { id: "refresh", group: "Refresh", label: "Refresh the changes", keys: ["R"], run: refresh },
   ]);
 
@@ -211,6 +276,9 @@ export function Review({ session, projectId }: { session: SessionDetail; project
           )}
           <button type="button" className="secondary" onClick={refresh} disabled={busy}>
             {busy ? "Refreshing..." : "Refresh"}
+          </button>
+          <button type="button" onClick={() => setSubmitOpen(true)}>
+            Submit for revision{session.draft.comments.length > 0 && ` (${session.draft.comments.length})`}
           </button>
         </div>
       </div>
@@ -283,6 +351,12 @@ export function Review({ session, projectId }: { session: SessionDetail; project
               hunk={hunk}
               stepping={active && hunks[active.hunk] === hunk ? active.step : undefined}
               missingWhy={isUncommitted || hunk.why ? null : explained > 0 ? "warn" : "quiet"}
+              placed={placedByHunk.get(hunk.id) ?? []}
+              composing={composing?.hunk === hunk.id ? composing : null}
+              onCompose={(line, side) => startComment({ hunk: hunk.id, line, side })}
+              onSave={saveComment}
+              onCancel={stopComment}
+              actions={actions}
             />
           ))}
         </article>
@@ -300,15 +374,38 @@ export function Review({ session, projectId }: { session: SessionDetail; project
           </ul>
         </div>
       )}
+
+      <SubmitDialog key={session.id} draft={session.draft} open={submitOpen} onClose={() => setSubmitOpen(false)} actions={actions} />
     </section>
   );
 }
 
-function HunkView({ hunk, stepping, missingWhy }: { hunk: Hunk; stepping?: number; missingWhy: "warn" | "quiet" | null }) {
+function HunkView({
+  hunk,
+  stepping,
+  missingWhy,
+  placed,
+  composing,
+  onCompose,
+  onSave,
+  onCancel,
+  actions,
+}: {
+  hunk: Hunk;
+  stepping?: number;
+  missingWhy: "warn" | "quiet" | null;
+  placed: Placed[];
+  composing: Composing | null;
+  onCompose: (line: number, side: Side) => void;
+  onSave: (text: string) => Promise<void>;
+  onCancel: () => void;
+  actions: CommentActions;
+}) {
   const headingId = useId();
   const label = rangeLabel(hunk);
   const table = useRef<HTMLTableElement>(null);
   const { stepOf } = useMemo(() => deriveSteps(hunk.lines), [hunk.lines]);
+  const onHunk = placed.filter((item) => !hunk.lines.some((line) => sitsOn(item.comment, line)));
 
   useEffect(() => {
     const row = table.current?.querySelector("tr.current");
@@ -329,6 +426,9 @@ function HunkView({ hunk, stepping, missingWhy }: { hunk: Hunk; stepping?: numbe
         <code className="hunk-id" title="Hunk id, the one stile hunks and stile annotate use">
           {hunk.id}
         </code>
+        <button type="button" className="secondary hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
+          Comment
+        </button>
       </p>
       {hunk.why && (
         <div className="why">
@@ -342,6 +442,14 @@ function HunkView({ hunk, stepping, missingWhy }: { hunk: Hunk; stepping?: numbe
           )}
         </div>
       )}
+      {(onHunk.length > 0 || composing?.line === 0) && (
+        <div className="comments">
+          {onHunk.map((item) => (
+            <CommentBlock key={item.comment.id} placed={item} actions={actions} />
+          ))}
+          {composing?.line === 0 && <Composer label={`Comment on ${hunk.file}, ${label}`} onSave={onSave} onCancel={onCancel} />}
+        </div>
+      )}
       <div className="diff-scroll" role="region" aria-label={`${hunk.file}, ${label}`} tabIndex={0}>
         <table className="diff" ref={table}>
           <tbody>
@@ -349,16 +457,39 @@ function HunkView({ hunk, stepping, missingWhy }: { hunk: Hunk; stepping?: numbe
               const row = rowInStep(line, stepOf[index], stepping);
               if (!row) return null;
               const changed = row.kind !== "context";
+              const anchor = anchorOf(line);
+              const onOldSide = line.kind === "remove";
+              const rowComments = placed.filter((item) => sitsOn(item.comment, line));
+              const composingHere = composing !== null && composing.line > 0 && composing.line === anchor.line && composing.side === anchor.side;
+              const commentOnLine = () => onCompose(anchor.line, anchor.side);
               return (
-                <tr className={`${row.kind}${row.current ? " current" : ""}`} key={index}>
-                  <td className="num">{line.old}</td>
-                  <td className="num">{line.new}</td>
-                  <td className="mark">
-                    <span aria-hidden="true">{row.kind === "add" ? "+" : row.kind === "remove" ? "−" : ""}</span>
-                    {changed && <span className="sr-only">{row.kind === "add" ? "added" : "removed"}</span>}
-                  </td>
-                  <td className="code">{line.text}</td>
-                </tr>
+                <Fragment key={index}>
+                  <tr className={`${row.kind}${row.current ? " current" : ""}`}>
+                    <td className={onOldSide ? "num commentable" : "num"} onClick={onOldSide ? commentOnLine : undefined} title={onOldSide ? "Comment on this line" : undefined}>
+                      {line.old}
+                    </td>
+                    <td className={onOldSide ? "num" : "num commentable"} onClick={onOldSide ? undefined : commentOnLine} title={onOldSide ? undefined : "Comment on this line"}>
+                      {line.new}
+                    </td>
+                    <td className="mark">
+                      <span aria-hidden="true">{row.kind === "add" ? "+" : row.kind === "remove" ? "−" : ""}</span>
+                      {changed && <span className="sr-only">{row.kind === "add" ? "added" : "removed"}</span>}
+                    </td>
+                    <td className="code">{line.text}</td>
+                  </tr>
+                  {(rowComments.length > 0 || composingHere) && (
+                    <tr className="comment-row">
+                      <td colSpan={4}>
+                        <div className="comments">
+                          {rowComments.map((item) => (
+                            <CommentBlock key={item.comment.id} placed={item} actions={actions} />
+                          ))}
+                          {composingHere && <Composer label={`Comment on line ${anchor.line} of ${hunk.file}`} onSave={onSave} onCancel={onCancel} />}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

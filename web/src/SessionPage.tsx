@@ -3,6 +3,7 @@ import { Project, SessionDetail } from "./api";
 import { CopyButton } from "./CopyButton";
 import { PageHeading, useDocumentTitle } from "./Page";
 import { Commits } from "./Commits";
+import { ReviewsList } from "./Comments";
 import { Review, viewLabel } from "./Review";
 import { Time } from "./Time";
 
@@ -50,7 +51,10 @@ export function SessionPage({ project, session, sessionId }: { project: Project;
       </dl>
 
       <div className="workbench">
-        <Commits projectId={project.id} session={session} />
+        <div className="side">
+          <Commits projectId={project.id} session={session} />
+          <ReviewsList reviews={session.reviews} />
+        </div>
         <Review session={session} projectId={project.id} />
       </div>
     </section>

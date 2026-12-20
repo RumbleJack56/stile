@@ -1,0 +1,97 @@
+Reads the human's review of your work, and closes it once you have addressed it.
+The human writes comments on the session page (on a whole hunk or on one line,
+plus an optional overall note) and presses "Submit for revision". Each submit is
+one numbered review. `stile status` shows "reviews: pending" and "reviews_pending"
+when one is waiting for you: run `stile review` before you do any other work.
+Run it from inside the session worktree.
+
+how to address a review:
+  - Every comment is a condition on the whole diff, that is every hunk of every
+    commit since the base, not only the hunk or line where it was written. If a
+    comment says "name this constant", check every hunk for the same problem.
+  - Fix forward in new commits. Do not amend, squash, rebase or reset.
+  - After each new commit run `stile hunks` and `stile annotate`, as always.
+  - If a comment is unclear, ask the human in this chat before you change code.
+    Stile has no command for questions.
+  - When every comment is handled and committed, run `stile review done` with a
+    summary of what you changed and why. The human reads it next to the review.
+  - You cannot approve, resolve or reply to a comment yet: only the human can.
+
+stile review [--json] [--review <n>]
+  Prints the reviews that are pending, oldest first. With --review it prints
+  that one review, pending or closed.
+
+  flags:
+    --json         print a JSON array of reviews (empty when none)
+    --review <n>   print review <n> only
+
+  output, text:
+    the rule above, then for each review:
+      review <n>  submitted <time>  branch tip <short sha>
+      overall:                      (only when the human wrote an overall note)
+        <note>
+      c<id>  <file>:<line>  <where>  hunk <hunk id>
+          <+, - or space> <the line the comment is about>
+        <the comment>
+      when you are done: stile review done --review <n> --summary "..."
+    <file>:<line> is "<file> (whole hunk)" for a comment on a whole hunk and
+    "<file>:<line> (before the change)" for a comment on a removed line.
+    <where> is "commit <short sha>" or "uncommitted" (the comment was written on
+    your uncommitted changes, so look at the files, not at a commit).
+    With nothing pending it prints "no review is pending" and exits 0.
+
+  output, --json:
+    [{"number":1,"submitted_at":"...","tip":"<sha>","stage":"<sha>",
+      "overall":"...","comments":[{"id":"c1","context":"commit:<sha>"|
+      "uncommitted","file":"...","hunk":"<hunk id>","line":0,"side":""|"new"|
+      "old","quote":"...","text":"...","created_at":"..."}],
+      "done":null|{"at":"...","summary":"..."}}]
+    "line" is 0 for a comment on a whole hunk. "tip" is the shadow branch tip
+    when the human submitted. "stage" is the code they reviewed: the tip, or a
+    commit that also holds their uncommitted changes.
+
+stile review done [--review <n>] --summary <text> [--json]
+  Closes a review: the page then shows it as addressed with your summary.
+  Commit your fixes first, then close.
+
+  flags:
+    --summary <text>   what you changed and why (required, at most 4000 characters)
+    --review <n>       the review to close. It may be left out when exactly one
+                       review is pending; with several pending it is required
+    --json             print the closed review as JSON
+
+  output, text:
+    review:  <n>
+    status:  closed
+
+examples:
+  $ stile status
+  ...
+  reviews:  pending: 1 (run stile review)
+  $ stile review
+  how to address it: ...
+
+  review 1  submitted 2026-12-20T09:14:03Z  branch tip 11552ce
+
+  overall:
+    Prefer named constants everywhere.
+
+  c1  a.txt (whole hunk)  commit 11552ce  hunk bf035256
+      - line 3
+    Use a named constant here.
+
+  when you are done: stile review done --review 1 --summary "<what you changed and why>"
+  $ stile review done --summary "Replaced the literals with named constants in a.txt and b.txt"
+  review:  1
+  status:  closed
+
+errors (exit 1, nothing changes):
+  this session has no review <n>              --review named a number that was never submitted
+  no review is pending                        `done` with nothing to close
+  <k> reviews are pending (1, 2): name ...    several are pending: pass --review <n>
+  review <n> is already closed                it was closed before
+  it also fails with the errors listed under `stile help status`.
+  Tell the human what it said and stop.
+
+exit codes: 0 ok, 1 failure, 2 wrong usage (missing --summary, an unknown flag or
+an extra argument).

@@ -24,7 +24,8 @@
   --large-border: light-dark(#ecd27a, #5d4a14);
   --radius: 0.75rem;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --sans: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--sans);
   line-height: 1.5;
 }
 
@@ -645,7 +646,7 @@ main:has(.session) {
     align-items: start;
   }
 
-  .commits {
+  .side {
     position: sticky;
     inset-block-start: 1rem;
     max-block-size: calc(100dvh - 2rem);
@@ -655,10 +656,18 @@ main:has(.session) {
   }
 }
 
-.commits h3 {
+.side {
+  display: grid;
+  gap: 1.5rem;
+  min-inline-size: 0;
+}
+
+.commits h3,
+.reviews h3 {
   margin-bottom: 0.6rem;
 }
 
+.reviews ol,
 .commits ol {
   display: grid;
   gap: 0.5rem;
@@ -862,7 +871,8 @@ kbd {
   font-size: 0.8rem;
 }
 
-dialog.shortcuts {
+dialog.shortcuts,
+dialog.submit {
   inline-size: min(34rem, calc(100vw - 2rem));
   max-block-size: calc(100dvh - 2rem);
   padding: 1.25rem 1.5rem 1.5rem;
@@ -1028,4 +1038,164 @@ dialog::backdrop {
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
   line-clamp: 3;
+}
+
+textarea {
+  inline-size: 100%;
+  min-block-size: 3lh;
+  max-block-size: 12lh;
+  padding: 0.6rem 0.8rem;
+  color: inherit;
+  font: inherit;
+  field-sizing: content;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  resize: vertical;
+}
+
+textarea:focus-visible {
+  border-color: var(--accent);
+  outline-offset: 0;
+}
+
+.composer {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.composer label {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.composer .alert {
+  margin: 0;
+}
+
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.composer-actions kbd {
+  margin-inline-start: 0.25rem;
+}
+
+.comments {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: normal;
+  background: var(--surface);
+  border-block: 1px solid var(--border);
+}
+
+.diff-scroll {
+  container-type: inline-size;
+}
+
+.comment-row > td {
+  background: var(--surface);
+}
+
+.comment-row .comments {
+  position: sticky;
+  inset-inline-start: 0;
+  inline-size: 100cqi;
+  border-block: 0;
+}
+
+.comment {
+  padding: 0.6rem 0.8rem;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.comment.draft {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.6rem;
+  margin: 0 0 0.3rem;
+  font-size: 0.8rem;
+}
+
+.comment-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+}
+
+.hunk-comment {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.diff .num.commentable {
+  cursor: pointer;
+}
+
+.diff .num.commentable:hover {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.review-round {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.6rem 0.8rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.review-round.pending {
+  background: var(--warn-bg);
+  border-color: color-mix(in srgb, var(--warn-text) 40%, transparent);
+}
+
+.round-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
+dialog.submit h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.3rem;
+}
+
+dialog.submit .composer,
+dialog.submit .composer-actions {
+  margin-block-start: 0.9rem;
+}
+
+.draft-list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.75rem 0 0;
+  padding-inline-start: 1.1rem;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
 }

@@ -10,16 +10,14 @@ Available now:
 - **Git hunk**: one hunk of raw `git diff` output.
 - **Hunk**: one reviewable unit of change in one file, built by Stile from a commit on the shadow branch (or from the uncommitted changes), never written by you, and shown to the human on the session page. Git hunks in the same file within 8 lines are grouped, a group over 40 lines is split, and a single git hunk over the limit is flagged **oversized**. A commit over about 250 changed lines is flagged **large**. Each hunk has an id (8 hex characters made from the file and the changed lines), listed by `stile hunks`.
 - **Why, alternative rejected (`alt_rejected`), order**: your explanation of a hunk (the reason for the change, not a description of the code), the real alternative you rejected where one existed, and a number that says in which order the human should read the hunks. You save them with `stile annotate`. The page shows them next to the hunk and flags hunks without a why.
+- **Comment**: a direction from the human, written on the session page on a whole hunk or on one line. Every comment applies to the whole diff, not only where it was written. A draft comment is the human's own until they submit.
+- **Review** (also **round**): the human's drafted comments and optional overall note, submitted once with "Submit for revision" and numbered 1, 2, 3 per session. A review is pending until you close it with `stile review done`. At each submit Stile pins the code the human saw, including any uncommitted changes, as a git ref, so the human can come back to it later. Work forward only: a review never asks you to rewrite earlier commits.
 - **Step**: the smallest change block inside a hunk (a run of added or removed lines, runs at most 2 lines apart merged). The human moves through steps forward and backward with `j` and `k`, and the page shows the code with the steps so far applied. You have no command for steps.
 
 Not available yet. If the human asks for one of these, say Stile cannot do it yet. Never invent a command for it:
 
 - **Plan, subtask**: the plan is a tree of subtasks. Each subtask is one commit on the shadow branch.
-- **Revision**: a new version of a subtask commit, made by you or by the human. Earlier revisions are never overwritten, and the human's version is ground truth: never revert it.
-- **Review, item, thread, scope, verdict**: the human's feedback. A review is a bundle of items (comment, suggestion, direct edit) submitted once with a verdict (approve, request changes, comment only). A thread is a conversation anchored to a hunk, a subtask or the plan. Scope says what an item applies to: this hunk, this subtask, or the future.
-- **Directive**: a future-scoped item that stays in force for the remaining subtasks until withdrawn.
+- **Reply, resolve, accept**: answering a comment, marking it resolved, and marking a hunk accepted. You cannot do any of them yet. Say what you changed in the `stile review done` summary instead.
 - **Turn, queue**: a turn is one agent invocation. The queue is the ordered list of actions Stile returns for it, and you end your turn when it is empty or says `await_human`.
-- **Stale**: a subtask whose inputs changed, so its commit may no longer be valid. It means "re-check me", not "wrong".
-- **Restack**: re-applying later subtask commits on top of a rewritten earlier one, stopping at the first conflict.
 - **Check**: a command from `stile.toml` run in the worktree after each subtask commit.
 - **Apply**: moving approved subtasks from the shadow branch onto the human's real branch. Only the human does this, with a button in the web UI.

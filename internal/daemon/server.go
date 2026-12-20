@@ -61,6 +61,13 @@ func Serve() error {
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/base", projects.handleSetBase)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/hunks", projects.handleHunks)
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/annotations", projects.handleAnnotate)
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/comments", projects.handleAddComment)
+	mux.HandleFunc("PATCH /api/projects/{id}/sessions/{session}/comments/{comment}", projects.handleEditComment)
+	mux.HandleFunc("DELETE /api/projects/{id}/sessions/{session}/comments/{comment}", projects.handleDeleteComment)
+	mux.HandleFunc("PUT /api/projects/{id}/sessions/{session}/review/overall", projects.handleOverall)
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/reviews", projects.handleSubmitReview)
+	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/reviews", projects.handleReviews)
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/reviews/{number}/done", projects.handleCloseReview)
 
 	uiFiles, err := web.Dist()
 	if err != nil {

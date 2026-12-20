@@ -11,8 +11,9 @@ import (
 const StatusUsage = "status [--json]"
 
 type statusReport struct {
-	Project daemon.Project  `json:"project"`
-	Session *daemon.Session `json:"session"`
+	Project        daemon.Project  `json:"project"`
+	Session        *daemon.Session `json:"session"`
+	ReviewsPending []int           `json:"reviews_pending"`
 }
 
 func Status(args []string) int {
@@ -34,9 +35,14 @@ func Status(args []string) int {
 		return failure("status", err)
 	}
 
-	report := statusReport{Project: ws.project}
+	report := statusReport{Project: ws.project, ReviewsPending: []int{}}
 	if inSession {
 		report.Session = &session
+		reviews, err := ws.info.Reviews(ws.project.ID, session.ID)
+		if err != nil {
+			return failure("status", err)
+		}
+		report.ReviewsPending = pendingNumbers(reviews)
 	}
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
@@ -57,5 +63,8 @@ func Status(args []string) int {
 	fmt.Printf("branch:   %s\n", session.Branch)
 	fmt.Printf("base:     %s\n", session.BaseCommit)
 	fmt.Printf("worktree: %s\n", session.Worktree)
+	if len(report.ReviewsPending) > 0 {
+		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
+	}
 	return 0
 }

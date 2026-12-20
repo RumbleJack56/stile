@@ -10,6 +10,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 ## Rules
 
 - Run `stile status --json` at the start of every turn. `"session": null` means you are in the human's checkout: do not work there, tell them to run `stile open`.
+- If `reviews_pending` is not empty, run `stile review` and address it before anything else; look again after each commit and its explanations. Every comment applies to the whole diff, not only where it was written. Fix forward, then `stile review done --summary <text>`. Ask the human in the chat when a comment is unclear.
 - Edit and commit only inside `session.worktree`, on `session.branch`, with plain git.
 - Never switch, reset, rebase or delete the shadow branch. Never `git push`. Never touch the human's branch.
 - A `stile` command that exits 1: tell the human exactly what stderr said, then stop. Do not work around it.
@@ -25,6 +26,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 | `stile status --json` | the start of every turn |
 | `stile hunks [--json]` | right after every commit: lists its hunks and their ids |
 | `stile annotate --hunk <id> --why <text> [--order <n>]` | after `stile hunks`, once per hunk (chain with `&&`): a why, an optional `--alt` rejected alternative and an order |
+| `stile review [--json]` | `status` shows a pending review: prints the human's comments. When done: `stile review done --summary <text>` |
 | `stile base set [--json] <ref>` | the human asks to start the session from another commit |
 | `stile init` | the human asks you to set Stile up |
 | `stile doctor` | you need to know whether git is the problem |

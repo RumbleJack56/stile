@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -190,6 +191,18 @@ func (i Info) Annotate(projectID, sessionID, ref string, annotations []Annotatio
 	var report HunkReport
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/annotations", annotateRequest{Commit: ref, Annotations: annotations}, &report)
 	return report, err
+}
+
+func (i Info) Reviews(projectID, sessionID string) ([]Review, error) {
+	var reviews []Review
+	err := i.sessionCall(http.MethodGet, projectID, sessionID, "/reviews", nil, &reviews)
+	return reviews, err
+}
+
+func (i Info) CloseReview(projectID, sessionID string, number int, summary string) (Review, error) {
+	var review Review
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/reviews/"+strconv.Itoa(number)+"/done", map[string]string{"summary": summary}, &review)
+	return review, err
 }
 
 func (i Info) ProjectURL(id string) string {

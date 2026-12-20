@@ -1,0 +1,314 @@
+import { useRouter } from "@tanstack/react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { addComment, Comment, deleteComment, Draft, editComment, NewComment, ReviewRound, saveOverall, submitReview } from "./api";
+import { announce } from "./Announcer";
+import { Time } from "./Time";
+
+export type Placed = { comment: Comment; round: number | null; closed: boolean };
+
+export function placeComments(draft: Draft, reviews: ReviewRound[]): Map<string, Placed[]> {
+  const byHunk = new Map<string, Placed[]>();
+  function add(placed: Placed) {
+    const list = byHunk.get(placed.comment.hunk);
+    if (list) list.push(placed);
+    else byHunk.set(placed.comment.hunk, [placed]);
+  }
+  for (const review of reviews) {
+    for (const comment of review.comments) add({ comment, round: review.number, closed: review.done !== null });
+  }
+  for (const comment of draft.comments) add({ comment, round: null, closed: false });
+  return byHunk;
+}
+
+function failureText(failure: unknown): string {
+  return failure instanceof Error ? failure.message : String(failure);
+}
+
+export function useCommentActions(projectId: string, sessionId: string) {
+  const router = useRouter();
+
+  async function run(action: () => Promise<void>, done: string) {
+    await action();
+    await router.invalidate();
+    announce(done);
+  }
+
+  return {
+    add: (comment: NewComment) => run(() => addComment(projectId, sessionId, comment), "Comment saved"),
+    edit: (commentId: string, text: string) => run(() => editComment(projectId, sessionId, commentId, text), "Comment changed"),
+    remove: (commentId: string) => run(() => deleteComment(projectId, sessionId, commentId), "Comment deleted"),
+    saveOverall: (text: string) => run(() => saveOverall(projectId, sessionId, text), "Overall note saved"),
+    submit: (overall: string) => run(() => submitReview(projectId, sessionId, overall), "Review submitted"),
+  };
+}
+
+export type CommentActions = ReturnType<typeof useCommentActions>;
+
+export function Composer({
+  label,
+  initial = "",
+  saveLabel = "Save comment",
+  onSave,
+  onCancel,
+}: {
+  label: string;
+  initial?: string;
+  saveLabel?: string;
+  onSave: (text: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const fieldId = useId();
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [text, setText] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    field.current?.setSelectionRange(initial.length, initial.length);
+  }, []);
+
+  async function save() {
+    if (text.trim() === "") {
+      setError("Write something first.");
+      field.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      await onSave(text);
+    } catch (failure) {
+      setError(failureText(failure));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form
+      className="composer"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save();
+      }}
+    >
+      <label htmlFor={fieldId}>{label}</label>
+      <textarea
+        id={fieldId}
+        ref={field}
+        value={text}
+        autoFocus
+        onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            onCancel();
+          } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            save();
+          }
+        }}
+      />
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="composer-actions">
+        <button type="submit" disabled={busy}>
+          {busy ? "Saving..." : saveLabel} <kbd>Ctrl+Enter</kbd>
+        </button>
+        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
+          Cancel <kbd>Esc</kbd>
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function whereLabel(comment: Comment): string {
+  if (comment.line === 0) return "whole hunk";
+  return `${comment.side === "old" ? "old line" : "line"} ${comment.line}`;
+}
+
+export function CommentBlock({ placed, actions }: { placed: Placed; actions: CommentActions }) {
+  const { comment, round, closed } = placed;
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState("");
+  const isDraft = round === null;
+  const pending = !isDraft && !closed;
+
+  if (editing) {
+    return (
+      <Composer
+        label={`Change comment ${comment.id} on ${comment.file}, ${whereLabel(comment)}`}
+        initial={comment.text}
+        saveLabel="Save changes"
+        onSave={async (text) => {
+          await actions.edit(comment.id, text);
+          setEditing(false);
+        }}
+        onCancel={() => setEditing(false)}
+      />
+    );
+  }
+
+  return (
+    <article className={`comment${isDraft ? " draft" : ""}`} aria-label={`${isDraft ? "Draft comment" : `Comment from review ${round}`} ${comment.id}`}>
+      <p className="comment-head">
+        <span className={pending ? "tag warn-tag" : "tag"}>{isDraft ? "Draft" : `Review ${round} · ${closed ? "addressed" : "pending"}`}</span>
+        <span className="muted">
+          {comment.id} · {whereLabel(comment)}
+        </span>
+      </p>
+      <p className="comment-text">{comment.text}</p>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      {isDraft && (
+        <p className="comment-actions">
+          <button type="button" className="secondary" onClick={() => setEditing(true)}>
+            Edit
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setError("");
+              actions.remove(comment.id).catch((failure) => setError(failureText(failure)));
+            }}
+          >
+            Delete
+          </button>
+        </p>
+      )}
+    </article>
+  );
+}
+
+function excerpt(text: string): string {
+  const flat = text.replace(/\s+/g, " ");
+  return flat.length > 90 ? `${flat.slice(0, 90)}…` : flat;
+}
+
+export function SubmitDialog({ draft, open, onClose, actions }: { draft: Draft; open: boolean; onClose: () => void; actions: CommentActions }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const skipSave = useRef(false);
+  const titleId = useId();
+  const fieldId = useId();
+  const [overall, setOverall] = useState(draft.overall);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const empty = draft.comments.length === 0 && overall.trim() === "";
+
+  useEffect(() => {
+    if (!open || dialog.current?.open) return;
+    setError("");
+    skipSave.current = false;
+    dialog.current?.showModal();
+    field.current?.focus();
+    field.current?.setSelectionRange(overall.length, overall.length);
+  }, [open]);
+
+  function handleClose() {
+    if (!skipSave.current && overall.trim() !== draft.overall) {
+      actions.saveOverall(overall).catch((failure) => announce(`Could not save the overall note: ${failureText(failure)}`));
+    }
+    onClose();
+  }
+
+  async function submit() {
+    if (empty || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await actions.submit(overall);
+      skipSave.current = true;
+      setOverall("");
+      dialog.current?.close();
+    } catch (failure) {
+      setError(failureText(failure));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <dialog ref={dialog} className="submit" aria-labelledby={titleId} onClose={handleClose}>
+      <h1 id={titleId}>Submit for revision</h1>
+      <p className="muted">
+        {draft.comments.length === 0
+          ? "You have no comments yet. You can still send an overall note."
+          : `${draft.comments.length} ${draft.comments.length === 1 ? "comment" : "comments"} go to the agent. Each one applies to the whole diff, not only where you wrote it.`}
+      </p>
+      {draft.comments.length > 0 && (
+        <ul className="draft-list">
+          {draft.comments.map((comment) => (
+            <li key={comment.id}>
+              <code>
+                {comment.file}
+                {comment.line > 0 && `:${comment.line}`}
+              </code>{" "}
+              {excerpt(comment.text)}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="composer">
+        <label htmlFor={fieldId}>
+          Overall note <span className="muted">(optional)</span>
+        </label>
+        <textarea
+          id={fieldId}
+          ref={field}
+          value={overall}
+          onChange={(event) => setOverall(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+              event.preventDefault();
+              submit();
+            }
+          }}
+        />
+      </div>
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="composer-actions">
+        <button type="button" onClick={submit} disabled={empty || busy}>
+          {busy ? "Submitting..." : "Submit for revision"} <kbd>Ctrl+Enter</kbd>
+        </button>
+        <button type="button" className="secondary" onClick={() => dialog.current?.close()}>
+          Cancel <kbd>Esc</kbd>
+        </button>
+      </div>
+    </dialog>
+  );
+}
+
+export function ReviewsList({ reviews }: { reviews: ReviewRound[] }) {
+  if (reviews.length === 0) return null;
+  return (
+    <section className="reviews" aria-labelledby="reviews-title">
+      <h3 id="reviews-title">Reviews</h3>
+      <ol>
+        {[...reviews].reverse().map((review) => (
+          <li key={review.number} className={review.done ? "review-round" : "review-round pending"}>
+            <span className="commit-subject">Review {review.number}</span>
+            <span className="commit-meta">
+              <span className={`tag${review.done ? "" : " warn-tag"}`}>{review.done ? "addressed" : "pending"}</span>
+              <span>
+                {review.comments.length} {review.comments.length === 1 ? "comment" : "comments"}
+              </span>
+              <Time iso={review.submitted_at} />
+            </span>
+            {review.done && <span className="muted round-summary">{review.done.summary}</span>}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}

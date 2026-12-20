@@ -222,6 +222,34 @@ func DiffTotalsBetween(repoRoot, from, to string) (DiffTotals, error) {
 	return sumNumstat(string(output)), nil
 }
 
+func TreeID(repoRoot, rev string) (string, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "rev-parse", "--verify", "--quiet", rev+"^{tree}").Output()
+	if err != nil {
+		return "", fmt.Errorf("reading the tree of %s in %s: %w", rev, repoRoot, err)
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
+func CommitTree(repoRoot, tree, parent, message string) (string, error) {
+	command := exec.Command("git", "-C", repoRoot, "-c", "commit.gpgsign=false", "commit-tree", tree, "-p", parent, "-m", message)
+	command.Env = append(os.Environ(),
+		"GIT_AUTHOR_NAME=Stile", "GIT_AUTHOR_EMAIL=stile@localhost",
+		"GIT_COMMITTER_NAME=Stile", "GIT_COMMITTER_EMAIL=stile@localhost")
+	output, err := command.CombinedOutput()
+	if err != nil {
+		return "", fmt.Errorf("git commit-tree: %s", strings.TrimSpace(string(output)))
+	}
+	return strings.TrimSpace(string(output)), nil
+}
+
+func UpdateRef(repoRoot, ref, commit string) error {
+	output, err := exec.Command("git", "-C", repoRoot, "update-ref", ref, commit).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("git update-ref %s: %s", ref, strings.TrimSpace(string(output)))
+	}
+	return nil
+}
+
 func ReadCommit(repoRoot, ref string) (Commit, error) {
 	output, err := exec.Command("git", "-C", repoRoot, "log", "-1", "--no-show-signature", "--format=%H%x00%B", ref, "--").Output()
 	if err != nil {

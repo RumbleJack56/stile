@@ -136,10 +136,10 @@ Status: **Revised** · Version 1.1 · 2026-12-20 · Owner: Ujjwal (v1.0 was lock
 | F7 | Step mode | M1 |
 | F8 | Keybinds | M1 |
 | F9 | Motion and responsive layout | M1 |
-| F10 | Review: drafts, comments, suggestions, direct edits, submit | M2 to M3 |
+| F10 | Review: comments, Submit for revision, replies, stages, accepted hunks (suggestions and direct edits queued) | M2 to M3 |
 | F11 | Turn protocol | M2 |
-| F12 | Revisions, restack, anchors | M2 |
-| F13 | Staleness | M3 |
+| F12 | Forward-only work, pinned review stages | M2 |
+| F13 | Staleness (dropped) | |
 | F14 | Plan review gate | M2 |
 | F15 | Apply | M3 |
 | F16 | Harness driver *(opt-in, deferred)* | M4 *(opt-in)* |
@@ -260,7 +260,7 @@ Built so far (R7.1 to R7.4, step view only): steps are derived in the browser fr
 - R8.3 A hint bar shows the keys available in the current context. `?` shows the full overlay.
 - R8.4 Single-key shortcuts are inert while focus is in a text input or the editor, except `Esc` and `Ctrl/Cmd+Enter`.
 - R8.5 Keys are configurable in `[keys]`. Browser-reserved combinations (Ctrl/Cmd+T, W, N, L, R, Tab) are never bound.
-- R8.6 Per-hunk approve and request-changes are draft items. They take effect on submit (F10).
+- R8.6 Marking a hunk accepted is immediate and is not part of the draft (F10 R10.7, planned).
 
 Built so far (R8.1 to R8.4, not R8.5's `[keys]` config): a registry that drives both the handlers and the hints, the hint bar, the `?` overlay (a native dialog), `[` `]` for commits, `{` `}` for files, `J` `K` for hunks, `Shift+R` for refresh (the table's `r` stays request changes) and `g s`; single keys are inert while typing, while a modal is open and with Ctrl, Meta or Alt held. Commits stand in for subtasks, and `]` goes to a newer commit.
 
@@ -286,21 +286,16 @@ Layout
 
 ### F10. Review
 
-A review is a bundle of items that stays a draft until you submit it once.
+You review in the web page, GitHub-style, and hand the comments to the agent with **Submit for revision**. This is the model the owner chose on 2026-12-20 (10.5 item 13). It replaces the earlier threads, scopes, directives, verdicts, suggestions and anchors.
 
-| Item | Content | Applied by |
-|---|---|---|
-| Comment | text, anchor | the agent, which reasons and replies |
-| Suggestion | replacement text for an anchored line range | Stile, deterministically |
-| Direct edit | your code change | recorded as a human revision |
-
-- R10.1 Drafts persist server-side and survive refresh and daemon restart.
-- R10.2 Each item has an anchor (subtask revision, file, line range, side), a **scope** (hunk, subtask, future), and an optional tag and category (F17). Per-hunk approve and request-changes are part of the draft.
-- R10.3 Future-scoped items become directives: standing context for the remaining subtasks, returned by `get_status` until withdrawn. This is how you change the agent's direction.
-- R10.4 Submit takes a verdict (approve, request changes, comment only) and emits one atomic `review.submitted` event. Approve is allowed only when no blocking threads are open on the selection.
-- R10.5 The agent replies to each thread with `addressed`, `wont_do` (reason required) or `needs_input`. You can resolve or reopen.
-- R10.6 **Suggestions** are applied by Stile on submit, verbatim, with no model call, producing a human revision of that subtask. A suggestion whose anchor text no longer matches becomes a plain comment with a notice. Overlapping suggestions apply in document order and the later one is returned as a comment.
-- R10.7 **Direct edits** use a CodeMirror 6 editor on any worktree file at the selected subtask's state. Saving requires the worktree lock and creates a human revision. Before saving you can add a tag, category and one-line reason. Edits made in your own editor inside the worktree are detected by fsnotify and offered as "record as revision".
+- R10.1 Drafts (comments and an optional overall note) persist server-side and survive refresh and daemon restart. A draft comment can be edited and deleted until it is submitted.
+- R10.2 A comment points at a hunk or at one line of a hunk (the new side for added and context lines, the old side for removed lines). It records the commit it was written on, or `uncommitted`, and a quote of that line. No ranges and no tags yet.
+- R10.3 A comment is a direction. It applies to the whole diff: the agent checks every hunk of every commit since the base, plus its uncommitted changes, against every comment. There is no scope, no anchor mapping and no outdated state. When a comment is unclear the agent asks you in its own session, not in Stile.
+- R10.4 Submit creates review n (numbered 1, 2, 3 per session) atomically. It pins the code you reviewed at `refs/stile/<session>/review-<n>`: the shadow branch tip, or a commit holding your uncommitted changes with the tip as its parent when the worktree was dirty. It stores the comments with the review and empties the draft. A submit with no comments and no overall note is refused. The review is pending until the agent closes it.
+- R10.5 The agent reads a pending review with `stile review` (`stile status` shows `reviews_pending`) and closes it with `stile review done --summary <text>`. Built.
+- R10.6 Planned, not built (slice 2): the agent replies under each comment (`addressed` with the fixing commit, or `wont_do` with a reason), you reply, resolve and reopen, and you move through the stages (Review 1 ... Now) with `<` and `>`, seeing the code, the comments and the replies as they were at each submit, and "changes since" a review.
+- R10.7 Planned, not built (slice 3): you mark a hunk accepted. Acceptance is keyed by the hunk id, so a reworked hunk is unaccepted by itself. A whole-session view (base to tip) shows how many hunks are accepted; Apply later judges that view.
+- R10.8 Queued: suggestions (replacement text applied by Stile) and **direct edits** (a CodeMirror 6 editor on a worktree file, saved as a human commit; edits made elsewhere in the worktree are detected and offered as "record this"). Present the library choice first.
 
 ### F11. Turn protocol
 
@@ -308,7 +303,7 @@ The agent never blocks waiting for you. It ends its turn when it is waiting.
 
 - R11.1 At the start of every turn the agent runs `stile status --json`. Stile returns `queue`, an ordered list of actions computed deterministically (today it returns only the project; the queue is planned):
   1. `fix_setup`
-  2. `address_review <review_id>`
+  2. `address_review <review_id>` (today `stile status` shows `reviews_pending`)
   3. `replan <subtask_ids>` (you edited the plan)
   4. `revise_stale <subtask_ids>`
   5. `design_next <subtask_id>`
@@ -316,29 +311,15 @@ The agent never blocks waiting for you. It ends its turn when it is waiting.
 - R11.2 Directives are included in every `get_status` until withdrawn.
 - R11.3 Without the driver, you type a short continue message in the harness after submitting. With the driver (F16), submit starts the next turn automatically.
 
-### F12. Revisions, restack, anchors
+### F12. Forward-only work
 
-- R12.1 To revise subtask k, the agent calls `begin_revision(k)`. Stile takes the lock and checks out commit k; later commits stay on the shadow branch ref. The agent edits and calls `commit_subtask(k)`, creating revision k′.
-- R12.2 Stile then restacks descendants: for each later subtask in order, it re-applies the commit on top of the rewritten previous commit, detecting conflicts with `git merge-tree --write-tree` (no checkout needed). The first conflict stops the restack. That subtask and all later ones become stale (mechanical) and keep their last good commits. Requires git 2.38 or later.
-- R12.3 Threads attached to revision n are mapped to revision n+1 by line mapping between the two file versions. If the anchored lines changed, the thread is marked **outdated** and stays tied to the old revision, as on GitHub.
-- R12.4 Each revision records its actor (agent or human). For human revisions Stile stores the **correction pair**: the agent's revision and the final revision, as commit references.
-- R12.5 Shadow commits are created with `--no-verify`.
+- R12.1 The agent never rewrites history: no amend, squash, rebase or reset. To change something it made, it commits a new change after it (the guide and the skill say so). A changed hunk has a new id, so it needs a new why, and an earlier annotation is never disturbed.
+- R12.2 Each submitted review pins the code you reviewed (R10.4), so every stage of the work stays viewable and diffable in git. This replaces `begin_revision`, restack and anchor mapping.
+- R12.3 Shadow commits are made by the agent with plain git. Stile never creates commits on the shadow branch, except the pinned snapshot commits under `refs/stile/`, which are not on the branch.
 
-### F13. Staleness
+### F13. Staleness *(dropped)*
 
-A subtask is stale when something it was derived from changed. It means "re-check me", not "wrong".
-
-| Cause | Detection | Kind |
-|---|---|---|
-| Restack conflict | `merge-tree` reports a conflict | mechanical |
-| An upstream dependency got a new revision | `depends_on` graph | heuristic |
-| A later subtask touches a file changed by the new revision | file overlap | heuristic |
-| Your real branch moved after `base_commit` and the change overlaps session files | `git diff base..HEAD` against session files | mechanical or heuristic |
-| A plan edit changed a subtask's title or dependencies | plan events | heuristic |
-
-- R13.1 Independent siblings (no `depends_on` link, no file overlap, no conflict) are never marked stale.
-- R13.2 A new revision clears the mark automatically. You can also click "still valid", which is logged as `stale.cleared_by_human` (a false-positive signal for stats).
-- R13.3 Stale subtasks appear in the queue as `revise_stale` and cannot be applied.
+Dropped by the owner on 2026-12-20 (10.5 item 13). With forward-only work there is no rewrite to restack and no thread to mark outdated or stale. The agent checks the whole diff against each comment (R10.3). A change on the human's real branch after `base_commit` is still shown by Apply (F15), which is the only place it matters.
 
 ### F14. Plan review gate
 
@@ -748,7 +729,6 @@ By owner decision the build has no tests for now; the gate is `gofmt`, `go vet`,
 
 - **gitx:** table tests on temporary repos, and golden restack scenarios (clean, conflict in the middle, rename, binary file, mode change, CRLF). Restack with no change is a no-op.
 - **Steps:** applying all steps equals the final file; applying then reverting n steps returns the base.
-- **Staleness:** one test per cause in F13, including "sibling is not stale".
 - **Anchors:** line mapping across insert, delete and rewrite.
 - **Driver:** a scripted fake harness (edits the worktree and runs `stile` commands) for integration tests with no model.
 - **Log and gate:** append-only, nothing dropped at write time; stats and retro read only from the log; evidence gate accept and reject cases.
@@ -789,6 +769,8 @@ Bind to `127.0.0.1`. There is no authentication and no token (owner decision, 20
 11. Resolved by the owner (2026-12-20): Stile is not loaded automatically, by design. A user who wants an agent to know about Stile without naming it adds a line to their own `CLAUDE.md`. Session creation writes no file for this. (Measured background: with no skill, Haiku did not run `stile` in 10 of 11 runs.)
 12. Resolved by the owner (2026-12-20): the agent sets the comprehension order of hunks (R3.5, item 10). `stile annotate` can give each hunk an order number, and hunks without one keep git's order. It takes flags for one hunk and a JSON array on stdin for many. Built, with `stile hunks` to list a commit's hunk ids.
 
+13. Resolved by the owner (2026-12-20): the review loop is simple and forward only. The human comments in the web page (a hunk or one line, plus an overall note) and presses Submit for revision. Every comment applies to the whole diff, with no anchors or scopes, and the agent asks its questions in its own session. Work is fix-forward commits only, and each submit pins the code reviewed as a git ref so the human can see the state at each stage and move through the stages. The human can mark hunks accepted. This supersedes the threads, scopes, directives, verdicts, `needs_input`, rewrite, restack and staleness text in F10 to F13, R11.1 and section 3, which are trimmed as the slices are built. Slice 1 (comment, submit, `stile review`, `stile review done`) is built; replies and stage viewing (slice 2) and accepted hunks (slice 3) are planned.
+
 ### 10.6 Key decisions
 
 | Decision | Choice | Reason |
@@ -810,5 +792,6 @@ Bind to `127.0.0.1`. There is no authentication and no token (owner decision, 20
 | Authentication | None; the daemon binds `127.0.0.1` | A local-only tool, so a token adds work and nothing else |
 | Plan and subtasks | Made by the agent, added through the CLI; Stile stores, shows and returns them | Planning is the agent's work; Stile is the place a human reads it |
 | Session base | HEAD of the main checkout; no `base_branch` setting | One mechanism, and `stile base set` covers the exceptions |
+| Review model | Comments on a hunk or a line, each applying to the whole diff; one Submit for revision; forward-only fixes; each submit pins the reviewed code in git | The owner wanted the GitHub review habit without anchors, rewrites or restacking, and still to see every stage |
 | Hunk order | The order in which the edits are most understandable | Review is for comprehension, and path order is not |
 | Discovery | Stile is not auto-loaded; users add a line to their own `CLAUDE.md` | The skill loads when Stile is named, by design |

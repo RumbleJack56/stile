@@ -67,6 +67,8 @@ type sessionDetail struct {
 	Commit       *gitdeps.Commit    `json:"commit"`
 	Hunks        []reviewHunk       `json:"hunks"`
 	Unshown      []ledger.Unshown   `json:"unshown"`
+	Draft        Draft              `json:"draft"`
+	Reviews      []Review           `json:"reviews"`
 }
 
 type requestError struct {
@@ -99,6 +101,35 @@ func (s *projectStore) sessionDir(projectID, sessionID string) (string, error) {
 		return "", fmt.Errorf("%w, got %q", errInvalidSessionID, sessionID)
 	}
 	return filepath.Join(projectDir, "sessions", sessionID), nil
+}
+
+func writeJSONFile(path string, value any) error {
+	data, err := json.MarshalIndent(value, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	temporary := path + ".tmp"
+	if err := os.WriteFile(temporary, data, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(temporary, path)
+}
+
+func readJSONFile(path string, into any) (bool, error) {
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if err := json.Unmarshal(data, into); err != nil {
+		return true, fmt.Errorf("%s is corrupt: %w", path, err)
+	}
+	return true, nil
 }
 
 func (s *projectStore) saveSession(projectID string, session Session) error {
@@ -246,8 +277,38 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 	return session, nil
 }
 
+func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.Unshown, error) {
+	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
+	if err != nil {
+		return nil, nil, err
+	}
+	derived, err := ledger.Derive(patch)
+	if err != nil {
+		return nil, nil, fmt.Errorf("reading the uncommitted changes: %w", err)
+	}
+	return withAnnotations(derived.Hunks, nil), derived.Unshown, nil
+}
+
+func (s *projectStore) viewHunks(project Project, session Session, selection string) ([]reviewHunk, error) {
+	if selection == uncommittedSelection {
+		snapshot, err := gitdeps.SnapshotWorktree(session.Worktree)
+		if err != nil {
+			return nil, err
+		}
+		hunks, _, err := uncommittedHunks(session, snapshot)
+		return hunks, err
+	}
+	hunks, _, err := s.commitHunks(project, session, selection)
+	return hunks, err
+}
+
 func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
 	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, Unshown: []ledger.Unshown{}}
+
+	var err error
+	if detail.Draft, detail.Reviews, err = s.readReviewState(project.ID, session.ID); err != nil {
+		return sessionDetail{}, err
+	}
 
 	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
 	if err != nil {
@@ -299,17 +360,8 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		return detail, err
 	}
 
-	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
-	if err != nil {
-		return sessionDetail{}, err
-	}
-	derived, err := ledger.Derive(patch)
-	if err != nil {
-		return sessionDetail{}, fmt.Errorf("reading the uncommitted changes: %w", err)
-	}
-	detail.Hunks = withAnnotations(derived.Hunks, nil)
-	detail.Unshown = derived.Unshown
-	return detail, nil
+	detail.Hunks, detail.Unshown, err = uncommittedHunks(session, snapshot)
+	return detail, err
 }
 
 func (s *projectStore) sessionFor(w http.ResponseWriter, req *http.Request, project Project) (Session, bool) {

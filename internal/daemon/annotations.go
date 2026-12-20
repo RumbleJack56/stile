@@ -106,18 +106,7 @@ func (s *projectStore) writeAnnotations(projectID, sessionID, commitID string, a
 	if err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(annotations, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	temporary := path + ".tmp"
-	if err := os.WriteFile(temporary, data, 0o600); err != nil {
-		return err
-	}
-	return os.Rename(temporary, path)
+	return writeJSONFile(path, annotations)
 }
 
 func withAnnotations(hunks []ledger.Hunk, annotations map[string]Annotation) []reviewHunk {
@@ -189,8 +178,12 @@ func preview(hunk ledger.Hunk) string {
 			break
 		}
 	}
-	if utf8.RuneCountInString(text) > previewRunes {
-		text = string([]rune(text)[:previewRunes]) + "…"
+	return truncateRunes(text, previewRunes)
+}
+
+func truncateRunes(text string, limit int) string {
+	if utf8.RuneCountInString(text) > limit {
+		return string([]rune(text)[:limit]) + "…"
 	}
 	return text
 }
@@ -241,7 +234,7 @@ func (s *projectStore) annotate(project Project, session Session, request annota
 		case slices.Contains(updated, hunk):
 			return HunkReport{}, &requestError{http.StatusBadRequest, fmt.Sprintf("hunk %s is listed twice", hunk)}
 		case !slices.ContainsFunc(hunks, func(candidate reviewHunk) bool { return candidate.ID == hunk }):
-			return HunkReport{}, &requestError{http.StatusBadRequest, fmt.Sprintf("hunk %q is not in commit %s: %s", hunk, commit.ID[:7], describeHunkIDs(hunks))}
+			return HunkReport{}, &requestError{http.StatusBadRequest, fmt.Sprintf("hunk %q is not in commit %s: %s; for a hunk of an earlier commit, name the commit with --commit <ref> in both `stile hunks` and `stile annotate`", hunk, commit.ID[:7], describeHunkIDs(hunks))}
 		case why == "":
 			return HunkReport{}, &requestError{http.StatusBadRequest, fmt.Sprintf("hunk %s needs a why: the reason for the change, not a description of the code", hunk)}
 		case utf8.RuneCountInString(why) > maxAnnotationRunes || utf8.RuneCountInString(alt) > maxAnnotationRunes:

@@ -39,6 +39,17 @@ A good why:
 
 Choose the `order` for comprehension: the contracts and types first, then the logic that uses them, then the wiring that connects it, then the tests. A hunk that another hunk depends on comes before it. Not file path order, and not the order you happened to edit in.
 
+### Addressing a review
+
+The human reads your commits and writes comments on the session page, then presses "Submit for revision". `stile status` shows it as `reviews_pending`; read it with `stile review`. Do this before any other work, and look again after each commit and its explanations, because the human can submit while you work.
+
+1. A comment is a direction, not a to-do on one line. It applies to the whole diff: every hunk of every commit since the base, plus your uncommitted changes. When a comment names a problem in one hunk, look for the same problem in every other hunk and fix all of them. A comment the human wrote on hunk 2 about naming is also about the names in hunks 6 to 10.
+2. Fix forward. Make new commits that change the code, as in "Delivering code": one concern per commit, never amend, squash, rebase or reset. The human can still see the code as it was when they submitted, because Stile pinned it.
+3. If a comment is unclear, or two comments disagree, ask the human in this chat and wait. Do not guess and do not change code for a comment you do not understand. Stile has no command for questions.
+4. After each new commit explain it, as in "Explaining each commit". A changed hunk gets a new id, so it needs a new why.
+5. When every comment is handled and committed, close the review: `stile review done --summary "<what you changed and why>"`. Name each comment you changed code for, and say so for any you did not change and why. With more than one review pending, add `--review <n>` for each.
+6. Then finish as in "Delivering code". Do not say the review is approved or resolved: only the human decides that.
+
 ### Delivering code
 
 1. Work and commit only inside the session `worktree`, on its `branch`. `git branch --show-current` must print `session.branch`.

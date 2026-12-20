@@ -10,6 +10,9 @@ needs it. internal = stile runs it.
 rules:
   - Start every turn with `stile status --json`. "session": null means this is
     the human's own checkout: do not work here, tell them to run `stile open`.
+  - If status shows a pending review ("reviews_pending" is not empty), run
+    `stile review` and address it before any other work. Check again after each
+    commit and its explanations.
   - Edit and commit only inside the session's "worktree", on its "branch", with
     plain git. Stile has no commit, plan or apply command yet.
   - After each commit, explain it: `stile hunks` lists its hunks and ids, then

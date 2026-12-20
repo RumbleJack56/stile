@@ -65,6 +65,43 @@ export type Uncommitted = {
   error?: string;
 };
 
+export type Side = "" | "new" | "old";
+
+export type Comment = {
+  id: string;
+  context: string;
+  file: string;
+  hunk: string;
+  line: number;
+  side: Side;
+  quote: string;
+  text: string;
+  created_at: string;
+};
+
+export type Draft = {
+  overall: string;
+  comments: Comment[];
+};
+
+export type ReviewRound = {
+  number: number;
+  submitted_at: string;
+  tip: string;
+  stage: string;
+  overall: string;
+  comments: Comment[];
+  done: { at: string; summary: string } | null;
+};
+
+export type NewComment = {
+  commit: string;
+  hunk: string;
+  line: number;
+  side: Side;
+  text: string;
+};
+
 export type SessionDetail = Session & {
   commits_ahead: number;
   commits: CommitSummary[];
@@ -73,6 +110,8 @@ export type SessionDetail = Session & {
   commit: Commit | null;
   hunks: Hunk[];
   unshown: Unshown[];
+  draft: Draft;
+  reviews: ReviewRound[];
 };
 
 const unreachable = "Cannot reach the Stile daemon. Run `stile open` in the repo to start it.";
@@ -129,4 +168,36 @@ export async function createSession(projectId: string, title: string): Promise<S
     throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);
   }
   return response.json();
+}
+
+function sessionPath(projectId: string, sessionId: string): string {
+  return `/api/projects/${encodeURIComponent(projectId)}/sessions/${encodeURIComponent(sessionId)}`;
+}
+
+async function write(path: string, method: string, body?: unknown): Promise<void> {
+  const response = await daemon(path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
+  if (!response.ok) {
+    throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);
+  }
+}
+
+export function addComment(projectId: string, sessionId: string, comment: NewComment): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/comments`, "POST", comment);
+}
+
+export function editComment(projectId: string, sessionId: string, commentId: string, text: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/comments/${encodeURIComponent(commentId)}`, "PATCH", { text });
+}
+
+export function deleteComment(projectId: string, sessionId: string, commentId: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/comments/${encodeURIComponent(commentId)}`, "DELETE");
+}
+
+export function saveOverall(projectId: string, sessionId: string, text: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/review/overall`, "PUT", { text });
+}
+
+export async function submitReview(projectId: string, sessionId: string, overall: string): Promise<void> {
+  await saveOverall(projectId, sessionId, overall);
+  await write(`${sessionPath(projectId, sessionId)}/reviews`, "POST", {});
 }
