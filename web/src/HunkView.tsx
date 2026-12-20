@@ -1,11 +1,12 @@
 import { Fragment, useEffect, useId, useMemo, useRef } from "react";
 import { Hunk, Side } from "./api";
 import { CommentActions, CommentBlock, Composer, Composing, Placed } from "./Comments";
-import { anchorOf, rangeLabel, sitsOn } from "./diffLines";
+import { anchorOf, capitalize, rangeLabel, sitsOn } from "./diffLines";
 import { deriveSteps, rowInStep } from "./steps";
 
 export function HunkView({
   hunk,
+  index,
   stepping,
   missingWhy,
   placed,
@@ -18,6 +19,7 @@ export function HunkView({
   actions,
 }: {
   hunk: Hunk;
+  index: number;
   stepping?: number;
   missingWhy: "warn" | "quiet" | null;
   placed: Placed[];
@@ -43,9 +45,9 @@ export function HunkView({
   }, [stepping]);
 
   return (
-    <div className={`hunk${stepping === undefined ? "" : " stepping"}`} id={`hunk-${hunk.id}`}>
+    <div className={`hunk${stepping === undefined ? "" : " stepping"}`} id={`hunk-${hunk.id}`} data-hunk={index}>
       <p className="hunk-head" id={headingId}>
-        <span className="hunk-range">{label.charAt(0).toUpperCase() + label.slice(1)}</span>
+        <span className="hunk-range">{capitalize(label)}</span>
         <span className="add-text">+{hunk.added}</span>
         <span className="remove-text">−{hunk.removed}</span>
         {hunk.oversized && <span className="badge">oversized</span>}

@@ -1,6 +1,6 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { SessionDetail } from "./api";
+import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce, toast } from "./Announcer";
 import { placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
 import { SizeCounts, useCommitMoves } from "./Commits";
@@ -13,7 +13,7 @@ import { Icon } from "./Icons";
 import { HunkRow, Navigator } from "./Navigator";
 import { Prose } from "./Prose";
 import { usePaletteItems } from "./palette";
-import { currentIndex } from "./reading";
+import { currentIndex, hunkElements } from "./reading";
 import { moveTo } from "./reviewMoves";
 import { clampWalk, deriveSteps, useStepWalk } from "./steps";
 import { useRefresh } from "./useRefresh";
@@ -72,7 +72,7 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
         return;
       }
     }
-    const position = Math.max(0, currentIndex([...document.querySelectorAll(".hunk")]));
+    const position = Math.max(0, currentIndex(hunkElements()));
     startComment({ hunk: hunks[position].id, line: 0, side: "" });
   }
 
@@ -88,7 +88,7 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
     { id: "refresh", run: refresh },
   ]);
 
-  const isUncommitted = selected === "uncommitted";
+  const isUncommitted = selected === UNCOMMITTED;
   const emptyShown = !isUncommitted && !commit && Boolean(empty);
   const files = groupByFile(hunks);
   const added = hunks.reduce((sum, hunk) => sum + hunk.added, 0);
@@ -242,6 +242,7 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
               <HunkView
                 key={hunk.id}
                 hunk={hunk}
+                index={hunks.indexOf(hunk)}
                 stepping={active && hunks[active.hunk] === hunk ? active.step : undefined}
                 missingWhy={isUncommitted || hunk.why ? null : explained > 0 ? "warn" : "quiet"}
                 placed={placedByHunk.get(hunk.id) ?? []}

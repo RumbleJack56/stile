@@ -2,6 +2,10 @@ export function readingLine(): number {
   return Math.max(140, window.innerHeight * 0.45);
 }
 
+export function hunkElements(): HTMLElement[] {
+  return [...document.querySelectorAll<HTMLElement>("[data-hunk]")];
+}
+
 export function currentIndex(elements: Element[]): number {
   const line = readingLine();
   let index = -1;

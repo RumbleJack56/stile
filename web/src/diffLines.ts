@@ -1,4 +1,4 @@
-import { Comment, DiffLine, Hunk, SessionDetail, Side } from "./api";
+import { Comment, DiffLine, Hunk, SessionDetail, Side, UNCOMMITTED } from "./api";
 
 const maxQuoteCharacters = 200;
 
@@ -41,8 +41,12 @@ export function rangeLabel(hunk: Hunk): string {
   return count === 1 ? `${label} ${start}` : `${label}s ${start}–${start + count - 1}`;
 }
 
+export function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function viewLabel(session: SessionDetail): string {
-  if (session.selected === "uncommitted") return "Uncommitted changes";
+  if (session.selected === UNCOMMITTED) return "Uncommitted changes";
   if (session.commit) return `Commit ${session.commit.id.slice(0, 7)}`;
   return "No commits yet";
 }

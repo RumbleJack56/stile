@@ -85,6 +85,8 @@ export type Uncommitted = {
 
 export type Side = "" | "new" | "old";
 
+export const UNCOMMITTED = "uncommitted";
+
 export type Comment = {
   id: string;
   context: string;

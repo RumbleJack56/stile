@@ -2,7 +2,7 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DiffLine, Hunk } from "./api";
 import { announce } from "./Announcer";
-import { currentIndex } from "./reading";
+import { currentIndex, hunkElements } from "./reading";
 import { flashArrival, moveTo } from "./reviewMoves";
 
 const mergeWithinContextLines = 2;
@@ -89,7 +89,7 @@ export function useStepWalk(projectId: string, sessionId: string, hunks: Hunk[],
     }
     const current = clampWalk(walkRef.current, counts);
     if (!current) {
-      if (direction > 0) goTo({ hunk: Math.max(0, currentIndex([...document.querySelectorAll(".hunk")])), step: 1 });
+      if (direction > 0) goTo({ hunk: Math.max(0, currentIndex(hunkElements())), step: 1 });
       else announce("Not stepping. Press s to step through the changes.");
     } else if (direction > 0) {
       if (current.step < counts[current.hunk]) goTo({ hunk: current.hunk, step: current.step + 1 });
@@ -115,7 +115,7 @@ export function useStepWalk(projectId: string, sessionId: string, hunks: Hunk[],
       goTo({ hunk: index, step: 1 });
       return;
     }
-    const element = document.querySelectorAll<HTMLElement>(".hunk")[index];
+    const element = hunkElements()[index];
     if (!element) return;
     element.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true });
     element.scrollIntoView({ block: "start" });
@@ -127,7 +127,7 @@ export function useStepWalk(projectId: string, sessionId: string, hunks: Hunk[],
     const current = clampWalk(walkRef.current, counts);
     goTo(null);
     announce("Left step mode");
-    requestAnimationFrame(() => document.querySelectorAll<HTMLElement>(".hunk")[current?.hunk ?? 0]?.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => hunkElements()[current?.hunk ?? 0]?.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true }));
   }
 
   function start() {

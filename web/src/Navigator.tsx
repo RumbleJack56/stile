@@ -2,9 +2,10 @@ import { ReactNode, RefObject, useEffect, useState } from "react";
 import { Hunk, SessionDetail } from "./api";
 import { Commits, SizeCounts } from "./Commits";
 import { ReviewsList } from "./Comments";
+import { capitalize, rangeLabel } from "./diffLines";
 import { Icon } from "./Icons";
 import { KeyHint } from "./KeyHint";
-import { currentIndex } from "./reading";
+import { currentIndex, hunkElements } from "./reading";
 import { SidePanel, useShell } from "./Shell";
 
 export type HunkRow = { hunk: Hunk; index: number; comments: number; missingWhy: boolean };
@@ -15,7 +16,7 @@ function useCurrentHunk(count: number, selected: string): number {
     let frame = 0;
     function update() {
       frame = 0;
-      setCurrent(currentIndex([...document.querySelectorAll(".hunk")]));
+      setCurrent(currentIndex(hunkElements()));
     }
     function schedule() {
       if (!frame) frame = requestAnimationFrame(update);
@@ -50,11 +51,6 @@ function PanelSection({ title, count, children, open = true }: { title: string; 
 function splitPath(file: string): { dir: string; name: string } {
   const cut = file.lastIndexOf("/");
   return cut === -1 ? { dir: "", name: file } : { dir: file.slice(0, cut + 1), name: file.slice(cut + 1) };
-}
-
-function rangeText(hunk: Hunk): string {
-  const [label, start, count] = hunk.new_count > 0 ? ["Line", hunk.new_start, hunk.new_count] : ["Removed line", hunk.old_start, hunk.old_count];
-  return count === 1 ? `${label} ${start}` : `${label}s ${start}–${start + count - 1}`;
 }
 
 export function Navigator({
@@ -120,7 +116,7 @@ export function Navigator({
                     {group.rows.map((row) => (
                       <li key={row.hunk.id}>
                         <button type="button" className="hunk-link" aria-current={row.index === current ? "location" : undefined} onClick={() => jump(row.index)}>
-                          <span className="hunk-link-range">{rangeText(row.hunk)}</span>
+                          <span className="hunk-link-range">{capitalize(rangeLabel(row.hunk))}</span>
                           <span className="hunk-link-flags">
                             {row.missingWhy && <span className="tag warn-tag">no why</span>}
                             {row.comments > 0 && (
