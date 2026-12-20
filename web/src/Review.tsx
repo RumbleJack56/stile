@@ -1,36 +1,51 @@
-import { useNavigate, useRouter } from "@tanstack/react-router";
-import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce, toast } from "./Announcer";
 import { placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
-import { SizeCounts, useCommitMoves } from "./Commits";
+import { useCommitMoves } from "./Commits";
 import { anchorOf, groupByFile, plural, rangeLabel, recommendedCommitLines } from "./diffLines";
-import { HunkView } from "./HunkView";
+import { HunkFocus, HunkView } from "./HunkView";
 import { useShortcuts } from "./keys";
 import { KeyHint } from "./KeyHint";
 import { useBindings } from "./keymap";
-import { Icon } from "./Icons";
 import { HunkRow, Navigator } from "./Navigator";
+import { Fraction } from "./Fraction";
 import { Prose } from "./Prose";
 import { usePaletteItems } from "./palette";
-import { currentIndex, hunkElements } from "./reading";
-import { moveTo } from "./reviewMoves";
-import { clampWalk, deriveSteps, useStepWalk } from "./steps";
+import { ReviewMode, deriveSteps, useWalk } from "./steps";
+import { subtaskNumber } from "./subtasks";
 import { useRefresh } from "./useRefresh";
 
-export function Review({ session, projectId, empty }: { session: SessionDetail; projectId: string; empty?: ReactNode }) {
+const nearHunks = 2;
+
+function ModeSwitch({ mode, onChange }: { mode: ReviewMode; onChange: (mode: ReviewMode) => void }) {
+  const binding = useBindings()("step");
+  return (
+    <div className="mode-switch" role="group" aria-label={`Review mode (${binding} switches)`} title={`Press ${binding} to switch`}>
+      {(["hunks", "steps"] as const).map((choice) => (
+        <button key={choice} type="button" aria-pressed={mode === choice} onClick={() => onChange(choice)}>
+          {choice === "hunks" ? "Hunks" : "Steps"}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function Review({ session, projectId }: { session: SessionDetail; projectId: string }) {
   const { commit, hunks, unshown, selected } = session;
   const previousSelected = useRef(selected);
   const section = useRef<HTMLElement>(null);
   const { refresh } = useRefresh();
   const router = useRouter();
   const navigate = useNavigate();
-  const { walkRef, counts, active, stepBy, moveHunk, jumpToHunk, leave, start } = useStepWalk(projectId, session.id, hunks, selected);
+  const { walkRef, counts, current, mode, stepping, move, moveFile, jumpToHunk, switchMode } = useWalk(projectId, session.id, hunks, selected);
   const actions = useCommentActions(projectId, session.id);
   const binding = useBindings();
   const placedByHunk = useMemo(() => placeComments(session.draft, session.reviews), [session.draft, session.reviews]);
   const { composing, draftText, startComment, stopComment, saveComment } = useComposer(actions, selected, hunks);
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const commitsNav = useRef<HTMLElement>(null);
   useCommitMoves(projectId, session, commitsNav);
 
@@ -46,58 +61,59 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
   }, [session.id, newestCommit?.id]);
 
   useEffect(() => {
-    if (!selected || (router.state.location.search as { commit?: string }).commit) return;
-    navigate({
-      to: "/p/$projectId/s/$sessionId",
-      params: { projectId, sessionId: session.id },
-      search: (previous) => ({ ...previous, commit: selected }),
-      replace: true,
-      resetScroll: false,
-      viewTransition: false,
-    });
-  }, [selected, session.id]);
+    setShowAll(false);
+    if (previousSelected.current !== selected) {
+      previousSelected.current = selected;
+      const top = section.current?.getBoundingClientRect().top ?? 0;
+      if (top < 0 || top > window.innerHeight * 0.6) section.current?.scrollIntoView({ block: "start" });
+    }
+  }, [selected]);
 
   function commentOnCurrent() {
-    if (hunks.length === 0) {
+    const at = walkRef.current;
+    if (hunks.length === 0 || !at) {
       announce("No hunks to comment on");
       return;
     }
-    const current = clampWalk(walkRef.current, counts);
-    if (current) {
-      const hunk = hunks[current.hunk];
+    const hunk = hunks[Math.min(at.hunk, hunks.length - 1)];
+    if (stepping) {
       const { stepOf } = deriveSteps(hunk.lines);
-      const line = hunk.lines.find((_, index) => stepOf[index] === current.step);
+      const line = hunk.lines.find((_, index) => stepOf[index] === at.step);
       if (line) {
         startComment({ hunk: hunk.id, ...anchorOf(line) });
         return;
       }
     }
-    const position = Math.max(0, currentIndex(hunkElements()));
-    startComment({ hunk: hunks[position].id, line: 0, side: "" });
+    startComment({ hunk: hunk.id, line: 0, side: "" });
   }
 
+  function toggleShowAll() {
+    setShowAll((shown) => !shown);
+    announce(showAll ? "Showing the current hunk and its neighbours" : `Showing all ${plural(hunks.length, "hunk")}`);
+  }
+
+  const goOverview = () => navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id } });
+
   useShortcuts([
-    { id: "file-previous", run: () => moveTo(".file", -1, "File", ".file-name") },
-    { id: "file-next", run: () => moveTo(".file", 1, "File", ".file-name") },
-    { id: "hunk-next", run: () => (active ? stepBy(1) : moveHunk(1)) },
-    { id: "hunk-previous", run: () => (active ? stepBy(-1) : moveHunk(-1)) },
-    { id: "step", run: active ? leave : start },
-    ...(active ? [{ id: "step-leave" as const, run: leave }] : []),
+    { id: "file-previous", run: () => moveFile(-1) },
+    { id: "file-next", run: () => moveFile(1) },
+    { id: "hunk-next", run: () => move(1) },
+    { id: "hunk-previous", run: () => move(-1) },
+    { id: "step", run: () => switchMode(stepping ? "hunks" : "steps") },
+    ...(stepping ? [{ id: "step-leave" as const, run: () => switchMode("hunks") }] : []),
+    { id: "show-all", run: toggleShowAll },
     { id: "comment", run: commentOnCurrent },
     { id: "submit-review", run: () => setSubmitOpen(true) },
     { id: "refresh", run: refresh },
+    { id: "go-overview", run: goOverview },
   ]);
 
   const isUncommitted = selected === UNCOMMITTED;
-  const emptyShown = !isUncommitted && !commit && Boolean(empty);
-  const files = groupByFile(hunks);
-  const added = hunks.reduce((sum, hunk) => sum + hunk.added, 0);
-  const removed = hunks.reduce((sum, hunk) => sum + hunk.removed, 0);
   const summary = commit ? session.commits.find((candidate) => candidate.id === commit.id) : undefined;
   const changedLines = isUncommitted ? session.uncommitted.added + session.uncommitted.removed : summary ? summary.added + summary.removed : 0;
   const large = isUncommitted ? session.uncommitted.large : (summary?.large ?? false);
   const explained = hunks.filter((hunk) => hunk.why).length;
-  const inAgentOrder = hunks.some((hunk) => hunk.order > 0);
+  const number = commit ? subtaskNumber(session.commits, commit.id) : null;
   const rows: HunkRow[] = hunks.map((hunk, index) => ({
     hunk,
     index,
@@ -105,11 +121,24 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
     missingWhy: !isUncommitted && !hunk.why && explained > 0,
   }));
 
+  const oldestFirst = [...session.commits].reverse();
+  const position = commit ? oldestFirst.findIndex((candidate) => candidate.id === commit.id) : -1;
+  const next = position === -1 ? undefined : oldestFirst[position + 1];
+  const nextIsUncommitted = position === oldestFirst.length - 1 && session.uncommitted.files > 0;
+
+  const centre = current?.hunk ?? 0;
+  const visible = hunks
+    .map((hunk, index) => ({ hunk, index }))
+    .filter(({ index }) => showAll || Math.abs(index - centre) <= nearHunks);
+  const hidden = hunks.length - visible.length;
+  const focusOf = (index: number): HunkFocus => (index === centre ? "current" : showAll ? "open" : "near");
+
   usePaletteItems([
     { id: "act-submit", group: "Actions", label: "Submit for revision", keys: binding("submit-review"), icon: "send", run: () => setSubmitOpen(true) },
     { id: "act-refresh", group: "Actions", label: "Refresh changes", keys: binding("refresh"), icon: "refresh", run: refresh },
-    { id: "act-step", group: "Actions", label: active ? "Leave step mode" : "Step through changes", keys: binding("step"), icon: "steps", run: active ? leave : start },
-    ...files.map((file) => ({
+    { id: "act-step", group: "Actions", label: stepping ? "Switch to hunk mode" : "Switch to step mode", keys: binding("step"), icon: "steps", run: () => switchMode(stepping ? "hunks" : "steps") },
+    { id: "act-overview", group: "Actions", label: "Session overview", keys: binding("go-overview"), icon: "sessions", run: goOverview },
+    ...groupByFile(hunks).map((file) => ({
       id: `file-${file.file}`,
       group: "Files" as const,
       label: file.file,
@@ -128,126 +157,69 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
   ]);
 
   useEffect(() => {
-    if (previousSelected.current !== selected) {
-      previousSelected.current = selected;
-      const top = section.current?.getBoundingClientRect().top ?? 0;
-      if (top < 0 || top > window.innerHeight * 0.6) {
-        section.current?.scrollIntoView({ block: "start" });
-      }
-    }
-  }, [selected]);
+    if (!selected || (router.state.location.search as { commit?: string }).commit) return;
+    navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id }, search: (previous) => ({ ...previous, commit: selected }), replace: true, resetScroll: false, viewTransition: false });
+  }, [selected, session.id]);
 
   return (
     <>
-      {!empty && <Navigator projectId={projectId} session={session} rows={rows} steppingHunk={active ? active.hunk : null} commitsNav={commitsNav} onJump={jumpToHunk} />}
+      <Navigator projectId={projectId} session={session} rows={rows} currentHunk={current?.hunk ?? null} commitsNav={commitsNav} onJump={jumpToHunk} />
 
-      <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby={emptyShown ? undefined : "review-title"} aria-label={emptyShown ? "Start an agent" : undefined}>
-        {!emptyShown && (
-          <div className="review-head">
+      <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby="review-title">
+        <header className="subtask-head">
+          <div className="subtask-line">
             <h2 id="review-title" tabIndex={-1}>
-              {isUncommitted && "Uncommitted changes"}
-              {commit && (
-                <>
-                  {commit.subject}{" "}
-                  <code className="chip" title={commit.id}>
-                    {commit.id.slice(0, 7)}
-                  </code>
-                </>
+              {number && (
+                <Fraction value={number.number} total={number.total} spoken={`Subtask ${number.number} of ${number.total}:`} title={commit?.id} />
               )}
-              {!isUncommitted && !commit && "Nothing to review yet"}
+              <span>{isUncommitted ? "Uncommitted changes" : (commit?.subject ?? "Nothing to review")}</span>
             </h2>
             {(hunks.length > 0 || session.draft.comments.length > 0) && (
               <div className="review-actions">
-                {hunks.length > 0 && !active && (
-                  <button type="button" className="secondary" onClick={start}>
-                    <Icon name="steps" size={15} />
-                    Step through
-                    <KeyHint action="step" />
-                  </button>
-                )}
+                {hunks.length > 0 && <ModeSwitch mode={mode} onChange={switchMode} />}
                 <button type="button" className={composing ? "secondary" : undefined} onClick={() => setSubmitOpen(true)}>
                   Submit for revision{session.draft.comments.length > 0 && ` (${session.draft.comments.length})`}
                 </button>
               </div>
             )}
           </div>
-        )}
-
-        {emptyShown && empty}
-        {!isUncommitted && !commit && !empty && (
-          <div className="empty">
-            <p className="empty-title">No commits yet, and nothing uncommitted</p>
-            <p className="muted">When the agent edits files or commits in the worktree, press Refresh to see its changes.</p>
-          </div>
-        )}
-
-        {commit?.body && <Prose text={commit.body} className="commit-body" />}
-        {summary?.merge && <p className="muted">A merge commit. It shows what the merge brought into this branch, compared with the branch before the merge.</p>}
-        {large && (
-          <p className="note">
-            {plural(changedLines, "changed line")} is over the recommended {recommendedCommitLines} for one commit. It may be easier to review as smaller commits.
-          </p>
-        )}
-
-        {(isUncommitted || commit) &&
-          (hunks.length > 0 ? (
-            <p className="muted summary">
-              {plural(hunks.length, "hunk")} in {plural(new Set(hunks.map((hunk) => hunk.file)).size, "file")} · <SizeCounts added={added} removed={removed} />
-              {!isUncommitted && <> · {explained === 0 ? "none explained" : `${explained} of ${hunks.length} explained`}</>}
-              {inAgentOrder && " · in the order the agent chose"}
-            </p>
+          {commit?.body ? (
+            <Prose text={commit.body} className="subtask-goal" />
           ) : (
-            <div className="empty">
-              <p className="empty-title">{isUncommitted ? "Nothing uncommitted" : "No line changes to show"}</p>
-              <p className="muted">{isUncommitted ? "The worktree matches its latest commit." : "This commit changes no lines that can be shown as hunks."}</p>
-            </div>
-          ))}
+            !isUncommitted && <p className="muted subtask-goal">The agent wrote no description for this commit.</p>
+          )}
+          {isUncommitted && <p className="muted subtask-goal">Work in the worktree that is not committed yet.</p>}
+          {summary?.merge && <p className="muted">A merge commit. It shows what the merge brought into this branch, compared with the branch before the merge.</p>}
+          {large && (
+            <p className="note">
+              {plural(changedLines, "changed line")} is over the recommended {recommendedCommitLines} for one commit. It may be easier to review as smaller commits.
+            </p>
+          )}
+        </header>
 
-        {active && (
-          <div className="stepbar" role="group" aria-label="Step through the changes">
-            <span className="stepbar-progress">
-              Step {active.step} of {counts[active.hunk]} · Hunk {active.hunk + 1} of {hunks.length}
-            </span>
-            <span className="muted stepbar-where">
-              {hunks[active.hunk].file}, {rangeLabel(hunks[active.hunk])}
-            </span>
-            <span className="stepbar-buttons">
-              <button type="button" className="secondary" onClick={() => stepBy(-1)}>
-                Previous <KeyHint action="hunk-previous" />
-              </button>
-              <button type="button" className="secondary next" onClick={() => stepBy(1)}>
-                Next <KeyHint action="hunk-next" />
-              </button>
-              <button type="button" className="secondary" onClick={leave}>
-                Done <kbd>Esc</kbd>
-              </button>
-            </span>
-            {hunks[active.hunk].why && (
-              <p className="stepbar-why">
-                <span className="why-label">Why</span> {hunks[active.hunk].why}
-              </p>
-            )}
+        {hunks.length === 0 && (
+          <div className="empty">
+            <p className="empty-title">{isUncommitted ? "Nothing uncommitted" : "No line changes to show"}</p>
+            <p className="muted">{isUncommitted ? "The worktree matches its latest commit." : "This commit changes no lines that can be shown as hunks."}</p>
           </div>
         )}
 
-        {files.map((file, fileIndex) => (
-          <article className="file" key={`${fileIndex}:${file.file}`}>
-            <h3 className="file-name" tabIndex={-1}>
-              <code>
-                <span className="file-dir">{file.file.slice(0, file.file.lastIndexOf("/") + 1)}</span>
-                {file.file.slice(file.file.lastIndexOf("/") + 1)}
-              </code>
-            </h3>
-            {file.hunks.map((hunk) => (
+        {hunks.length > 0 && (
+          <ol className={`hunk-stack${showAll ? " all" : ""}`} aria-label={`Hunks, ${hunks.length} in all`}>
+            {visible.map(({ hunk, index }) => (
               <HunkView
                 key={hunk.id}
                 hunk={hunk}
-                index={hunks.indexOf(hunk)}
-                stepping={active && hunks[active.hunk] === hunk ? active.step : undefined}
+                index={index}
+                total={hunks.length}
+                focus={focusOf(index)}
+                stepping={stepping && index === centre ? current?.step : undefined}
+                stepCount={counts[index]}
                 missingWhy={isUncommitted || hunk.why ? null : explained > 0 ? "warn" : "quiet"}
                 placed={placedByHunk.get(hunk.id) ?? []}
                 composing={composing?.hunk === hunk.id ? composing : null}
                 onCompose={(line, side) => startComment({ hunk: hunk.id, line, side })}
+                onFocus={() => jumpToHunk(index)}
                 draft={draftText.current}
                 onDraft={(text) => {
                   draftText.current = text;
@@ -257,8 +229,17 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
                 actions={actions}
               />
             ))}
-          </article>
-        ))}
+          </ol>
+        )}
+
+        {(hidden > 0 || showAll) && hunks.length > nearHunks * 2 + 1 && (
+          <p className="stack-more">
+            <button type="button" className="text-button" onClick={toggleShowAll}>
+              {showAll ? "Focus on the current hunk" : `Show all ${hunks.length} hunks`} <KeyHint action="show-all" />
+            </button>
+            {!showAll && <span className="muted">{plural(hidden, "hunk")} hidden</span>}
+          </p>
+        )}
 
         {unshown.length > 0 && (
           <div className="unshown">
@@ -271,6 +252,32 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
               ))}
             </ul>
           </div>
+        )}
+
+        {(next || nextIsUncommitted) && (
+          <Link
+            className="next-subtask"
+            to="/p/$projectId/s/$sessionId"
+            params={{ projectId, sessionId: session.id }}
+            search={{ commit: next ? next.id : UNCOMMITTED }}
+            resetScroll={false}
+            viewTransition={false}
+          >
+            <span className="muted">Next</span>
+            {next && (
+              <Fraction value={position + 2} total={oldestFirst.length} spoken={`subtask ${position + 2} of ${oldestFirst.length}:`} />
+            )}
+            <span className="next-subject">{next ? next.subject : "Uncommitted changes"}</span>
+            <KeyHint action="commit-next" />
+          </Link>
+        )}
+        {commit && !next && !nextIsUncommitted && hunks.length > 0 && (
+          <p className="muted stack-end">
+            That was the last subtask.{" "}
+            <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }}>
+              Back to the overview
+            </Link>
+          </p>
         )}
 
         <SubmitDialog key={session.id} draft={session.draft} open={submitOpen} onClose={() => setSubmitOpen(false)} actions={actions} />

@@ -3,15 +3,32 @@ import { Hunk, Side } from "./api";
 import { CommentActions, CommentBlock, Composer, Composing, Placed } from "./Comments";
 import { anchorOf, capitalize, rangeLabel, sitsOn } from "./diffLines";
 import { deriveSteps, rowInStep } from "./steps";
+import { Fraction } from "./Fraction";
+
+export type HunkFocus = "current" | "near" | "open";
+
+function FilePath({ file }: { file: string }) {
+  const cut = file.lastIndexOf("/") + 1;
+  return (
+    <code className="hunk-file-path" title={file}>
+      <span className="file-dir">{file.slice(0, cut)}</span>
+      {file.slice(cut)}
+    </code>
+  );
+}
 
 export function HunkView({
   hunk,
   index,
+  total,
+  focus,
   stepping,
+  stepCount,
   missingWhy,
   placed,
   composing,
   onCompose,
+  onFocus,
   draft,
   onDraft,
   onSave,
@@ -20,11 +37,15 @@ export function HunkView({
 }: {
   hunk: Hunk;
   index: number;
+  total: number;
+  focus: HunkFocus;
   stepping?: number;
+  stepCount: number;
   missingWhy: "warn" | "quiet" | null;
   placed: Placed[];
   composing: Composing | null;
   onCompose: (line: number, side: Side) => void;
+  onFocus: () => void;
   draft: string;
   onDraft: (text: string) => void;
   onSave: (text: string) => Promise<void>;
@@ -36,6 +57,7 @@ export function HunkView({
   const table = useRef<HTMLTableElement>(null);
   const { stepOf } = useMemo(() => deriveSteps(hunk.lines), [hunk.lines]);
   const onHunk = placed.filter((item) => !hunk.lines.some((line) => sitsOn(item.comment, line)));
+  const near = focus === "near";
 
   useEffect(() => {
     const row = table.current?.querySelector("tr.current");
@@ -44,41 +66,65 @@ export function HunkView({
     if (top < 96 || bottom > window.innerHeight - 96) row.scrollIntoView({ block: "center" });
   }, [stepping]);
 
+  const heading = (
+    <>
+      <Fraction value={index + 1} total={total} spoken={`Hunk ${index + 1} of ${total}:`} />
+      <FilePath file={hunk.file} />
+      <span className="hunk-range">{capitalize(label)}</span>
+    </>
+  );
+
   return (
-    <div className={`hunk${stepping === undefined ? "" : " stepping"}`} id={`hunk-${hunk.id}`} data-hunk={index}>
-      <p className="hunk-head" id={headingId}>
-        <span className="hunk-range">{capitalize(label)}</span>
-        <span className="add-text">+{hunk.added}</span>
-        <span className="remove-text">−{hunk.removed}</span>
-        {hunk.oversized && <span className="badge">oversized</span>}
-        {missingWhy && <span className={`tag${missingWhy === "warn" ? " warn-tag" : ""}`}>no why</span>}
-        <code className="hunk-id" title="Hunk id, the one stile hunks and stile annotate use">
-          {hunk.id}
-        </code>
-        <button type="button" className="secondary hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
-          Comment
-        </button>
-      </p>
-      {hunk.why && (
-        <div className="why">
+    <li className={`hunk ${focus}`} id={`hunk-${hunk.id}`} data-hunk={index} aria-current={focus === "current" ? "step" : undefined}>
+      {hunk.why ? (
+        <div className="hunk-why">
           <p>
             <span className="why-label">Why</span> {hunk.why}
           </p>
-          {hunk.alt_rejected && (
-            <p>
+          {hunk.alt_rejected && !near && (
+            <p className="muted">
               <span className="why-label">Rejected</span> {hunk.alt_rejected}
             </p>
           )}
         </div>
+      ) : (
+        missingWhy === "warn" && <p className="hunk-why missing">The agent gave no reason for this hunk.</p>
       )}
-      {(onHunk.length > 0 || composing?.line === 0) && (
-        <div className="comments">
-          {onHunk.map((item) => (
-            <CommentBlock key={item.comment.id} placed={item} actions={actions} />
-          ))}
-          {composing?.line === 0 && <Composer label={`Comment on ${hunk.file}, ${label}`} draft={draft} onDraft={onDraft} onSave={onSave} onCancel={onCancel} />}
+      <div className="hunk-card">
+        <div className="hunk-head" id={headingId}>
+          {near ? (
+            <button type="button" className="hunk-open" onClick={onFocus} title="Review this hunk">
+              {heading}
+            </button>
+          ) : (
+            <p className="hunk-title">{heading}</p>
+          )}
+          {stepping !== undefined && (
+            <span className="hunk-step">
+              change {stepping}/{stepCount}
+            </span>
+          )}
+          {hunk.oversized && <span className="tag warn-tag">oversized</span>}
+          {missingWhy && <span className={`tag${missingWhy === "warn" ? " warn-tag" : ""}`}>no why</span>}
+          {near && placed.length > 0 && <span className="muted hunk-notes">{placed.length === 1 ? "1 comment" : `${placed.length} comments`}</span>}
+          <span className="hunk-size" title={`Hunk id ${hunk.id}`}>
+            <span className="add-text">+{hunk.added}</span> <span className="remove-text">−{hunk.removed}</span>
+          </span>
+          {!near && (
+            <button type="button" className="secondary small hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
+              Comment
+            </button>
+          )}
         </div>
-      )}
+        {!near && (onHunk.length > 0 || composing?.line === 0) && (
+          <div className="comments">
+            {onHunk.map((item) => (
+              <CommentBlock key={item.comment.id} placed={item} actions={actions} />
+            ))}
+            {composing?.line === 0 && <Composer label={`Comment on ${hunk.file}, ${label}`} draft={draft} onDraft={onDraft} onSave={onSave} onCancel={onCancel} />}
+          </div>
+        )}
+        {!near && (
       <div className="diff-scroll" role="region" aria-label={`${hunk.file}, ${label}`} tabIndex={0}>
         <table className="diff" ref={table}>
           <tbody>
@@ -124,6 +170,8 @@ export function HunkView({
           </tbody>
         </table>
       </div>
-    </div>
+        )}
+      </div>
+    </li>
   );
 }

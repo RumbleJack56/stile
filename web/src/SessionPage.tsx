@@ -2,13 +2,14 @@ import { Link } from "@tanstack/react-router";
 import { useWatchedSession } from "./activity";
 import { ActivityStatus } from "./Activity";
 import { Brief } from "./Brief";
-import { Project, SessionDetail } from "./api";
+import { Project, SessionDetail, SessionOverview } from "./api";
 import { copyToClipboard } from "./CopyButton";
 import { GetStarted, StartAgentButton, useStartCommand } from "./GetStarted";
 import { useShortcuts } from "./keys";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
 import { viewLabel } from "./diffLines";
 import { Popover } from "./Popover";
+import { Overview } from "./Overview";
 import { Review } from "./Review";
 import { Time } from "./Time";
 
@@ -42,11 +43,21 @@ function SessionDetails({ session }: { session: SessionDetail }) {
   );
 }
 
-export function SessionPage({ project, session, sessionId }: { project: Project; session: SessionDetail | null; sessionId: string }) {
+export function SessionPage({
+  project,
+  session,
+  overview,
+  sessionId,
+}: {
+  project: Project;
+  session: SessionDetail | null;
+  overview: SessionOverview | null;
+  sessionId: string;
+}) {
   useWatchedSession(project.id, session?.id);
   const startCommand = useStartCommand(session?.worktree ?? "");
   useShortcuts(session ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
-  useDocumentTitle(session ? `${session.title}: ${viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
+  useDocumentTitle(session ? `${session.title}: ${overview ? "Overview" : viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
 
   if (!session) {
     return (
@@ -73,11 +84,17 @@ export function SessionPage({ project, session, sessionId }: { project: Project;
             <PageHeading>{session.title}</PageHeading>
             <SessionDetails session={session} />
             {started && <StartAgentButton worktree={session.worktree} />}
+            {started && <ActivityStatus projectId={project.id} session={session} />}
           </div>
           <Brief projectId={project.id} sessionId={session.id} brief={session.brief} started={started} />
-          {started && <ActivityStatus projectId={project.id} session={session} />}
         </header>
-        <Review session={session} projectId={project.id} empty={started ? undefined : <GetStarted worktree={session.worktree} />} />
+        {!started ? (
+          <GetStarted worktree={session.worktree} />
+        ) : overview ? (
+          <Overview session={session} overview={overview} projectId={project.id} />
+        ) : (
+          <Review session={session} projectId={project.id} />
+        )}
       </section>
     </Page>
   );

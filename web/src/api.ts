@@ -134,6 +134,18 @@ export type SessionDetail = Session & {
   reviews: ReviewRound[];
 };
 
+export type OverviewHunk = Pick<Hunk, "id" | "file" | "old_start" | "old_count" | "new_start" | "new_count" | "added" | "removed" | "oversized" | "why" | "order">;
+
+export type OverviewCommit = CommitSummary & {
+  body: string;
+  hunks: OverviewHunk[];
+  unshown: number;
+};
+
+export type SessionOverview = {
+  commits: OverviewCommit[];
+};
+
 const unreachable = "Cannot reach the Stile daemon. Run `stile open` in the repo to start it.";
 
 async function daemon(path: string, init?: RequestInit): Promise<Response> {
@@ -167,6 +179,14 @@ export async function fetchSessions(projectId: string): Promise<Session[]> {
   const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions`);
   if (!response.ok) {
     throw new Error(`The daemon answered ${response.status}. If it was restarted, run \`stile open\` again in the repo.`);
+  }
+  return response.json();
+}
+
+export async function fetchOverview(projectId: string, sessionId: string): Promise<SessionOverview> {
+  const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions/${encodeURIComponent(sessionId)}/overview`);
+  if (!response.ok) {
+    throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);
   }
   return response.json();
 }

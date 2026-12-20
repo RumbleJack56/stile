@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { fetchProject, fetchProjects, fetchSession, fetchSessions } from "./api";
+import { fetchOverview, fetchProject, fetchProjects, fetchSession, fetchSessions } from "./api";
 import { ErrorView, NotFound, Pending } from "./Fallbacks";
 import { Home } from "./Home";
 import { NewSession } from "./NewSession";
@@ -64,10 +64,18 @@ const sessionRoute = createRoute({
     ...parseStepSearch(search),
   }),
   loaderDeps: ({ search }) => ({ commit: search.commit }),
-  loader: ({ params, deps }) => fetchSession(params.projectId, params.sessionId, deps.commit),
+  // Without a commit the page is the session overview, which also needs every subtask's hunks; with one it is the review.
+  loader: async ({ params, deps }) => {
+    const [session, overview] = await Promise.all([
+      fetchSession(params.projectId, params.sessionId, deps.commit),
+      deps.commit ? null : fetchOverview(params.projectId, params.sessionId),
+    ]);
+    return { session, overview };
+  },
   component: function SessionView() {
     const { sessionId } = sessionRoute.useParams();
-    return <SessionPage project={projectRoute.useLoaderData().project} session={sessionRoute.useLoaderData()} sessionId={sessionId} />;
+    const { session, overview } = sessionRoute.useLoaderData();
+    return <SessionPage project={projectRoute.useLoaderData().project} session={session} overview={overview} sessionId={sessionId} />;
   },
 });
 

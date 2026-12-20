@@ -36,7 +36,7 @@ export function plural(count: number, word: string): string {
   return `${count} ${word}${count === 1 ? "" : "s"}`;
 }
 
-export function rangeLabel(hunk: Hunk): string {
+export function rangeLabel(hunk: Pick<Hunk, "old_start" | "old_count" | "new_start" | "new_count">): string {
   const [label, start, count] = hunk.new_count > 0 ? ["line", hunk.new_start, hunk.new_count] : ["removed line", hunk.old_start, hunk.old_count];
   return count === 1 ? `${label} ${start}` : `${label}s ${start}–${start + count - 1}`;
 }

@@ -1,39 +1,13 @@
-import { ReactNode, RefObject, useEffect, useState } from "react";
+import { ReactNode, RefObject } from "react";
 import { Hunk, SessionDetail } from "./api";
 import { Commits, SizeCounts } from "./Commits";
 import { ReviewsList } from "./Comments";
 import { capitalize, rangeLabel } from "./diffLines";
 import { Icon } from "./Icons";
 import { KeyHint } from "./KeyHint";
-import { currentIndex, hunkElements } from "./reading";
 import { SidePanel, useShell } from "./Shell";
 
 export type HunkRow = { hunk: Hunk; index: number; comments: number; missingWhy: boolean };
-
-function useCurrentHunk(count: number, selected: string): number {
-  const [current, setCurrent] = useState(-1);
-  useEffect(() => {
-    let frame = 0;
-    function update() {
-      frame = 0;
-      setCurrent(currentIndex(hunkElements()));
-    }
-    function schedule() {
-      if (!frame) frame = requestAnimationFrame(update);
-    }
-    update();
-    window.addEventListener("scroll", schedule, { passive: true });
-    window.addEventListener("resize", schedule);
-    document.addEventListener("focusin", schedule);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      document.removeEventListener("focusin", schedule);
-    };
-  }, [count, selected]);
-  return current;
-}
 
 function PanelSection({ title, count, children, open = true }: { title: string; count?: number; children: ReactNode; open?: boolean }) {
   return (
@@ -57,20 +31,19 @@ export function Navigator({
   projectId,
   session,
   rows,
-  steppingHunk,
+  currentHunk,
   commitsNav,
   onJump,
 }: {
   projectId: string;
   session: SessionDetail;
   rows: HunkRow[];
-  steppingHunk: number | null;
+  currentHunk: number | null;
   commitsNav: RefObject<HTMLElement | null>;
   onJump: (index: number) => void;
 }) {
   const { narrow, drawer, closeDrawer } = useShell();
-  const seen = useCurrentHunk(rows.length, session.selected);
-  const current = steppingHunk ?? Math.min(seen, rows.length - 1);
+  const current = currentHunk;
   const grouped: { file: string; rows: HunkRow[] }[] = [];
   for (const row of rows) {
     const last = grouped.at(-1);
@@ -94,7 +67,7 @@ export function Navigator({
         </div>
       )}
 
-      <PanelSection title="Commits" count={session.commits.length + (!session.uncommitted.error && (session.uncommitted.files > 0 || session.selected === "uncommitted") ? 1 : 0)}>
+      <PanelSection title="Subtasks" count={session.commits.length + (!session.uncommitted.error && (session.uncommitted.files > 0 || session.selected === "uncommitted") ? 1 : 0)}>
         <Commits projectId={projectId} session={session} nav={commitsNav} />
       </PanelSection>
 
@@ -147,7 +120,7 @@ export function Navigator({
       <p className="panel-keys muted">
         <KeyHint action="hunk-previous" />
         <KeyHint action="hunk-next" /> hunk <KeyHint action="commit-previous" />
-        <KeyHint action="commit-next" /> commit <KeyHint action="shortcuts" /> all keys
+        <KeyHint action="commit-next" /> subtask <KeyHint action="shortcuts" /> all keys
       </p>
     </SidePanel>
   );

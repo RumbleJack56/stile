@@ -78,15 +78,17 @@
 
 .session-title {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   min-inline-size: 0;
 }
 
 .session-title h1 {
+  flex: 0 1 auto;
+  min-inline-size: min(100%, 12rem);
   margin-inline-end: 0.5rem;
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .brief {
@@ -179,4 +181,10 @@
 .command button {
   flex: none;
   border-radius: calc(var(--r-md) - 0.25rem - 1px);
+}
+
+.session-title .activity {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: 1rem;
 }

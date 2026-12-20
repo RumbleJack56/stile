@@ -2,8 +2,8 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DiffLine, Hunk } from "./api";
 import { announce } from "./Announcer";
-import { currentIndex, hunkElements } from "./reading";
-import { flashArrival, moveTo } from "./reviewMoves";
+import { usePref, reviewModeKey } from "./prefs";
+import { hunkElement } from "./reading";
 
 const mergeWithinContextLines = 2;
 
@@ -16,7 +16,7 @@ function positiveInteger(value: unknown): number | undefined {
 
 export function parseStepSearch(search: Record<string, unknown>): StepSearch {
   const hunk = positiveInteger(search.hunk);
-  return hunk === undefined ? {} : { hunk, step: positiveInteger(search.step) ?? 1 };
+  return hunk === undefined ? {} : { hunk, step: positiveInteger(search.step) };
 }
 
 export function deriveSteps(lines: DiffLine[]): { stepOf: number[]; count: number } {
@@ -45,22 +45,38 @@ export function rowInStep(line: DiffLine, step: number, stepping: number | undef
 
 export type Walk = { hunk: number; step: number };
 
+export type ReviewMode = "hunks" | "steps";
+
 export function clampWalk(walk: Walk | null, counts: number[]): Walk | null {
-  if (!walk || walk.hunk >= counts.length) return null;
-  return { hunk: walk.hunk, step: Math.min(walk.step, counts[walk.hunk]) };
+  if (!walk || counts.length === 0) return null;
+  const hunk = Math.min(Math.max(0, walk.hunk), counts.length - 1);
+  return { hunk, step: Math.min(Math.max(1, walk.step), Math.max(1, counts[hunk])) };
 }
 
 export function restoreWalk(search: StepSearch, counts: number[]): Walk | null {
-  return clampWalk(search.hunk === undefined ? null : { hunk: search.hunk - 1, step: search.step ?? 1 }, counts);
+  return clampWalk(search.hunk === undefined ? { hunk: 0, step: 1 } : { hunk: search.hunk - 1, step: search.step ?? 1 }, counts);
 }
 
-export function useStepWalk(projectId: string, sessionId: string, hunks: Hunk[], selected: string) {
+function bringIntoView(index: number) {
+  requestAnimationFrame(() => {
+    const element = hunkElement(index);
+    if (!element) return;
+    element.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true });
+    const { top } = element.getBoundingClientRect();
+    if (top < 64 || top > window.innerHeight * 0.4) element.scrollIntoView({ block: "start" });
+  });
+}
+
+// The review always has a current hunk. In hunk mode j and k move a hunk at a time; in step mode they walk the
+// change groups inside the hunk (rowInStep) and cross into the next hunk at its end.
+export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], selected: string) {
   const router = useRouter();
   const navigate = useNavigate();
   const counts = useMemo(() => hunks.map((hunk) => deriveSteps(hunk.lines).count), [hunks]);
+  const [mode, setMode] = usePref<ReviewMode>(reviewModeKey, "hunks");
   const [walk, setWalk] = useState<Walk | null>(() => restoreWalk(router.state.location.search as StepSearch, counts));
   const walkRef = useRef(walk);
-  const active = clampWalk(walk, counts);
+  const current = clampWalk(walk, counts);
 
   useEffect(() => {
     const restored = restoreWalk(router.state.location.search as StepSearch, counts);
@@ -68,72 +84,82 @@ export function useStepWalk(projectId: string, sessionId: string, hunks: Hunk[],
     setWalk(restored);
   }, [selected]);
 
-  function goTo(next: Walk | null) {
+  function goTo(next: Walk, inMode: ReviewMode = mode) {
     walkRef.current = next;
     setWalk(next);
     navigate({
       to: "/p/$projectId/s/$sessionId",
       params: { projectId, sessionId },
-      search: (previous) => ({ ...previous, hunk: next ? next.hunk + 1 : undefined, step: next?.step }),
+      search: (previous) => ({ ...previous, hunk: next.hunk + 1, step: inMode === "steps" ? next.step : undefined }),
       replace: true,
       resetScroll: false,
       viewTransition: false,
     });
-    if (next) announce(`Step ${next.step} of ${counts[next.hunk]}, hunk ${next.hunk + 1} of ${hunks.length}`);
+    bringIntoView(next.hunk);
+    announce(inMode === "steps" ? `Step ${next.step} of ${counts[next.hunk]}, hunk ${next.hunk + 1} of ${hunks.length}` : `Hunk ${next.hunk + 1} of ${hunks.length}`);
   }
 
-  function stepBy(direction: 1 | -1) {
-    if (hunks.length === 0) {
-      announce("No hunks to step through");
-      return;
-    }
-    const current = clampWalk(walkRef.current, counts);
-    if (!current) {
-      if (direction > 0) goTo({ hunk: Math.max(0, currentIndex(hunkElements())), step: 1 });
-      else announce("Not stepping. Press s to step through the changes.");
-    } else if (direction > 0) {
-      if (current.step < counts[current.hunk]) goTo({ hunk: current.hunk, step: current.step + 1 });
-      else if (current.hunk + 1 < hunks.length) goTo({ hunk: current.hunk + 1, step: 1 });
-      else announce("Last step");
-    } else if (current.step > 1) {
-      goTo({ hunk: current.hunk, step: current.step - 1 });
-    } else if (current.hunk > 0) {
-      goTo({ hunk: current.hunk - 1, step: counts[current.hunk - 1] });
-    } else {
-      announce("First step");
-    }
+  function now(): Walk | null {
+    const found = clampWalk(walkRef.current, counts);
+    if (!found) announce("No hunks here");
+    return found;
   }
 
   function moveHunk(direction: 1 | -1) {
-    const current = clampWalk(walkRef.current, counts);
-    if (current) goTo({ hunk: Math.min(hunks.length - 1, Math.max(0, current.hunk + direction)), step: 1 });
-    else moveTo(".hunk", direction, "Hunk", ".diff-scroll");
+    const at = now();
+    if (!at) return;
+    const hunk = at.hunk + direction;
+    if (hunk < 0) announce("First hunk of this subtask");
+    else if (hunk >= hunks.length) announce("Last hunk of this subtask. Press l for the next one.");
+    else goTo({ hunk, step: direction > 0 ? 1 : mode === "steps" ? counts[hunk] : 1 });
+  }
+
+  function stepBy(direction: 1 | -1) {
+    const at = now();
+    if (!at) return;
+    if (direction > 0 && at.step < counts[at.hunk]) goTo({ hunk: at.hunk, step: at.step + 1 });
+    else if (direction < 0 && at.step > 1) goTo({ hunk: at.hunk, step: at.step - 1 });
+    else moveHunk(direction);
+  }
+
+  function move(direction: 1 | -1) {
+    if (mode === "steps") stepBy(direction);
+    else moveHunk(direction);
+  }
+
+  function moveFile(direction: 1 | -1) {
+    const at = now();
+    if (!at) return;
+    const file = hunks[at.hunk].file;
+    let index = at.hunk;
+    if (direction > 0) {
+      while (index < hunks.length && hunks[index].file === file) index += 1;
+      if (index >= hunks.length) {
+        announce("Last file of this subtask");
+        return;
+      }
+    } else {
+      while (index >= 0 && hunks[index].file === file) index -= 1;
+      if (index < 0) {
+        announce("First file of this subtask");
+        return;
+      }
+      while (index > 0 && hunks[index - 1].file === hunks[index].file) index -= 1;
+    }
+    goTo({ hunk: index, step: 1 });
   }
 
   function jumpToHunk(index: number) {
-    if (clampWalk(walkRef.current, counts)) {
-      goTo({ hunk: index, step: 1 });
-      return;
-    }
-    const element = hunkElements()[index];
-    if (!element) return;
-    element.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true });
-    element.scrollIntoView({ block: "start" });
-    flashArrival(element);
-    announce(`Hunk ${index + 1} of ${hunks.length}`);
+    goTo({ hunk: index, step: 1 });
   }
 
-  function leave() {
-    const current = clampWalk(walkRef.current, counts);
-    goTo(null);
-    announce("Left step mode");
-    requestAnimationFrame(() => hunkElements()[current?.hunk ?? 0]?.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true }));
+  function switchMode(next: ReviewMode) {
+    if (next === mode) return;
+    setMode(next);
+    const at = clampWalk(walkRef.current, counts);
+    if (at) goTo({ hunk: at.hunk, step: 1 }, next);
+    announce(next === "steps" ? "Step mode: j and k walk each change inside a hunk" : "Hunk mode: j and k move a hunk at a time");
   }
 
-  function start() {
-    stepBy(1);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(".stepbar .next")?.focus());
-  }
-
-  return { walkRef, counts, active, goTo, stepBy, moveHunk, jumpToHunk, leave, start };
+  return { walkRef, counts, current, mode, stepping: mode === "steps", move, moveFile, jumpToHunk, switchMode };
 }

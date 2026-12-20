@@ -1,0 +1,271 @@
+.overview {
+  min-inline-size: 0;
+  padding-block-end: 20vh;
+}
+
+.overview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 2rem;
+  margin-block-end: 2rem;
+}
+
+.start-review kbd {
+  margin-inline-start: 0.5rem;
+  color: var(--on-accent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--on-accent) 50%, transparent);
+  box-shadow: none;
+}
+
+.overview-figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.75rem;
+  margin: 0;
+}
+
+.overview-figures div {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.overview-figures dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.overview-figures dd {
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+
+.overview-figures dd .muted {
+  font-weight: var(--weight-regular);
+}
+
+.overview-bar .secondary {
+  margin-inline-start: auto;
+}
+
+.subtasks {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.subtask-card {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.subtask-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 0.75rem;
+}
+
+.subtask-card-head .fraction {
+  position: relative;
+  inset-block-start: -0.1rem;
+}
+
+.subtask-card-head h3 {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: var(--text-base);
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.subtask-card-head h3 a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.subtask-card-head h3 a:hover {
+  text-decoration: underline;
+}
+
+.subtask-figures {
+  display: flex;
+  gap: 0.75rem;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.subtask-figures .size {
+  font-weight: var(--weight-strong);
+}
+
+.subtask-card-goal {
+  max-inline-size: 70ch;
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-md);
+  line-height: 1.55;
+}
+
+.subtask-card-goal p {
+  margin: 0 0 0.4em;
+}
+
+.subtask-card-goal p:last-child {
+  margin: 0;
+}
+
+.subtask-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.subtask-status span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.status-done {
+  color: var(--leaf);
+}
+
+.status-warn {
+  color: var(--warn-text);
+}
+
+.status-plain {
+  color: var(--muted);
+}
+
+/* The process map: each hunk of the subtask, in the agent's order, with what it does. */
+.process {
+  inline-size: 100%;
+  table-layout: fixed;
+  margin-block-start: 0.25rem;
+  font-size: var(--text-sm);
+  border-collapse: collapse;
+}
+
+.process th {
+  padding: 0 0.75rem 0.35rem 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-regular);
+  text-align: start;
+  border-block-end: 1px solid var(--line);
+}
+
+.process td {
+  padding: 0.5rem 0.75rem 0.5rem 0;
+  vertical-align: top;
+  border-block-end: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.process tr:last-child td {
+  border-block-end: 0;
+}
+
+.process th.num,
+.process td.num {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.process th:first-child,
+.process td:first-child {
+  inline-size: 2.25rem;
+}
+
+.process th:nth-child(2) {
+  inline-size: 12rem;
+}
+
+.process th:nth-child(3) {
+  inline-size: 5.5rem;
+}
+
+.process th:nth-child(3),
+.process td:nth-child(3) {
+  padding-inline-end: 1.25rem;
+}
+
+.process-where {
+  display: grid;
+  gap: 0.05rem;
+  min-inline-size: 7rem;
+}
+
+.process-where code {
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.process-where .muted {
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.process-why {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.process-why.missing {
+  color: var(--warn-text);
+}
+
+.subtask-unshown {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.overview-uncommitted {
+  margin: 1.5rem 0 0;
+  font-size: var(--text-md);
+}
+
+@media (max-width: 40rem) {
+  .process {
+    table-layout: auto;
+  }
+
+  .process thead {
+    display: none;
+  }
+
+  .process tr {
+    display: grid;
+    grid-template-columns: 1.75rem minmax(0, 1fr) auto;
+    gap: 0.15rem 0.5rem;
+    padding-block: 0.5rem;
+    border-block-end: 1px solid color-mix(in srgb, var(--text) 7%, transparent);
+  }
+
+  .process td,
+  .process td:first-child {
+    inline-size: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .process td.process-why {
+    grid-column: 2 / -1;
+  }
+
+  .overview-bar .secondary {
+    margin-inline-start: 0;
+  }
+}
