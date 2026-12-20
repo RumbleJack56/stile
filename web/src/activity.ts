@@ -40,22 +40,14 @@ const refreshDelayMs = 150;
 
 let source: EventSource | null = null;
 let watched = "";
-let refresh: (scope: RefreshScope) => void = () => {};
+let refresh: () => void = () => {};
 let refreshTimer = 0;
-let pendingScope: RefreshScope = "session";
 let connectTimer = 0;
 let dropped = false;
 
-export type RefreshScope = "session" | "everything";
-
-function scheduleRefresh(scope: RefreshScope) {
-  if (scope === "everything") pendingScope = scope;
+function scheduleRefresh() {
   clearTimeout(refreshTimer);
-  refreshTimer = window.setTimeout(() => {
-    const scopeToRefresh = pendingScope;
-    pendingScope = "session";
-    refresh(scopeToRefresh);
-  }, refreshDelayMs);
+  refreshTimer = window.setTimeout(refresh, refreshDelayMs);
 }
 
 function connect() {
@@ -65,16 +57,16 @@ function connect() {
     dropped = true;
   });
   source.addEventListener("open", () => {
-    if (dropped) scheduleRefresh("everything");
+    if (dropped) scheduleRefresh();
     dropped = false;
   });
   source.addEventListener("activity", (message) => {
     const update = JSON.parse((message as MessageEvent<string>).data) as Update;
     const previous = live.get(keyFor(update.project, update.session));
     record(update);
-    if (!previous || previous.state !== update.activity.state || previous.since !== update.activity.since) scheduleRefresh("everything");
+    if (!previous || previous.state !== update.activity.state || previous.since !== update.activity.since) scheduleRefresh();
   });
-  source.addEventListener("changed", () => scheduleRefresh("session"));
+  source.addEventListener("changed", scheduleRefresh);
 }
 
 function scheduleConnect() {
@@ -82,7 +74,7 @@ function scheduleConnect() {
   connectTimer = window.setTimeout(connect, 0);
 }
 
-export function startActivityStream(onChange: (scope: RefreshScope) => void) {
+export function startActivityStream(onChange: () => void) {
   refresh = onChange;
   connect();
 }
