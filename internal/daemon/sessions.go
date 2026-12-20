@@ -168,13 +168,14 @@ func (s *projectStore) getSession(projectID, sessionID string) (Session, error) 
 	if err != nil {
 		return Session{}, err
 	}
-	data, err := os.ReadFile(filepath.Join(dir, sessionFileName))
+	path := filepath.Join(dir, sessionFileName)
+	var session Session
+	found, err := readJSONFile(path, &session)
 	if err != nil {
 		return Session{}, err
 	}
-	var session Session
-	if err := json.Unmarshal(data, &session); err != nil {
-		return Session{}, fmt.Errorf("%s of session %q is corrupt: %w", sessionFileName, sessionID, err)
+	if !found {
+		return Session{}, fmt.Errorf("%s: %w", path, fs.ErrNotExist)
 	}
 	return session, nil
 }

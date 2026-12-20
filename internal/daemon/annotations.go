@@ -5,11 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
 	"math"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -87,16 +85,9 @@ func (s *projectStore) readAnnotations(projectID, sessionID, commitID string) (m
 	if err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]Annotation{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var annotations map[string]Annotation
-	if err := json.Unmarshal(data, &annotations); err != nil {
-		return nil, fmt.Errorf("the saved explanations of commit %s are corrupt: %w", commitID, err)
+	annotations := map[string]Annotation{}
+	if _, err := readJSONFile(path, &annotations); err != nil {
+		return nil, fmt.Errorf("the saved explanations of commit %s: %w", commitID, err)
 	}
 	return annotations, nil
 }

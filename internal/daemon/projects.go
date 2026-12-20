@@ -66,17 +66,10 @@ func (s *projectStore) save(project Project) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(project, "", "  ")
-	if err != nil {
-		return err
-	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(dir, projectFileName), data, 0o600)
+	return writeJSONFile(filepath.Join(dir, projectFileName), project)
 }
 
 func (s *projectStore) get(id string) (Project, error) {
@@ -87,13 +80,14 @@ func (s *projectStore) get(id string) (Project, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	data, err := os.ReadFile(filepath.Join(dir, projectFileName))
+	path := filepath.Join(dir, projectFileName)
+	var project Project
+	found, err := readJSONFile(path, &project)
 	if err != nil {
 		return Project{}, err
 	}
-	var project Project
-	if err := json.Unmarshal(data, &project); err != nil {
-		return Project{}, fmt.Errorf("%s of project %q is corrupt: %w", projectFileName, id, err)
+	if !found {
+		return Project{}, fmt.Errorf("%s: %w", path, fs.ErrNotExist)
 	}
 	return project, nil
 }
