@@ -188,3 +188,11 @@
   margin-inline-start: auto;
   padding-inline-start: 1rem;
 }
+
+@media (max-width: 47.99rem) {
+  .session-title .activity {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+  }
+}

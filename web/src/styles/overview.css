@@ -209,9 +209,11 @@
 }
 
 .process-where {
-  display: grid;
-  gap: 0.05rem;
   min-inline-size: 7rem;
+}
+
+.process-where > * {
+  display: block;
 }
 
 .process-where code {
