@@ -39,6 +39,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 ## Writing and delivering code
 
 - Do what was asked and nothing more: no drive-by refactors, renames or reformatting.
+- If the request already looks done, or the fix would change shared behaviour outside what was asked, stop and ask the human in the chat before you edit.
 - One concern per commit, and keep each change small (a hunk over 40 lines is flagged oversized).
 - Commit message: the subject says what changed, the body says in a line or two what it does and why.
 - After each commit, run `stile hunks`, then `stile annotate` for every hunk: a why (the reason, not the code), an `--alt` only when a real alternative existed, and an `--order` (easiest to understand first).

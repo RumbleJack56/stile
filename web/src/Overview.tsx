@@ -5,6 +5,7 @@ import { ApplyStatus, Comment, OverviewCommit, OverviewHunk, SessionDetail, Sess
 import { Time } from "./Time";
 import { toast } from "./Announcer";
 import { CopyButton } from "./CopyButton";
+import { placeComments } from "./Comments";
 import { capitalize, plural, rangeLabel } from "./diffLines";
 import { Fraction } from "./Fraction";
 import { Icon } from "./Icons";
@@ -56,7 +57,7 @@ function statusOf(commit: OverviewCommit, session: SessionDetail): Status[] {
   return statuses;
 }
 
-function ProcessMap({ hunks }: { hunks: OverviewHunk[] }) {
+function ProcessMap({ hunks, projectId, sessionId, commitId }: { hunks: OverviewHunk[]; projectId: string; sessionId: string; commitId: string }) {
   return (
     <table className="process">
       <thead>
@@ -87,8 +88,10 @@ function ProcessMap({ hunks }: { hunks: OverviewHunk[] }) {
                 )}
               </td>
               <td className="process-where">
-                <code title={hunk.file}>{hunk.file.slice(cut)}</code>
-                <span className="muted">{capitalize(rangeLabel(hunk))}</span>
+                <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId }} search={{ commit: commitId, hunk: index + 1 }} className="process-link" title={`Open ${hunk.file}, ${rangeLabel(hunk)}`}>
+                  <code>{hunk.file.slice(cut)}</code>
+                  <span className="muted">{capitalize(rangeLabel(hunk))}</span>
+                </Link>
               </td>
               <td className="num">
                 <Size added={hunk.added} removed={hunk.removed} />
@@ -149,9 +152,30 @@ function SubtaskCard({ commit, number, total, session, projectId }: { commit: Ov
           )}
         </p>
       )}
-      {commit.hunks.length > 0 && <ProcessMap hunks={commit.hunks} />}
+      {commit.hunks.length > 0 && <ProcessMap hunks={commit.hunks} projectId={projectId} sessionId={session.id} commitId={commit.id} />}
       {commit.unshown > 0 && <p className="muted subtask-unshown">{plural(commit.unshown, "file")} not shown as hunks (binary, renamed or too large).</p>}
     </li>
+  );
+}
+
+function ApplyError({ message }: { message: string }) {
+  const marker = "git said:";
+  const cut = message.indexOf(marker);
+  if (cut === -1) {
+    return (
+      <p className="alert" role="alert">
+        {message}
+      </p>
+    );
+  }
+  return (
+    <div className="alert" role="alert">
+      <p>{message.slice(0, cut).trim()}</p>
+      <details>
+        <summary>What git said</summary>
+        <pre className="git-said">{message.slice(cut + marker.length).trim()}</pre>
+      </details>
+    </div>
   );
 }
 
@@ -206,11 +230,7 @@ function ApplySection({ apply, projectId, sessionId }: { apply: ApplyStatus; pro
           ))}
         </ul>
       )}
-      {error && (
-        <p className="alert" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ApplyError message={error} />}
       {apply.ready && !confirming && (
         <p className="apply-actions">
           <button type="button" onClick={() => setConfirming(true)}>
@@ -253,6 +273,7 @@ export function processMarkdown(session: SessionDetail, overview: SessionOvervie
 
 export function Overview({ session, overview, projectId }: { session: SessionDetail; overview: SessionOverview; projectId: string }) {
   const navigate = useNavigate();
+  const router = useRouter();
   const start = firstSubtask(session);
   const oldestFirst = [...overview.commits].reverse();
   const hunks = overview.commits.flatMap((commit) => commit.hunks);
@@ -261,6 +282,21 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
   const removed = overview.commits.reduce((sum, commit) => sum + commit.removed, 0);
   const explained = hunks.filter((hunk) => hunk.why).length;
   const acceptedCount = hunks.filter((hunk) => hunk.accepted).length;
+
+  const placed = placeComments(session.draft, session.reviews);
+  const hasOpenComment = (id: string) => (placed.get(id) ?? []).some((item) => item.round === null || !item.closed);
+  const acceptable = hunks.filter((hunk) => !hunk.accepted && !hasOpenComment(hunk.id));
+  const heldBack = hunks.filter((hunk) => !hunk.accepted && hasOpenComment(hunk.id)).length;
+
+  async function acceptEverything() {
+    try {
+      await setAccepted(projectId, session.id, acceptable.map((hunk) => hunk.id), true);
+      await router.invalidate();
+      toast(`Accepted ${plural(acceptable.length, "hunk")}${heldBack > 0 ? `; ${plural(heldBack, "hunk")} with open comments left as they were` : ""}`);
+    } catch (failure) {
+      toast(failure instanceof Error ? failure.message : String(failure));
+    }
+  }
 
   function startReview() {
     if (start) navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id }, search: { commit: start } });
@@ -311,6 +347,11 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
               </dd>
             </div>
           </dl>
+        )}
+        {acceptable.length > 0 && (
+          <button type="button" className="text-button" onClick={acceptEverything}>
+            Accept all {plural(acceptable.length, "hunk")}
+          </button>
         )}
         {overview.commits.length > 0 && <CopyButton text={processMarkdown(session, overview)} label="Copy as Markdown" />}
       </div>

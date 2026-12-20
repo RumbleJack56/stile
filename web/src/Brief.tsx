@@ -11,8 +11,9 @@ function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
-export function Brief({ projectId, sessionId, brief = "", started }: { projectId: string; sessionId: string; brief?: string; started: boolean }) {
+export function Brief({ projectId, sessionId, brief = "", started, compact = false }: { projectId: string; sessionId: string; brief?: string; started: boolean; compact?: boolean }) {
   const router = useRouter();
+  const [expanded, setExpanded] = useState(false);
   const openButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const [editing, setEditing] = useState(false);
@@ -110,9 +111,16 @@ export function Brief({ projectId, sessionId, brief = "", started }: { projectId
     );
   }
 
+  const folded = compact && !expanded;
+
   return (
     <div className="brief-view">
-      <Prose text={brief} className="brief" />
+      <Prose text={brief} className={folded ? "brief brief-folded" : "brief"} />
+      {compact && (
+        <button type="button" className="text-button" aria-expanded={!folded} onClick={() => setExpanded(!expanded)}>
+          {folded ? "More" : "Less"}
+        </button>
+      )}
       <button type="button" className="icon-button small" ref={openButton} title="Edit the brief" onClick={startEditing}>
         <Icon name="pencil" size={15} />
         <span className="sr-only">Edit the brief</span>

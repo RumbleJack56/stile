@@ -68,6 +68,7 @@ function ProjectsSection({ project, projects }: { project: Project; projects: Pr
               params={{ projectId: candidate.id }}
               className="rail-session rail-project"
               title={candidate.path}
+              aria-label={candidate.working > 0 ? `${candidate.name}, agent working` : candidate.name}
               aria-current={candidate.id === project.id ? "page" : undefined}
             >
               <span className="label">{candidate.name}</span>

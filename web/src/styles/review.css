@@ -473,3 +473,24 @@ button.hunk-open:hover .hunk-range {
 .hunk.accepted:not(.current) .hunk-card {
   border-color: color-mix(in srgb, var(--leaf) 35%, var(--line));
 }
+
+.subtask-goal ul,
+.subtask-goal ol,
+.subtask-card-goal ul,
+.subtask-card-goal ol {
+  margin: 0 0 0.5em;
+  padding-inline-start: 1.25rem;
+}
+
+.subtask-goal pre,
+.subtask-card-goal pre,
+.brief pre {
+  margin: 0 0 0.5em;
+  padding: 0.5rem 0.75rem;
+  overflow-x: auto;
+  background: var(--surface);
+  border-radius: var(--r-sm);
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}

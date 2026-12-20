@@ -122,7 +122,29 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     else moveHunk(direction);
   }
 
+  // A step or hunk taller than the window is read by scrolling it first; only when its far edge is on screen
+  // does j go on to the next one, and k to the previous.
+  function scrolledWithin(direction: 1 | -1): boolean {
+    const at = walkRef.current;
+    const element = at ? hunkElement(at.hunk) : null;
+    if (!element) return false;
+    const rows = mode === "steps" ? element.querySelectorAll<HTMLElement>("tr.current") : [];
+    const first = rows.length > 0 ? rows[0] : element;
+    const last = rows.length > 0 ? rows[rows.length - 1] : element;
+    const edge = 48;
+    if (direction > 0 && last.getBoundingClientRect().bottom > window.innerHeight - edge) {
+      window.scrollBy({ top: Math.round(window.innerHeight * 0.8), behavior: "auto" });
+      return true;
+    }
+    if (direction < 0 && first.getBoundingClientRect().top < 64 - edge) {
+      window.scrollBy({ top: -Math.round(window.innerHeight * 0.8), behavior: "auto" });
+      return true;
+    }
+    return false;
+  }
+
   function move(direction: 1 | -1) {
+    if (scrolledWithin(direction)) return;
     if (mode === "steps") stepBy(direction);
     else moveHunk(direction);
   }

@@ -23,7 +23,8 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
   const { uncommitted, commits, selected } = session;
   const navigate = useNavigate();
   const binding = useBindings();
-  const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(uncommitted.error ? [] : [UNCOMMITTED])];
+  const showsUncommitted = (!uncommitted.error && uncommitted.files > 0) || selected === UNCOMMITTED;
+  const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(showsUncommitted ? [UNCOMMITTED] : [])];
   const position = oldestFirst.indexOf(selected);
 
   function selectCommit(commit: string) {
@@ -90,6 +91,30 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
         Skip to the diff
       </a>
       <ol>
+        <li className="session-start">
+          Session start <code title={session.base_commit}>{session.base_commit.slice(0, 7)}</code>
+        </li>
+        {[...commits].reverse().map((commit) => (
+          <li key={commit.id}>
+            <Link
+              to="/p/$projectId/s/$sessionId"
+              params={{ projectId, sessionId: session.id }}
+              search={{ commit: commit.id }}
+              resetScroll={false}
+              viewTransition={false}
+              className={`commit ${commit.large ? "large" : "normal"}`}
+              title={`${commit.id.slice(0, 7)} · ${commit.subject}`}
+              aria-current={selected === commit.id ? "true" : undefined}
+            >
+              <span className="commit-subject">{commit.subject}</span>
+              <span className="commit-meta">
+                <SizeCounts added={commit.added} removed={commit.removed} />
+                {commit.merge && <span className="tag">merge</span>}
+                {commit.large && <span className="tag large-tag">large</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
         {(uncommitted.error || showUncommitted) && (
           <li>
             {uncommitted.error ? (
@@ -125,30 +150,6 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
             )}
           </li>
         )}
-        {commits.map((commit) => (
-          <li key={commit.id}>
-            <Link
-              to="/p/$projectId/s/$sessionId"
-              params={{ projectId, sessionId: session.id }}
-              search={{ commit: commit.id }}
-              resetScroll={false}
-              viewTransition={false}
-              className={`commit ${commit.large ? "large" : "normal"}`}
-              title={`${commit.id.slice(0, 7)} · ${commit.subject}`}
-              aria-current={selected === commit.id ? "true" : undefined}
-            >
-              <span className="commit-subject">{commit.subject}</span>
-              <span className="commit-meta">
-                <SizeCounts added={commit.added} removed={commit.removed} />
-                {commit.merge && <span className="tag">merge</span>}
-                {commit.large && <span className="tag large-tag">large</span>}
-              </span>
-            </Link>
-          </li>
-        ))}
-        <li className="session-start">
-          Session start <code title={session.base_commit}>{session.base_commit.slice(0, 7)}</code>
-        </li>
       </ol>
     </nav>
   );
