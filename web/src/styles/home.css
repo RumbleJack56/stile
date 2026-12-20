@@ -155,3 +155,33 @@
 .more:hover {
   color: var(--text);
 }
+
+.welcome {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-block-end: 0.25rem;
+}
+
+.welcome-mark {
+  flex: none;
+  inline-size: auto;
+  block-size: 4.5rem;
+  animation: settle 600ms var(--m-ease) both;
+}
+
+.welcome h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.welcome-figures {
+  margin: 0.3rem 0 0;
+  font-size: var(--text-md);
+}
+
+.welcome-working {
+  color: var(--leaf);
+}

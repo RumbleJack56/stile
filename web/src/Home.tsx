@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { ProjectSummary } from "./api";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
@@ -74,6 +75,47 @@ function ProjectGroup({ project }: { project: ProjectSummary }) {
   );
 }
 
+function greeting(hour: number): string {
+  if (hour >= 5 && hour < 12) return "Good morning.";
+  if (hour >= 12 && hour < 17) return "Good afternoon.";
+  return "Good evening.";
+}
+
+// One of these is picked each time the page opens: one greets by the time of day, the rest are warm, two are for fun.
+const welcomes: (() => string)[] = [
+  () => greeting(new Date().getHours()),
+  () => "Welcome back. Good to see you.",
+  () => "Take your time. The code will wait.",
+  () => "Pull up a chair and stay a while.",
+  () => "Fresh hunks, served warm.",
+  () => "Grab a coffee. We'll read it together.",
+];
+
+function Welcome({ projects }: { projects: ProjectSummary[] }) {
+  const [message] = useState(() => welcomes[Math.floor(Math.random() * welcomes.length)]());
+  const sessions = projects.reduce((sum, project) => sum + project.sessions, 0);
+  const working = projects.reduce((sum, project) => sum + project.working, 0);
+  return (
+    <header className="welcome">
+      <img src={logoUrl} alt="" width="180" height="203" className="welcome-mark" />
+      <div>
+        <PageHeading>{message}</PageHeading>
+        <p className="muted welcome-figures num">
+          {projects.length} {projects.length === 1 ? "project" : "projects"} · {sessions} {sessions === 1 ? "session" : "sessions"}
+          {working > 0 && (
+            <>
+              {" · "}
+              <span className="welcome-working">
+                {working} {working === 1 ? "agent" : "agents"} working
+              </span>
+            </>
+          )}
+        </p>
+      </div>
+    </header>
+  );
+}
+
 export function Home({ projects }: { projects: ProjectSummary[] }) {
   useDocumentTitle("Projects | Stile");
 
@@ -94,9 +136,7 @@ export function Home({ projects }: { projects: ProjectSummary[] }) {
   return (
     <Page>
       <div className="home">
-        <div className="sr-only">
-          <PageHeading>Projects</PageHeading>
-        </div>
+        <Welcome projects={projects} />
         {projects.map((project, index) => (
           <div key={project.id} style={{ "--i": Math.min(index, 8) } as React.CSSProperties} className="home-item">
             <ProjectGroup project={project} />
