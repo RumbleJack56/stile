@@ -108,9 +108,19 @@ From the read-only architecture audit (full report: `/tmp/claude-1000/s/57014875
 - Done: project, session and annotation files go through `readJSONFile`/`writeJSONFile`; `state.go` still writes by hand.
 - Done: every client call goes through `Info.call` (Sessions included), and the HTTP helpers live in `internal/daemon/http.go`.
 - Done: `Review.tsx` takes the step walk from `useStepWalk` (`steps.ts`) and the composer from `useComposer` (`Comments.tsx`).
-- Done: the keyboard and the panel find hunks by `data-hunk` (`hunkElements()` in `reading.ts`), not by class.
+- Done: the keyboard and the panel find hunks by `data-hunk` (`hunkElement(index)` in `reading.ts`), not by class.
 - Done: `rangeText` is gone; the panel uses `capitalize(rangeLabel(...))`. The panel still builds its own file groups, because its rows carry extra data.
 - Tried and dropped: scoping live refetches to the session route. With a zero stale time the router reloads every stale match anyway, and holding the project route back left the rail stale after creating a session. The extra project and list reads are cheap.
+
+### 3.3 Round 2 (owner review of the session page)
+
+Done:
+- **Session overview** (`/s/<session>` without a commit): the objective, one Start review button (Enter), four tabular figures (subtasks, hunks in files, diff, explained), Copy as Markdown, then one card per subtask (oldest first, X/Y) with its description, status (explained, draft comments, review rounds) and a process map table of its hunks in the agent's order with their reasons.
+- **Review step** follows the "spotlight" pattern: the subtask title with X/Y and its description, then the current hunk in full with the accent, two neighbours either side muted to their why and header, the rest behind Show all. Hunks and Steps are one switch (`s`). The summary line ("2 hunks in 2 files · …") is gone; those figures live on the overview.
+- **Hunk card:** the why sits above the card. The header is one row: X/Y, path, lines, then size and Comment on the right. The hunk id is in the size tooltip.
+- **Agent status** sits at the right of the title row.
+- **Keys:** Ctrl+K search, Ctrl+/ shortcuts, Ctrl+. settings (fixed chords); `/` and `?` are gone.
+- **Home:** the logo with a random welcome line (one tells the time). **Rail:** Projects (5 most recent, More) above Sessions.
 
 ## 4. Sources
 

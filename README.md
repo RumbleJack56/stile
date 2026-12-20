@@ -92,20 +92,22 @@ flowchart LR
 
 1. **Start.** A session begins at your current `HEAD`, in a separate worktree. Nothing in your checkout changes.
 2. **Work.** The agent reports that it is working, writes a short brief (what you asked for and why), commits, and explains every hunk.
-3. **Read.** You move through hunks, files and commits with the keyboard, and step through a hunk one change at a time.
+3. **Read.** The session overview lists every subtask (commit) with its description, size and a process map of its hunks and their reasons; Copy as Markdown exports it. Press Enter to start the review: one subtask at a time, the current hunk in full with its neighbours muted, in hunk mode or step mode (one change at a time).
 4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history) and closes the round.
 
 ## Keyboard
 
-Lowercase acts on the smallest unit, the capital on the next larger one. Press `?` in the app for the full list, and rebind any key in Settings.
+Lowercase acts on the smallest unit, the capital on the next larger one. Press `Ctrl` `/` in the app for the full list, and rebind any key in Settings.
 
 | Key | Does | Key | Does |
 |---|---|---|---|
-| `j` `k` | next, previous hunk | `s` | step through a hunk |
+| `Enter` | start the review | `s` | hunk mode or step mode |
+| `j` `k` | next, previous hunk (change in step mode) | `a` | show every hunk |
 | `J` `K` | next, previous file | `c` | comment |
-| `h` `l` | previous, next commit | `S` | submit the review |
-| `H` `L` | oldest, latest commit | `r` | refresh |
-| `Ctrl` `K` or `/` | search and commands | `t` | toggle theme |
+| `h` `l` | previous, next subtask | `S` | submit the review |
+| `H` `L` | first subtask, latest changes | `r` | refresh |
+| `Ctrl` `K` | search and commands | `t` | toggle theme |
+| `Ctrl` `/` | keyboard shortcuts | `Ctrl` `.` | settings |
 
 ## Commands
 
@@ -186,6 +188,12 @@ In the repo: `stile.toml`, the skill at `.claude/skills/stile-protocol`, and a r
 <summary><b>Does anything leave my machine?</b></summary>
 
 No. The daemon listens on `127.0.0.1` only, and the code's only network calls are to that daemon. There is no account, no login and no cloud service. Because it is local there is no authentication either, so run it on a machine you trust.
+</details>
+
+<details>
+<summary><b>Which port does it use?</b></summary>
+
+`127.0.0.1:4747` by default, so bookmarks and your saved settings keep working. To use another port, set `STILE_PORT`, for example `export STILE_PORT=8765` in your shell profile, then stop the old daemon (`kill $(jq .pid ~/.local/state/stile/daemon.json)`) and run `stile open`. If 4747 is taken and `STILE_PORT` is not set, Stile picks a free port and prints it.
 </details>
 
 <details>
