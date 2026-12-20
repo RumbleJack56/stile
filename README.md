@@ -87,13 +87,14 @@ flowchart LR
     C --> D["You read, step through, comment"]
     D -->|"Submit for revision"| E["Agent fixes forward"]
     E --> D
-    D -.->|"Apply, not built yet"| F["Your branch"]
+    D -->|"Accept every hunk, then Apply"| F["Your branch"]
 ```
 
 1. **Start.** A session begins at your current `HEAD`, in a separate worktree. Nothing in your checkout changes.
 2. **Work.** The agent reports that it is working, writes a short brief (what you asked for and why), commits, and explains every hunk.
 3. **Read.** The session overview lists every subtask (commit) with its description, size and a process map of its hunks and their reasons; Copy as Markdown exports it. Press Enter to start the review: one subtask at a time, the current hunk in full with its neighbours muted, in hunk mode or step mode (one change at a time).
-4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history) and closes the round.
+4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history), answers each comment (addressed in a commit, or won't do and why) and closes the round. Its answer shows under your comment.
+5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch with `git cherry-pick -x`. Files the session touches must be clean in your checkout; a conflict aborts and changes nothing.
 
 ## Keyboard
 
@@ -105,6 +106,7 @@ Lowercase acts on the smallest unit, the capital on the next larger one. Press `
 | `j` `k` | next, previous hunk (change in step mode) | `a` | show every hunk |
 | `J` `K` | next, previous file | `c` | comment |
 | `h` `l` | previous, next subtask | `S` | submit the review |
+| `v` | accept the hunk, or take it back | `g` `o` | session overview |
 | `H` `L` | first subtask, latest changes | `r` | refresh |
 | `Ctrl` `K` | search and commands | `t` | toggle theme |
 | `Ctrl` `/` | keyboard shortcuts | `Ctrl` `.` | settings |
@@ -127,7 +129,7 @@ when they press Apply.
   brief [--json] [<text>]                                   agent     say what the human asked for and why (first turn, and when the plan changes)
   hunks [--json] [--commit <ref>]                           agent     list a commit's hunks and their ids (after each commit)
   annotate (--hunk <id> --why <text> | --stdin)             agent     explain hunks: why, alternative, order (after each commit)
-  review [--json] | review done --summary <text>            agent     read the human's review and close it (when status shows one pending)
+  review [--json] | review reply | review done              agent     read the human's review and close it (when status shows one pending)
   base set [--json] <ref>                                   agent     move the session's base (when asked)
   init                                                      either    set stile up here (when asked)
   doctor                                                    either    check git and the environment
@@ -175,7 +177,7 @@ more:
 <details>
 <summary><b>Does it change my branch or my working tree?</b></summary>
 
-No. The agent commits to `stile/<session>` in a separate worktree. Moving approved commits onto your branch is the planned Apply button; until it is built, you merge the shadow branch with plain git.
+Not until you press Apply. The agent commits to `stile/<session>` in a separate worktree. Apply copies the session's commits onto the branch your checkout is on, with `git cherry-pick -x`, only once every hunk is accepted and the files it touches are clean. It never force-pushes or rewrites history, and a conflict aborts so nothing changes.
 </details>
 
 <details>
@@ -216,8 +218,9 @@ Early and in active development.
 - [x] Commits and uncommitted changes as hunks, with the agent's why, rejected alternative and reading order
 - [x] Step-through, comments, Submit for revision, live updates and the agent's working state
 - [x] Keyboard layer with rebinding, light and dark themes, command palette
-- [ ] Agent replies to comments, and accepting hunks
-- [ ] **Apply**: land approved commits on your real branch
+- [x] Agent replies to comments, and accepting hunks
+- [x] **Apply**: land accepted commits on your real branch
+- [ ] Review stages: step back to the code as it was at each review
 - [ ] Setup commands and checks from `stile.toml`
 
 The roadmap is [`TODO.md`](TODO.md), the product spec is [`Stile-PRD.md`](Stile-PRD.md), and the visual language is [`Design-Guide.md`](Design-Guide.md).

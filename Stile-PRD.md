@@ -332,7 +332,7 @@ Dropped by the owner on 2026-12-20 (10.5 item 13). With forward-only work there 
 - R15.1 Apply works on approved subtasks whose dependencies are applied or included, in plan order. Stale subtasks cannot be applied.
 - R15.2 Two modes: **commits** (cherry-pick onto the current branch of the main checkout) and **branch** (leave `stile/<session>` rebased onto the target for a PR).
 - R15.3 Preconditions: the files touched must be clean in the main working tree. If your branch moved, Stile rebases first. A conflict aborts cleanly and marks the affected subtasks stale.
-- R15.4 Commit messages come from the subtask message plus a short why, with trailers `Stile-Session` and `Stile-Subtask`.
+- R15.4 Decided 2026-12-20: Apply keeps each commit's own message and uses `git cherry-pick -x`, which names the shadow commit; no `Stile-Session` or `Stile-Subtask` trailers (subtasks are commits now).
 - R15.5 Apply never force-pushes and never rewrites existing history. Git hook behaviour on the apply path is verified in M3, not assumed.
 
 ### F16. Harness driver *(opt-in, non-default; deferred to M4)*
