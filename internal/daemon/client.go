@@ -115,25 +115,16 @@ func (i Info) Project(id string) (Project, error) {
 }
 
 func (i Info) Sessions(projectID string) ([]Session, error) {
-	client := http.Client{Timeout: requestTimeout}
-	resp, err := client.Get("http://" + i.Addr() + "/api/projects/" + url.PathEscape(projectID) + "/sessions")
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("daemon answered %s", resp.Status)
-	}
-
 	var sessions []Session
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxReplyBody)).Decode(&sessions); err != nil {
-		return nil, err
-	}
-	return sessions, nil
+	err := i.call(http.MethodGet, "/api/projects/"+url.PathEscape(projectID)+"/sessions", nil, &sessions, false)
+	return sessions, err
 }
 
 func (i Info) sessionCall(method, projectID, sessionID, endpoint string, request, response any) error {
+	return i.call(method, "/api/projects/"+url.PathEscape(projectID)+"/sessions/"+url.PathEscape(sessionID)+endpoint, request, response, true)
+}
+
+func (i Info) call(method, path string, request, response any, agent bool) error {
 	var body io.Reader
 	if request != nil {
 		data, err := json.Marshal(request)
@@ -142,12 +133,13 @@ func (i Info) sessionCall(method, projectID, sessionID, endpoint string, request
 		}
 		body = bytes.NewReader(data)
 	}
-	target := "http://" + i.Addr() + "/api/projects/" + url.PathEscape(projectID) + "/sessions/" + url.PathEscape(sessionID) + endpoint
-	httpRequest, err := http.NewRequest(method, target, body)
+	httpRequest, err := http.NewRequest(method, "http://"+i.Addr()+path, body)
 	if err != nil {
 		return err
 	}
-	httpRequest.Header.Set(agentHeader, "1")
+	if agent {
+		httpRequest.Header.Set(agentHeader, "1")
+	}
 	if request != nil {
 		httpRequest.Header.Set("Content-Type", "application/json")
 	}
