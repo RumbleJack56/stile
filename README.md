@@ -1,93 +1,216 @@
 <p align="center">
-  <img src="web/src/assets/logo.webp" alt="Stile" width="220">
+  <img src="web/src/assets/logo.webp" alt="Stile" width="200">
 </p>
 
 <h3 align="center">Review the code before it crosses the fence.</h3>
 
 <p align="center">
-  A local review gate between your coding agent and your git repo.
+  A local review gate between your coding agent and your git repo.<br>
+  The agent works on a side branch. You read its work in small, explained pieces. Your branch stays yours.
 </p>
 
----
+<p align="center">
+  <a href="https://go.dev"><img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white"></a>
+  <a href="https://git-scm.com"><img alt="git 2.38+" src="https://img.shields.io/badge/git-2.38%2B-F05032?logo=git&logoColor=white"></a>
+  <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-linux-8a5a36">
+  <img alt="Runs locally, no account" src="https://img.shields.io/badge/runs-locally-4c7a3a">
+  <img alt="Status: early" src="https://img.shields.io/badge/status-early-d2a475">
+</p>
 
-Agents write code faster than you can understand it. Large diffs get skimmed, redirecting an agent mid-task is costly, and the corrections you make are lost.
+<p align="center">
+  <a href="#why-stile">Why</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#keyboard">Keyboard</a> ·
+  <a href="#commands">Commands</a> ·
+  <a href="#faq">FAQ</a> ·
+  <a href="#status">Status</a>
+</p>
 
-Stile puts a fence between the agent and your branch. The agent works in an isolated git worktree on a shadow branch (`stile/<session>`). Stile turns each of its commits into small hunks, each with the agent's own explanation of why it changed, and you read them in a browser the way you would read a GitHub pull request. Comment, submit one review, and the agent fixes forward. Your real branch is not touched by the agent.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/review-dark.webp">
+    <img src="docs/review-light.webp" alt="The Stile review page: a commit's hunk with the agent's reason and rejected alternative above the diff, and a draft review comment under the line it is about" width="860">
+  </picture>
+</p>
 
-Stile is not an agent, a harness or a chat UI. It works with the agent you already use (Claude Code, agy, pi, omp), through a CLI and a small skill. It runs on your machine, as one Go binary with the web UI embedded.
+## Why Stile
 
-## How it works
+Agents write code faster than you can read it. Big diffs get skimmed, steering an agent mid-task is costly, and the corrections you make are lost. Stile makes the review the easy part.
 
-1. You type a session title in the web UI. Stile creates a worktree and a shadow branch from your current `HEAD`.
-2. You start your agent inside that worktree. The `stile-protocol` skill teaches it to report when it is working, write a short brief (what you asked for and why), commit, and explain every hunk.
-3. You step through the work in small pieces, forward and backward, with the keyboard. Uncommitted changes can be read too, and the page updates live as the agent writes.
-4. You comment on a hunk or a single line and press **Submit for revision**. Stile pins the exact code you reviewed, so you can come back to it.
-5. The agent reads your review with `stile review`, fixes forward in new commits (no amending), and closes the round.
+- **Small pieces.** Every commit is cut into small hunks, split at 40 lines. You read one at a time, or step through a hunk change by change.
+- **Explained.** The agent says why each hunk exists and which alternative it rejected, and puts the hunks in the order that is easiest to follow.
+- **Safe.** The agent works in its own git worktree on a shadow branch, `stile/<session>`. Your checkout and your branch are never touched.
+- **Like a pull request.** Comment on a hunk or a line, send one review, and the agent fixes forward in new commits. Stile pins the exact code you reviewed.
+- **Live.** The page updates as the agent commits or edits. Uncommitted changes are readable too.
+- **Local and keyboard-first.** One Go binary with the UI inside. No account, no cloud. Light and dark, every key rebindable.
 
-## Status
+Stile is not an agent, a harness or a chat UI. It works with the agent you already use, through a small CLI and a skill.
 
-Early and in daily development. Built:
+## Quick start
 
-- Projects and sessions, worktrees and shadow branches
-- Commits and uncommitted changes as hunks, with the agent's why, rejected alternative and reading order
-- Step mode, comments, Submit for revision, and the agent's live working state
-- A keyboard-first UI with rebindable keys, light and dark themes, and a command palette
+You need Go 1.26+, git 2.38+, and Node with [pnpm](https://pnpm.io) (only to build the web UI).
 
-Not built yet: **Apply** (moving approved commits onto your real branch), replies to comments and accepting hunks, and setup and checks from `stile.toml`. Today the agent's branch is reviewed in Stile and merged with plain git. The open work is in [`TODO.md`](TODO.md); the destination is in [`Stile-PRD.md`](Stile-PRD.md).
-
-## Install
-
-You need Go 1.26 or newer, git 2.38 or newer, and Node with [pnpm](https://pnpm.io) (to build the web UI). Stile is developed on Linux.
+**1. Install**
 
 ```sh
 git clone git@github.com:RumbleJack56/stile.git
 cd stile
-make install        # builds the web UI and the binary, copies it to ~/.local/bin/stile
+make install     # builds the UI and the binary, copies it to ~/.local/bin/stile
 ```
 
-Make sure `~/.local/bin` is on your `PATH`: agents run a bare `stile`. `make build` alone leaves the binary at `bin/stile`.
+Keep `~/.local/bin` on your `PATH`: agents run a bare `stile`.
 
-## Use it
-
-In the repo you want an agent to work on:
+**2. Set up a repo**
 
 ```sh
-stile init          # checks git, starts the daemon, writes stile.toml, installs the skill
+cd your-repo
+stile init       # checks git, starts the daemon, writes stile.toml, installs the agent skill
 ```
 
-`init` prints a ready `git` command for the files it wrote. Commit them: a session starts from the last commit, so the agent can only see the config and the skill once they are committed. Then:
+`init` prints a ready `git commit` command for the files it wrote. Run it: a session starts from the last commit, so the agent can only see the skill once it is committed.
+
+**3. Review**
 
 ```sh
-stile open          # opens the review page; type a title to start a session
+stile open       # opens the page in your browser
 ```
 
-The page shows the worktree path and the command to start your agent in it. Press `?` on any page for the keyboard shortcuts.
+Type a title to start a session. The page shows the worktree and the command to start your agent in it, for example `cd '<worktree>' && claude`. Give the agent a task and **name Stile in the prompt** ("Using Stile, add ...") or the skill stays unloaded. To make that permanent, add a line about Stile to your own `CLAUDE.md`.
+
+## How it works
+
+```mermaid
+flowchart LR
+    A["You type a session title"] --> B["Stile makes a worktree and a shadow branch"]
+    B --> C["Agent commits and explains each hunk"]
+    C --> D["You read, step through, comment"]
+    D -->|"Submit for revision"| E["Agent fixes forward"]
+    E --> D
+    D -.->|"Apply, not built yet"| F["Your branch"]
+```
+
+1. **Start.** A session begins at your current `HEAD`, in a separate worktree. Nothing in your checkout changes.
+2. **Work.** The agent reports that it is working, writes a short brief (what you asked for and why), commits, and explains every hunk.
+3. **Read.** You move through hunks, files and commits with the keyboard, and step through a hunk one change at a time.
+4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history) and closes the round.
+
+## Keyboard
+
+Lowercase acts on the smallest unit, the capital on the next larger one. Press `?` in the app for the full list, and rebind any key in Settings.
+
+| Key | Does | Key | Does |
+|---|---|---|---|
+| `j` `k` | next, previous hunk | `s` | step through a hunk |
+| `J` `K` | next, previous file | `c` | comment |
+| `h` `l` | previous, next commit | `S` | submit the review |
+| `H` `L` | oldest, latest commit | `r` | refresh |
+| `Ctrl` `K` or `/` | search and commands | `t` | toggle theme |
 
 ## Commands
 
-| Command | Who | What it does |
-|---|---|---|
-| `stile init` | either | Set Stile up in the current repo |
-| `stile open [--resume]` | you | Open the review page in a browser |
-| `stile status [--json]` | agent | Project, session and pending reviews |
-| `stile work start` / `work done` | agent | Show the agent as working, then idle |
-| `stile brief [<text>]` | agent | Save what you asked for and why |
-| `stile hunks [--commit <ref>]` | agent | List a commit's hunks and their ids |
-| `stile annotate` | agent | Give each hunk a why, an alternative and an order |
-| `stile review` / `review done` | agent | Read your review and close it |
-| `stile base set <ref>` | agent | Move the session's base commit |
-| `stile doctor` | either | Check git and the environment |
-| `stile serve` | internal | Run the daemon in the foreground |
-| `stile help [command\|terms\|guide]` | either | The manual |
+Stile has few commands, and most are for the agent. This is the whole manual front page, exactly as an agent reads it. `stile help <command>` has the details of each.
 
-Data goes to stdout, `--json` is available wherever the output is structured, and every failure says what to do next. `stile help <command>` has the full page.
+```console
+$ stile help
+stile: a review gate between a coding agent and a git repo
 
-## Develop
+Stile has you work in a git worktree on a shadow branch (stile/<session>). The
+human reviews your commits in a browser, and their real branch changes only
+when they press Apply.
 
-```sh
-make web            # pnpm install and build into web/dist (embedded by the binary)
-make build          # go build -o bin/stile ./cmd/stile
-cd web && pnpm dev  # Vite dev server for the UI
+  command                                                   who       what it does
+  work start [--note <text>] [--json] | work done [--json]  agent     tell the page you started or stopped working (every turn)
+  status [--json]                                           agent     project and session here (every turn)
+  brief [--json] [<text>]                                   agent     say what the human asked for and why (first turn, and when the plan changes)
+  hunks [--json] [--commit <ref>]                           agent     list a commit's hunks and their ids (after each commit)
+  annotate (--hunk <id> --why <text> | --stdin)             agent     explain hunks: why, alternative, order (after each commit)
+  review [--json] | review done --summary <text>            agent     read the human's review and close it (when status shows one pending)
+  base set [--json] <ref>                                   agent     move the session's base (when asked)
+  init                                                      either    set stile up here (when asked)
+  doctor                                                    either    check git and the environment
+  open [--resume]                                           human     open the review page in a browser
+  serve                                                     internal  run the daemon (started for you)
+  help [command|terms|guide]                                either    manual, one command, terms, guide
+
+who: agent = you. human = only the person at the keyboard. either = whoever
+needs it. internal = stile runs it.
+
+rules:
+  - Start every turn with `stile status --json`. "session": null means this is
+    the human's own checkout: do not work here, tell them to run `stile open`.
+  - Then run `stile work start --note <text>`, and finish every turn with
+    `stile work done`: the human's page shows you as working, then idle.
+  - If status shows no "brief", write one with `stile brief "<text>"` once
+    you understand the task: what the human asked for and why. It is the first
+    thing the human reads on the page.
+  - If status shows a pending review ("reviews_pending" is not empty), run
+    `stile review` and address it before any other work. Check again after each
+    commit and its explanations.
+  - Edit and commit only inside the session's "worktree", on its "branch", with
+    plain git. Stile has no commit, plan or apply command yet.
+  - After each commit, explain it: `stile hunks` lists its hunks and ids, then
+    `stile annotate` gives every hunk a why.
+  - Never switch, reset, rebase or delete the shadow branch, never push, never
+    merge into the human's branch.
+  - Data goes to stdout: pass --json where offered and parse it.
+  - Exit 1: tell the human exactly what stderr said, then stop. The message
+    says what to do next. Do not work around it.
+  - Exit 2: you called it wrongly. Read `stile help <command>`, call it again.
+  - A pipeline hides stile's exit status, but its stderr message still prints:
+    treat that message as a failure.
+  - Never run bare `stile`: with no command it runs `open`, which launches the
+    human's browser. Never invent a command or flag.
+
+more:
+  stile help <command>   usage, flags, output, errors and an example
+  stile help terms       the words stile uses, and which are not built yet
+  stile help guide       how to write and deliver code that reviews well
 ```
 
-Backend: Go with no dependencies beyond the standard library. Web: Vite, React 19, TypeScript and TanStack Router. [`handoff.md`](handoff.md) has the code map and the invariants that must not break; [`Design-Guide.md`](Design-Guide.md) has the visual language.
+## FAQ
+
+<details>
+<summary><b>Does it change my branch or my working tree?</b></summary>
+
+No. The agent commits to `stile/<session>` in a separate worktree. Moving approved commits onto your branch is the planned Apply button; until it is built, you merge the shadow branch with plain git.
+</details>
+
+<details>
+<summary><b>What does it put in my repo, and where does it keep its data?</b></summary>
+
+In the repo: `stile.toml`, the skill at `.claude/skills/stile-protocol`, and a random project id in `.git/config`. Everything else lives outside it, in `$XDG_DATA_HOME/stile` (sessions, worktrees, comments) and `$XDG_STATE_HOME/stile` (the daemon's pid and log). Review rounds are pinned as refs under `refs/stile/` so the code you reviewed is never lost.
+</details>
+
+<details>
+<summary><b>Does anything leave my machine?</b></summary>
+
+No. The daemon listens on `127.0.0.1` only, and the code's only network calls are to that daemon. There is no account, no login and no cloud service. Because it is local there is no authentication either, so run it on a machine you trust.
+</details>
+
+<details>
+<summary><b>Which agents work with it?</b></summary>
+
+Claude Code is the one it has been tried with, and `init` installs the skill in Claude Code's format. The page also gives start commands for agy, pi and omp. Other agents can follow `stile help` the same way, but that is untested.
+</details>
+
+<details>
+<summary><b>Why the name?</b></summary>
+
+A stile is the set of steps that lets people cross a fence while keeping the gate shut. Code gets across yours in small steps, and only when you say so.
+</details>
+
+## Status
+
+Early and in active development.
+
+- [x] Projects, sessions, worktrees and shadow branches
+- [x] Commits and uncommitted changes as hunks, with the agent's why, rejected alternative and reading order
+- [x] Step-through, comments, Submit for revision, live updates and the agent's working state
+- [x] Keyboard layer with rebinding, light and dark themes, command palette
+- [ ] Agent replies to comments, and accepting hunks
+- [ ] **Apply**: land approved commits on your real branch
+- [ ] Setup commands and checks from `stile.toml`
+
+The roadmap is [`TODO.md`](TODO.md), the product spec is [`Stile-PRD.md`](Stile-PRD.md), and the visual language is [`Design-Guide.md`](Design-Guide.md).
+
