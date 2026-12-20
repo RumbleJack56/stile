@@ -98,7 +98,7 @@ export function Navigator({
         </div>
       )}
 
-      <PanelSection title="Commits" count={session.commits.length + (session.uncommitted.error ? 0 : 1)}>
+      <PanelSection title="Commits" count={session.commits.length + (!session.uncommitted.error && (session.uncommitted.files > 0 || session.selected === "uncommitted") ? 1 : 0)}>
         <Commits projectId={projectId} session={session} nav={commitsNav} />
       </PanelSection>
 
