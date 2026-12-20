@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { saveBrief } from "./api";
 import { announce } from "./Announcer";
 import { Icon } from "./Icons";
@@ -14,6 +14,8 @@ function failureText(failure: unknown): string {
 export function Brief({ projectId, sessionId, brief = "", started, compact = false }: { projectId: string; sessionId: string; brief?: string; started: boolean; compact?: boolean }) {
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
+  const [cutOff, setCutOff] = useState(false);
+  const prose = useRef<HTMLDivElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
   const [editing, setEditing] = useState(false);
@@ -27,6 +29,11 @@ export function Brief({ projectId, sessionId, brief = "", started, compact = fal
       openButton.current?.focus();
     }
   }, [editing]);
+
+  useLayoutEffect(() => {
+    const element = prose.current;
+    if (element && !expanded) setCutOff(element.scrollHeight > element.clientHeight + 1);
+  }, [brief, compact, expanded]);
 
   function startEditing() {
     setText(brief);
@@ -115,10 +122,10 @@ export function Brief({ projectId, sessionId, brief = "", started, compact = fal
 
   return (
     <div className="brief-view">
-      <Prose text={brief} className={folded ? "brief brief-folded" : "brief"} />
-      {compact && (
-        <button type="button" className="text-button" aria-expanded={!folded} onClick={() => setExpanded(!expanded)}>
-          {folded ? "More" : "Less"}
+      <Prose text={brief} className={folded ? "brief brief-folded" : "brief"} ref={prose} />
+      {compact && (cutOff || expanded) && (
+        <button type="button" className="text-button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          Full brief
         </button>
       )}
       <button type="button" className="icon-button small" ref={openButton} title="Edit the brief" onClick={startEditing}>

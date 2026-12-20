@@ -477,7 +477,9 @@ button.hunk-open:hover .hunk-range {
 .subtask-goal ul,
 .subtask-goal ol,
 .subtask-card-goal ul,
-.subtask-card-goal ol {
+.subtask-card-goal ol,
+.brief ul,
+.brief ol {
   margin: 0 0 0.5em;
   padding-inline-start: 1.25rem;
 }
@@ -493,4 +495,10 @@ button.hunk-open:hover .hunk-range {
   font-family: var(--mono);
   font-size: var(--text-xs);
   line-height: 1.5;
+}
+
+.subtask-goal > :last-child,
+.subtask-card-goal > :last-child,
+.brief > :last-child {
+  margin-block-end: 0;
 }

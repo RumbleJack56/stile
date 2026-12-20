@@ -86,7 +86,7 @@ export function SessionPage({
             {started && <StartAgentButton worktree={session.worktree} />}
             {started && <ActivityStatus projectId={project.id} session={session} />}
           </div>
-          <Brief projectId={project.id} sessionId={session.id} brief={session.brief} started={started} compact={started && !overview} />
+          <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} compact={started && !overview} />
         </header>
         {!started ? (
           <GetStarted worktree={session.worktree} />

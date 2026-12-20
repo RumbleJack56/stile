@@ -2,7 +2,7 @@ import { ReactNode, RefObject } from "react";
 import { Hunk, SessionDetail } from "./api";
 import { Commits, SizeCounts } from "./Commits";
 import { ReviewsList } from "./Comments";
-import { capitalize, rangeLabel } from "./diffLines";
+import { capitalize, fileName, rangeLabel } from "./diffLines";
 import { Icon } from "./Icons";
 import { KeyHint } from "./KeyHint";
 import { SidePanel, useShell } from "./Shell";
@@ -23,8 +23,8 @@ function PanelSection({ title, count, children, open = true }: { title: string; 
 }
 
 function splitPath(file: string): { dir: string; name: string } {
-  const cut = file.lastIndexOf("/");
-  return cut === -1 ? { dir: "", name: file } : { dir: file.slice(0, cut + 1), name: file.slice(cut + 1) };
+  const name = fileName(file);
+  return { dir: file.slice(0, file.length - name.length), name };
 }
 
 export function Navigator({

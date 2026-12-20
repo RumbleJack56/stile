@@ -75,7 +75,6 @@ function ProjectsSection({ project, projects }: { project: Project; projects: Pr
               {candidate.working > 0 && (
                 <span className="activity-mark" title="Agent working">
                   <span className="activity-spinner" aria-hidden="true" />
-                  <span className="sr-only">Agent working</span>
                 </span>
               )}
             </Link>

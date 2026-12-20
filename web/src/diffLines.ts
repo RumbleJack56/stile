@@ -19,6 +19,10 @@ export function sitsOn(comment: Comment, line: DiffLine): boolean {
 
 export const recommendedCommitLines = 250;
 
+export function fileName(file: string): string {
+  return file.slice(file.lastIndexOf("/") + 1);
+}
+
 export function groupByFile(hunks: Hunk[]): { file: string; hunks: Hunk[] }[] {
   const files: { file: string; hunks: Hunk[] }[] = [];
   for (const hunk of hunks) {

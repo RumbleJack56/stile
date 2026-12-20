@@ -19,12 +19,16 @@ function skipToDiff(event: React.MouseEvent) {
   document.getElementById("diff")?.focus();
 }
 
+// The Uncommitted entry is listed when there is something in it, or when it is the open view.
+export function showsUncommitted({ uncommitted, selected }: SessionDetail): boolean {
+  return (!uncommitted.error && uncommitted.files > 0) || selected === UNCOMMITTED;
+}
+
 export function useCommitMoves(projectId: string, session: SessionDetail, nav: RefObject<HTMLElement | null>) {
   const { uncommitted, commits, selected } = session;
   const navigate = useNavigate();
   const binding = useBindings();
-  const showsUncommitted = (!uncommitted.error && uncommitted.files > 0) || selected === UNCOMMITTED;
-  const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(showsUncommitted ? [UNCOMMITTED] : [])];
+  const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(showsUncommitted(session) ? [UNCOMMITTED] : [])];
   const position = oldestFirst.indexOf(selected);
 
   function selectCommit(commit: string) {
@@ -83,7 +87,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
 export function Commits({ projectId, session, nav }: { projectId: string; session: SessionDetail; nav: RefObject<HTMLElement | null> }) {
   const { uncommitted, commits, selected } = session;
   const uncommittedClass = `commit ${uncommitted.large ? "large" : "normal"}${uncommitted.files === 0 ? " idle" : ""}`;
-  const showUncommitted = uncommitted.files > 0 || selected === UNCOMMITTED;
+  const showUncommitted = showsUncommitted(session);
 
   return (
     <nav className="commits" aria-label="Commits" ref={nav}>

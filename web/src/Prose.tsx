@@ -1,6 +1,6 @@
-import { ReactNode } from "react";
+import { ReactNode, Ref } from "react";
 
-type Block = { kind: "text"; lines: string[] } | { kind: "list"; items: string[]; ordered: boolean } | { kind: "code"; lines: string[] };
+type Block = { kind: "text"; lines: string[] } | { kind: "list"; items: string[]; ordered: boolean; start: number } | { kind: "code"; lines: string[] };
 
 const itemStart = /^\s{0,3}([-*]|\d{1,2}[.)])\s+(.*)$/;
 const codeStart = /^(\s{4,}|\t)/;
@@ -13,7 +13,7 @@ function blocksOf(paragraph: string): Block[] {
     if (item) {
       const ordered = /\d/.test(item[1]);
       if (last?.kind === "list" && last.ordered === ordered) last.items.push(item[2].trim());
-      else blocks.push({ kind: "list", items: [item[2].trim()], ordered });
+      else blocks.push({ kind: "list", items: [item[2].trim()], ordered, start: ordered ? parseInt(item[1], 10) : 1 });
     } else if (last?.kind === "list" && /^\s+\S/.test(line)) {
       last.items[last.items.length - 1] += ` ${line.trim()}`;
     } else if (codeStart.test(line)) {
@@ -28,8 +28,9 @@ function blocksOf(paragraph: string): Block[] {
   return blocks;
 }
 
-export function Prose({ text, className }: { text: string; className: string }) {
+export function Prose({ text, className, ref }: { text: string; className: string; ref?: Ref<HTMLDivElement> }) {
   const paragraphs = text
+    .replace(/\r\n?/g, "\n")
     .split(/\n\s*\n/)
     .map((paragraph) => paragraph.replace(/\s+$/, ""))
     .filter((paragraph) => paragraph.trim() !== "");
@@ -39,7 +40,7 @@ export function Prose({ text, className }: { text: string; className: string }) 
       if (block.kind === "list") {
         const List = block.ordered ? "ol" : "ul";
         return (
-          <List key={key}>
+          <List key={key} {...(block.ordered && block.start !== 1 ? { start: block.start } : {})}>
             {block.items.map((item, itemIndex) => (
               <li key={itemIndex}>{item}</li>
             ))}
@@ -50,5 +51,9 @@ export function Prose({ text, className }: { text: string; className: string }) 
       return <p key={key}>{block.lines.join(" ")}</p>;
     }),
   );
-  return <div className={className}>{nodes}</div>;
+  return (
+    <div className={className} ref={ref}>
+      {nodes}
+    </div>
+  );
 }

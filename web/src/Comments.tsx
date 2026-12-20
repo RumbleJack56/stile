@@ -6,6 +6,8 @@ import { Time } from "./Time";
 
 export type Placed = { comment: Comment; round: number | null; closed: boolean };
 
+export const isOpen = (placed: Placed) => !placed.closed;
+
 export function placeComments(draft: Draft, reviews: ReviewRound[]): Map<string, Placed[]> {
   const byHunk = new Map<string, Placed[]>();
   function add(placed: Placed) {

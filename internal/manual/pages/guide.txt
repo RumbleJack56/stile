@@ -15,7 +15,7 @@ Split the work into commits, each one understandable on its own. Order the commi
 
 ### Writing code
 
-1. Do what the human asked and nothing more. No drive-by renames, refactors, reformatting, dependency bumps or unrelated fixes. If you notice one, mention it in your final message instead. If the request already looks done, or the fix would change behaviour that other code or other sessions depend on, stop and ask the human in the chat before you edit.
+1. Do what the human asked and nothing more. No drive-by renames, refactors, reformatting, dependency bumps or unrelated fixes. If you notice one, mention it in your final message instead. If the request already looks done, or the fix would change behaviour other code depends on, stop and ask the human in the chat before you edit, then run `stile work done`.
 2. One concern per commit, described in one sentence. Unrelated changes are separate commits. A commit is one unit the human reviews and can hold many hunks. Aim for about 250 changed lines (added plus removed) or fewer per commit. That is a recommendation, not a limit: a feature that needs more is fine, but split it into more commits where it splits cleanly.
 3. Keep each change small and local. Prefer several separate small edits to one block over 40 lines. If a big block is unavoidable, say why in its annotation.
 4. Do not touch lines you did not need to change: no whole-file formatter runs, import reshuffles or whitespace churn. They bury the real change in noise.

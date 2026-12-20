@@ -2,9 +2,9 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SessionDetail, UNCOMMITTED, setAccepted } from "./api";
 import { announce, toast } from "./Announcer";
-import { placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
-import { useCommitMoves } from "./Commits";
-import { anchorOf, groupByFile, plural, rangeLabel, recommendedCommitLines } from "./diffLines";
+import { isOpen, placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
+import { showsUncommitted, useCommitMoves } from "./Commits";
+import { anchorOf, fileName, groupByFile, plural, rangeLabel, recommendedCommitLines } from "./diffLines";
 import { HunkFocus, HunkView } from "./HunkView";
 import { useShortcuts } from "./keys";
 import { KeyHint } from "./KeyHint";
@@ -18,6 +18,9 @@ import { subtaskNumber } from "./subtasks";
 import { useRefresh } from "./useRefresh";
 
 const nearHunks = 2;
+const confirmAcceptMs = 4000;
+// The move announces the new hunk in the same frame, so the warning has to follow it.
+const warnAfterMoveMs = 400;
 
 function ModeSwitch({ mode, onChange }: { mode: ReviewMode; onChange: (mode: ReviewMode) => void }) {
   const binding = useBindings()("step");
@@ -90,13 +93,12 @@ export function Review({ session, projectId }: { session: SessionDetail; project
 
   function leaveFile(direction: 1 | -1) {
     const at = walkRef.current;
-    const hunk = at ? hunks[at.hunk] : undefined;
-    if (hunk && selected !== UNCOMMITTED) {
-      const left = hunks.filter((other) => other.file === hunk.file && !other.accepted).length;
-      const moves = direction > 0 ? hunks.slice(at!.hunk).some((other) => other.file !== hunk.file) : hunks.slice(0, at!.hunk + 1).some((other) => other.file !== hunk.file);
-      if (left > 0 && moves) toast(`${plural(left, "hunk")} in ${hunk.file.slice(hunk.file.lastIndexOf("/") + 1)} not accepted yet`);
-    }
+    const hunk = at && hunks[at.hunk];
+    const before = at?.hunk;
     moveFile(direction);
+    if (!hunk || selected === UNCOMMITTED || walkRef.current?.hunk === before) return;
+    const left = hunks.filter((other) => other.file === hunk.file && !other.accepted).length;
+    if (left > 0) setTimeout(() => toast(`${plural(left, "hunk")} in ${fileName(hunk.file)} not accepted yet`), warnAfterMoveMs);
   }
 
   async function toggleAccepted(index: number) {
@@ -106,12 +108,12 @@ export function Review({ session, projectId }: { session: SessionDetail; project
       announce("Only committed hunks can be accepted");
       return;
     }
-    const open = (placedByHunk.get(hunk.id) ?? []).filter((placed) => placed.round === null || !placed.closed).length;
+    const open = (placedByHunk.get(hunk.id) ?? []).filter(isOpen).length;
     if (!hunk.accepted && open > 0) {
       const confirmed = confirmAccept.current;
       if (!confirmed || confirmed.hunk !== hunk.id || confirmed.until < Date.now()) {
-        confirmAccept.current = { hunk: hunk.id, until: Date.now() + 4000 };
-        toast(`This hunk has ${plural(open, "open comment")}. Accept it again within 4 seconds to accept anyway.`);
+        confirmAccept.current = { hunk: hunk.id, until: Date.now() + confirmAcceptMs };
+        toast(`This hunk has ${plural(open, "open comment")}. Accept it again within ${confirmAcceptMs / 1000} seconds to accept anyway.`);
         return;
       }
     }
@@ -172,7 +174,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const oldestFirst = [...session.commits].reverse();
   const position = commit ? oldestFirst.findIndex((candidate) => candidate.id === commit.id) : -1;
   const next = position === -1 ? undefined : oldestFirst[position + 1];
-  const nextIsUncommitted = position === oldestFirst.length - 1 && session.uncommitted.files > 0;
+  const nextIsUncommitted = position === oldestFirst.length - 1 && showsUncommitted(session);
 
   const centre = current?.hunk ?? 0;
   const visible = hunks
