@@ -105,12 +105,12 @@ A group label that only sorts things, such as a folder name above its tiles, bel
 
 From the read-only architecture audit (full report: `/tmp/claude-1000/s/570148754417/scratchpad/architecture-audit.html`):
 
-- `saveSession` now writes atomically through `writeJSONFile` (done this round). Project `save` and `readAnnotations` still write and read by hand.
-- `Info.Sessions` now decodes up to `maxReplyBody` (done this round, so long briefs cannot break every agent command). `Register` and `Project` still repeat what `sessionCall` does.
-- `Review.tsx` is four modules in one: step walk, comment composer, URL sync and the diff. Extract `useStepWalk` and `useComposer` before review-loop slice 2 adds stage views.
-- The keyboard and the panel find the current hunk with CSS selectors (`.hunk`, `.diff-scroll`), so a restyle can break navigation. Key it on a `data-hunk` attribute instead.
-- Live events call `router.invalidate()` for everything, so every agent heartbeat refetches the full session diff. Scope it to the route the event concerns.
-- `rangeText` in `Navigator.tsx` copies `rangeLabel`, and the panel rebuilds file groups instead of using `groupByFile`.
+- Done: project, session and annotation files go through `readJSONFile`/`writeJSONFile`; `state.go` still writes by hand.
+- Done: every client call goes through `Info.call` (Sessions included), and the HTTP helpers live in `internal/daemon/http.go`.
+- Done: `Review.tsx` takes the step walk from `useStepWalk` (`steps.ts`) and the composer from `useComposer` (`Comments.tsx`).
+- Done: the keyboard and the panel find hunks by `data-hunk` (`hunkElements()` in `reading.ts`), not by class.
+- Done: `rangeText` is gone; the panel uses `capitalize(rangeLabel(...))`. The panel still builds its own file groups, because its rows carry extra data.
+- Tried and dropped: scoping live refetches to the session route. With a zero stale time the router reloads every stale match anyway, and holding the project route back left the rail stale after creating a session. The extra project and list reads are cheap.
 
 ## 4. Sources
 

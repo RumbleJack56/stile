@@ -67,6 +67,7 @@ export function Brief({ projectId, sessionId, brief = "", started }: { projectId
           rows={3}
           maxLength={briefLimit}
           autoFocus
+          onFocus={(event) => event.currentTarget.setSelectionRange(event.currentTarget.value.length, event.currentTarget.value.length)}
           aria-label="Brief: what this session is for and why"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {
