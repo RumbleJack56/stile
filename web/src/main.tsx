@@ -8,7 +8,9 @@ import { startPrefs } from "./prefs";
 import { router } from "./routes";
 
 startPrefs();
-startActivityStream(() => router.invalidate());
+startActivityStream((scope) => {
+  router.invalidate(scope === "session" ? { filter: (match) => match.routeId === "/p/$projectId/s/$sessionId" } : undefined);
+});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
