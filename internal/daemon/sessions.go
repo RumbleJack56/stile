@@ -41,6 +41,7 @@ type Session struct {
 	BaseCommit string    `json:"base_commit"`
 	Worktree   string    `json:"worktree"`
 	CreatedAt  time.Time `json:"created_at,omitzero"`
+	Brief      string    `json:"brief,omitempty"`
 }
 
 const uncommittedSelection = "uncommitted"
@@ -74,7 +75,23 @@ type sessionDetail struct {
 
 type sessionListItem struct {
 	Session
-	Activity Activity `json:"activity"`
+	Activity   Activity  `json:"activity"`
+	LastActive time.Time `json:"last_active"`
+}
+
+func (s *projectStore) listItems(projectID string, sessions []Session) []sessionListItem {
+	items := make([]sessionListItem, len(sessions))
+	for index, session := range sessions {
+		activity := s.readActivity(projectID, session.ID)
+		item := sessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt}
+		for _, moment := range []time.Time{activity.Since, activity.LastSeen} {
+			if moment.After(item.LastActive) {
+				item.LastActive = moment
+			}
+		}
+		items[index] = item
+	}
+	return items
 }
 
 type requestError struct {
@@ -143,14 +160,7 @@ func (s *projectStore) saveSession(projectID string, session Session) error {
 	if err != nil {
 		return err
 	}
-	data, err := json.MarshalIndent(session, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(filepath.Join(dir, sessionFileName), data, 0o600)
+	return writeJSONFile(filepath.Join(dir, sessionFileName), session)
 }
 
 func (s *projectStore) getSession(projectID, sessionID string) (Session, error) {
@@ -447,11 +457,7 @@ func (s *projectStore) handleListSessions(w http.ResponseWriter, req *http.Reque
 		http.Error(w, "cannot list the sessions", http.StatusInternalServerError)
 		return
 	}
-	items := make([]sessionListItem, len(sessions))
-	for index, session := range sessions {
-		items[index] = sessionListItem{Session: session, Activity: s.readActivity(project.ID, session.ID)}
-	}
-	writeJSON(w, items)
+	writeJSON(w, s.listItems(project.ID, sessions))
 }
 
 func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {

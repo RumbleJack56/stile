@@ -6,6 +6,8 @@
 @import "./topbar.css";
 @import "./panel.css";
 @import "./pages.css";
+@import "./home.css";
+@import "./popover.css";
 @import "./settings.css";
 @import "./session.css";
 @import "./review.css";

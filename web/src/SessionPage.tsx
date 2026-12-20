@@ -3,12 +3,44 @@ import { useWatchedSession } from "./activity";
 import { ActivityStatus } from "./Activity";
 import { Project, SessionDetail } from "./api";
 import { copyToClipboard } from "./CopyButton";
-import { GetStarted, useStartCommand } from "./GetStarted";
+import { GetStarted, StartAgentButton, useStartCommand } from "./GetStarted";
 import { useShortcuts } from "./keys";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
 import { viewLabel } from "./diffLines";
+import { Popover } from "./Popover";
+import { Prose } from "./Prose";
 import { Review } from "./Review";
 import { Time } from "./Time";
+
+function SessionDetails({ session }: { session: SessionDetail }) {
+  return (
+    <Popover icon="info" label="Session details" className="details-pop">
+      <p className="pop-title">Session details</p>
+      <dl className="facts">
+        <dt>Branch</dt>
+        <dd>
+          <code>{session.branch}</code>
+        </dd>
+        <dt>Base</dt>
+        <dd>
+          <code title={session.base_commit}>{session.base_commit.slice(0, 7)}</code>
+        </dd>
+        <dt>Worktree</dt>
+        <dd>
+          <code>{session.worktree}</code>
+        </dd>
+        {session.created_at && (
+          <>
+            <dt>Created</dt>
+            <dd>
+              <Time iso={session.created_at} />
+            </dd>
+          </>
+        )}
+      </dl>
+    </Popover>
+  );
+}
 
 export function SessionPage({ project, session, sessionId }: { project: Project; session: SessionDetail | null; sessionId: string }) {
   useWatchedSession(project.id, session?.id);
@@ -31,30 +63,21 @@ export function SessionPage({ project, session, sessionId }: { project: Project;
     );
   }
 
+  const started = session.commits.length > 0 || session.uncommitted.files > 0 || Boolean(session.activity.since);
+
   return (
     <Page>
       <section className="session">
         <header className="session-head">
           <div className="session-title">
             <PageHeading>{session.title}</PageHeading>
-            <p className="muted subtitle">
-              {session.created_at && (
-                <>
-                  Created <Time iso={session.created_at} />
-                  {" · "}
-                </>
-              )}
-              <code className="chip">{session.branch}</code>
-              {" · "}
-              <span title={session.base_commit}>
-                base <code>{session.base_commit.slice(0, 7)}</code>
-              </span>
-            </p>
+            <SessionDetails session={session} />
+            {started && <StartAgentButton worktree={session.worktree} />}
           </div>
-          <ActivityStatus projectId={project.id} session={session} />
-          <GetStarted worktree={session.worktree} started={session.commits.length > 0 || session.uncommitted.files > 0 || Boolean(session.activity.since)} />
+          {session.brief && <Prose text={session.brief} className="brief" />}
+          {started && <ActivityStatus projectId={project.id} session={session} />}
         </header>
-        <Review session={session} projectId={project.id} />
+        <Review session={session} projectId={project.id} empty={started ? undefined : <GetStarted worktree={session.worktree} />} />
       </section>
     </Page>
   );

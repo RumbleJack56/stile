@@ -53,20 +53,10 @@ export function Topbar({ project }: { project?: Project }) {
       <Link to="/" className="wordmark" title="All projects">
         <img src={wordmarkUrl} alt="Stile, all projects" width="98" height="26" />
       </Link>
-      {project && <Breadcrumbs project={project} />}
-      <button type="button" className="search-trigger" onClick={showPalette} aria-keyshortcuts="/ Control+K Meta+K">
-        <Icon name="search" size={16} />
-        <span className="search-label">Search</span>
-        <span className="search-keys" aria-hidden="true">
-          <kbd>{modifier}</kbd>
-          <kbd>K</kbd>
-        </span>
-        <span className="sr-only">, {modifier} K</span>
-      </button>
       {hasPanel && (
         <button
           type="button"
-          className="icon-button"
+          className="icon-button panel-toggle"
           onClick={togglePanel}
           aria-expanded={panelShown}
           aria-controls="review-panel"
@@ -77,6 +67,16 @@ export function Topbar({ project }: { project?: Project }) {
           <span className="sr-only">{panelShown ? "Hide the review panel" : "Show the review panel"}</span>
         </button>
       )}
+      {project && <Breadcrumbs project={project} />}
+      <button type="button" className="search-trigger" onClick={showPalette} aria-keyshortcuts="/ Control+K Meta+K">
+        <Icon name="search" size={16} />
+        <span className="search-label">Search</span>
+        <span className="search-keys" aria-hidden="true">
+          <kbd>{modifier}</kbd>
+          <kbd>K</kbd>
+        </span>
+        <span className="sr-only">, {modifier} K</span>
+      </button>
     </header>
   );
 }

@@ -1,20 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { ActivityTag } from "./Activity";
 import { Project, Session } from "./api";
 import { Icon } from "./Icons";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
-import { Time } from "./Time";
+import { SessionTile } from "./SessionTile";
 
 export function Sessions({ project, sessions }: { project: Project; sessions: Session[] }) {
   useDocumentTitle(`Sessions | ${project.name} - Stile`);
+  const byRecency = [...sessions].sort((a, b) => (b.last_active ?? "").localeCompare(a.last_active ?? ""));
 
   return (
-    <Page narrow>
-      <section>
+    <Page>
+      <section className="sessions-page">
         <div className="page-head">
           <PageHeading>Sessions</PageHeading>
           {sessions.length > 0 && (
-            <Link className="button" to="/p/$projectId" params={{ projectId: project.id }}>
+            <Link className="button small" to="/p/$projectId" params={{ projectId: project.id }}>
               <Icon name="plus" size={16} />
               New session
             </Link>
@@ -29,22 +29,10 @@ export function Sessions({ project, sessions }: { project: Project; sessions: Se
             </Link>
           </div>
         ) : (
-          <ul className="sessions">
-            {sessions.map((session, index) => (
+          <ul className="tiles">
+            {byRecency.map((session, index) => (
               <li key={session.id} style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
-                <Link className="card" to="/p/$projectId/s/$sessionId" params={{ projectId: project.id, sessionId: session.id }}>
-                  <span className="card-title">
-                    {session.title}
-                    <ActivityTag projectId={project.id} session={session} />
-                  </span>
-                  <span className="card-meta">
-                    {session.created_at && <Time iso={session.created_at} />}
-                    <code className="chip">{session.branch}</code>
-                  </span>
-                  <span className="card-go" aria-hidden="true">
-                    <Icon name="right" />
-                  </span>
-                </Link>
+                <SessionTile projectId={project.id} session={session} />
               </li>
             ))}
           </ul>

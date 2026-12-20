@@ -4,6 +4,7 @@ Available now:
 
 - **Project**: a git repo Stile knows, identified by an id kept in the repo's git config.
 - **Session**: one task, with a title the human types in the web UI. It has one worktree and one shadow branch.
+- **Brief**: what the human asked for in this session and why, one to three sentences in your words, saved with `stile brief`. The page shows it under the session title. Each commit's body carries the why of that one step; the brief ties the commits together.
 - **Shadow branch**: `stile/<session id>`, the branch you commit on. The human's real branch changes only on Apply.
 - **Worktree**: a separate checkout of the shadow branch. It is the only place you edit.
 - **Base commit** (`base_commit`): the commit the shadow branch started from, which is HEAD of the human's checkout when the session was created. `stile base set` moves it.

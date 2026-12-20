@@ -53,7 +53,7 @@ The human reads your commits and writes comments on the session page, then press
 ### Delivering code
 
 1. Work and commit only inside the session `worktree`, on its `branch`. `git branch --show-current` must print `session.branch`.
-2. Commit with plain git. First line: what changed, in the imperative, about 70 characters. Body: a line or two on what the commit does and why. The hunk-level reasons go in `stile annotate`, not the body.
+2. Commit with plain git. First line: what changed, in the imperative, about 70 characters. Body: a line or two on what this step does and why it is needed for the brief. The human reads the body above the diff, so never leave it empty. The hunk-level reasons go in `stile annotate`, not the body.
 3. Do not amend, squash, rebase or reset commits you already made. Fix forward with a new commit. Hunks are identified by their content, so a new commit never disturbs earlier annotations.
 4. Never `git push`, and never merge, cherry-pick or commit into the human's branch or checkout. Their branch changes only when they press Apply.
 5. Do not merge or rebase main into the shadow branch. If you need main's changes, tell the human.

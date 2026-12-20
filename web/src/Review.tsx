@@ -1,5 +1,5 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { SessionDetail } from "./api";
 import { announce, toast } from "./Announcer";
 import { placeComments, SubmitDialog, useCommentActions } from "./Comments";
@@ -9,18 +9,20 @@ import { Composing, HunkView } from "./HunkView";
 import { useShortcuts } from "./keys";
 import { KeyHint } from "./KeyHint";
 import { useBindings } from "./keymap";
+import { Icon } from "./Icons";
 import { HunkRow, Navigator } from "./Navigator";
+import { Prose } from "./Prose";
 import { usePaletteItems } from "./palette";
 import { currentIndex } from "./reading";
 import { flashArrival, moveTo } from "./reviewMoves";
 import { clampWalk, deriveSteps, restoreWalk, StepSearch, Walk } from "./steps";
 import { useRefresh } from "./useRefresh";
 
-export function Review({ session, projectId }: { session: SessionDetail; projectId: string }) {
+export function Review({ session, projectId, empty }: { session: SessionDetail; projectId: string; empty?: ReactNode }) {
   const { commit, hunks, unshown, selected } = session;
   const previousSelected = useRef(selected);
   const section = useRef<HTMLElement>(null);
-  const { busy, refresh } = useRefresh();
+  const { refresh } = useRefresh();
   const router = useRouter();
   const navigate = useNavigate();
   const counts = useMemo(() => hunks.map((hunk) => deriveSteps(hunk.lines).count), [hunks]);
@@ -36,15 +38,10 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const [submitOpen, setSubmitOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const commitsNav = useRef<HTMLElement>(null);
-  const commitMoves = useCommitMoves(projectId, session, commitsNav);
-  const [updatedAt, setUpdatedAt] = useState(() => new Date());
+  useCommitMoves(projectId, session, commitsNav);
 
   const newestCommit = session.commits[0];
   const seenNewest = useRef({ session: session.id, commit: newestCommit?.id });
-
-  useEffect(() => {
-    setUpdatedAt(new Date());
-  }, [session]);
 
   useEffect(() => {
     const seen = seenNewest.current;
@@ -209,6 +206,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   ]);
 
   const isUncommitted = selected === "uncommitted";
+  const emptyShown = !isUncommitted && !commit && Boolean(empty);
   const files = groupByFile(hunks);
   const added = hunks.reduce((sum, hunk) => sum + hunk.added, 0);
   const removed = hunks.reduce((sum, hunk) => sum + hunk.removed, 0);
@@ -223,7 +221,6 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     comments: placedByHunk.get(hunk.id)?.length ?? 0,
     missingWhy: !isUncommitted && !hunk.why && explained > 0,
   }));
-  const scope = isUncommitted ? "Uncommitted changes" : commit ? `Commit ${commit.id.slice(0, 7)}` : "Nothing to review yet";
 
   usePaletteItems([
     { id: "act-submit", group: "Actions", label: "Submit for revision", keys: binding("submit-review"), icon: "send", run: () => setSubmitOpen(true) },
@@ -259,55 +256,49 @@ export function Review({ session, projectId }: { session: SessionDetail; project
 
   return (
     <>
-      <Navigator
-        projectId={projectId}
-        session={session}
-        scope={scope}
-        updatedAt={updatedAt}
-        rows={rows}
-        stepping={active ? { hunk: active.hunk, step: active.step, steps: counts[active.hunk] } : null}
-        busy={busy}
-        commitMoves={commitMoves}
-        commitsNav={commitsNav}
-        onHunk={moveHunk}
-        onJump={jumpToHunk}
-        onStart={start}
-        onStep={stepBy}
-        onLeave={leave}
-        onRefresh={refresh}
-      />
+      {!empty && <Navigator projectId={projectId} session={session} rows={rows} steppingHunk={active ? active.hunk : null} commitsNav={commitsNav} onJump={jumpToHunk} />}
 
-      <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby="review-title">
-        <div className="review-head">
-          <h2 id="review-title" tabIndex={-1}>
-            {isUncommitted && "Uncommitted changes"}
-            {commit && (
-              <>
-                {commit.subject}{" "}
-                <code className="chip" title={commit.id}>
-                  {commit.id.slice(0, 7)}
-                </code>
-              </>
+      <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby={emptyShown ? undefined : "review-title"} aria-label={emptyShown ? "Start an agent" : undefined}>
+        {!emptyShown && (
+          <div className="review-head">
+            <h2 id="review-title" tabIndex={-1}>
+              {isUncommitted && "Uncommitted changes"}
+              {commit && (
+                <>
+                  {commit.subject}{" "}
+                  <code className="chip" title={commit.id}>
+                    {commit.id.slice(0, 7)}
+                  </code>
+                </>
+              )}
+              {!isUncommitted && !commit && "Nothing to review yet"}
+            </h2>
+            {(hunks.length > 0 || session.draft.comments.length > 0) && (
+              <div className="review-actions">
+                {hunks.length > 0 && !active && (
+                  <button type="button" className="secondary" onClick={start}>
+                    <Icon name="steps" size={15} />
+                    Step through
+                    <KeyHint action="step" />
+                  </button>
+                )}
+                <button type="button" className={composing ? "secondary" : undefined} onClick={() => setSubmitOpen(true)}>
+                  Submit for revision{session.draft.comments.length > 0 && ` (${session.draft.comments.length})`}
+                </button>
+              </div>
             )}
-            {!isUncommitted && !commit && "Nothing to review yet"}
-          </h2>
-          {(hunks.length > 0 || session.draft.comments.length > 0) && (
-            <div className="review-actions">
-              <button type="button" className={composing ? "secondary" : undefined} onClick={() => setSubmitOpen(true)}>
-                Submit for revision{session.draft.comments.length > 0 && ` (${session.draft.comments.length})`}
-              </button>
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
-        {!isUncommitted && !commit && (
+        {emptyShown && empty}
+        {!isUncommitted && !commit && !empty && (
           <div className="empty">
             <p className="empty-title">No commits yet, and nothing uncommitted</p>
             <p className="muted">When the agent edits files or commits in the worktree, press Refresh to see its changes.</p>
           </div>
         )}
 
-        {commit?.body && <p className="commit-body">{commit.body}</p>}
+        {commit?.body && <Prose text={commit.body} className="commit-body" />}
         {summary?.merge && <p className="muted">A merge commit. It shows what the merge brought into this branch, compared with the branch before the merge.</p>}
         {large && (
           <p className="note">

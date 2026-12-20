@@ -9,6 +9,7 @@ export type ProjectSummary = Project & {
   working: number;
   last_active: string;
   missing: boolean;
+  recent: Session[];
 };
 
 export type Activity = {
@@ -25,6 +26,8 @@ export type Session = {
   base_commit: string;
   worktree: string;
   created_at?: string;
+  last_active?: string;
+  brief?: string;
   activity: Activity;
 };
 

@@ -63,6 +63,11 @@ func Status(args []string) int {
 	fmt.Printf("branch:   %s\n", session.Branch)
 	fmt.Printf("base:     %s\n", session.BaseCommit)
 	fmt.Printf("worktree: %s\n", session.Worktree)
+	if session.Brief == "" {
+		fmt.Println("brief:    none yet (run stile brief \"<what the human asked for and why>\")")
+	} else {
+		fmt.Printf("brief:    %s\n", session.Brief)
+	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
 	}

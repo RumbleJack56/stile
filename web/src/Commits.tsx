@@ -19,14 +19,7 @@ function skipToDiff(event: React.MouseEvent) {
   document.getElementById("diff")?.focus();
 }
 
-export type CommitMoves = {
-  position: number;
-  total: number;
-  older: () => void;
-  newer: () => void;
-};
-
-export function useCommitMoves(projectId: string, session: SessionDetail, nav: RefObject<HTMLElement | null>): CommitMoves {
+export function useCommitMoves(projectId: string, session: SessionDetail, nav: RefObject<HTMLElement | null>) {
   const { uncommitted, commits, selected } = session;
   const navigate = useNavigate();
   const binding = useBindings();
@@ -84,8 +77,6 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
       run: () => selectCommit(commit.id),
     })),
   ]);
-
-  return { position, total: oldestFirst.length, older: () => showAt(position - 1, -1), newer: () => showAt(position + 1, 1) };
 }
 
 export function Commits({ projectId, session, nav }: { projectId: string; session: SessionDetail; nav: RefObject<HTMLElement | null> }) {

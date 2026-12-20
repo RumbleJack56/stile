@@ -1,5 +1,6 @@
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
+import { Popover } from "./Popover";
 import { agentKey, usePref } from "./prefs";
 import { Segmented } from "./Segmented";
 
@@ -26,25 +27,36 @@ export function useStartCommand(worktree: string): string {
   return startCommand(worktree, agent);
 }
 
-export function GetStarted({ worktree, started }: { worktree: string; started: boolean }) {
+function StartCommand({ worktree }: { worktree: string }) {
   const [agent, setAgent] = usePref<AgentId>(agentKey, "claude");
   const command = startCommand(worktree, agent);
-
   return (
-    <details className="get-started" open={!started}>
-      <summary>
-        <h2>Get started with</h2>
-        <span className="get-started-agent">{agent}</span>
-        <Icon name="down" size={14} />
-      </summary>
-      <div className="get-started-body">
-        <Segmented name="agent" legend="Agent to start" value={agent} onChange={setAgent} options={agents.map((entry) => ({ value: entry.id, label: entry.id }))} />
-        <div className="command">
-          <Icon name="terminal" size={16} />
-          <code className="command-text">{command}</code>
-          <CopyButton text={command} label="Copy command" />
-        </div>
+    <div className="start-body">
+      <Segmented name="agent" legend="Agent to start" value={agent} onChange={setAgent} options={agents.map((entry) => ({ value: entry.id, label: entry.id }))} />
+      <div className="command">
+        <Icon name="terminal" size={16} />
+        <code className="command-text">{command}</code>
+        <CopyButton text={command} label="Copy" />
       </div>
-    </details>
+    </div>
+  );
+}
+
+export function GetStarted({ worktree }: { worktree: string }) {
+  return (
+    <div className="get-started">
+      <h2>Start an agent in this session</h2>
+      <p className="muted">It works in its own worktree and branch. Its commits show up here as it makes them.</p>
+      <StartCommand worktree={worktree} />
+    </div>
+  );
+}
+
+export function StartAgentButton({ worktree }: { worktree: string }) {
+  return (
+    <Popover icon="terminal" label="Start an agent" className="start-pop">
+      <p className="pop-title">Start an agent</p>
+      <StartCommand worktree={worktree} />
+    </Popover>
   );
 }

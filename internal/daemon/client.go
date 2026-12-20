@@ -127,7 +127,7 @@ func (i Info) Sessions(projectID string) ([]Session, error) {
 	}
 
 	var sessions []Session
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxJSONBody)).Decode(&sessions); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxReplyBody)).Decode(&sessions); err != nil {
 		return nil, err
 	}
 	return sessions, nil
@@ -192,6 +192,12 @@ func (i Info) Annotate(projectID, sessionID, ref string, annotations []Annotatio
 	var report HunkReport
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/annotations", annotateRequest{Commit: ref, Annotations: annotations}, &report)
 	return report, err
+}
+
+func (i Info) SetBrief(projectID, sessionID, brief string) (Session, error) {
+	var session Session
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/brief", map[string]string{"brief": brief}, &session)
+	return session, err
 }
 
 func (i Info) SetActivity(projectID, sessionID, state, note string) (Activity, error) {

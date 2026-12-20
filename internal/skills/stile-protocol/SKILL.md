@@ -10,6 +10,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 ## Rules
 
 - Run `stile status --json` at the start of every turn. `"session": null` means you are in the human's checkout: do not work there, tell them to run `stile open`.
+- If `status` shows no `brief`, write one as soon as you understand the task: `stile brief "<what the human asked for and why>"`. Rewrite it only when the human changes the task.
 - Right after `status`, run `stile work start --note <text>`, and make `stile work done` the last thing you run in a turn: the review page shows the agent working live.
 - If `reviews_pending` is not empty, run `stile review` and address it before anything else; look again after each commit and its explanations. Every comment applies to the whole diff, not only where it was written. Fix forward, then `stile review done --summary <text>`. Ask the human in the chat when a comment is unclear.
 - Edit and commit only inside `session.worktree`, on `session.branch`, with plain git.
@@ -26,6 +27,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 |---|---|
 | `stile status --json` | the start of every turn |
 | `stile work start [--note <text>]` / `stile work done` | the start and the very end of every turn: the page shows you working, then idle |
+| `stile brief "<text>"` | the session has no brief yet, or the human changed the task: one to three sentences, what and why |
 | `stile hunks [--json]` | right after every commit: lists its hunks and their ids |
 | `stile annotate --hunk <id> --why <text> [--order <n>]` | after `stile hunks`, once per hunk (chain with `&&`): a why, an optional `--alt` rejected alternative and an order |
 | `stile review [--json]` | `status` shows a pending review: prints the human's comments. When done: `stile review done --summary <text>` |

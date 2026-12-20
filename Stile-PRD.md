@@ -6,7 +6,7 @@ Status: **Revised** · Version 1.1 · 2026-12-20 · Owner: Ujjwal (v1.0 was lock
 
 **Changes in 1.1.** The owner made these decisions while building. They override the v1.0 wording, and the text below has been updated to match. `TODO.md` lists the next slices and `handoff.md` records what is built; this document stays the destination, not a task list.
 
-- No objective and no tier: a session has only a title.
+- No objective and no tier: a session has a title (typed by the human) and a brief (one to three sentences the agent writes with `stile brief`: what was asked and why). There is no traceability check; the brief is context for the reader, and each commit body carries the why of its step (owner, 2026-12-20).
 - No MCP server: the agent uses the `stile` CLI, taught by the `stile-protocol` skill.
 - No `stile new` and no path argument on `stile open`: a session is created by typing a title in the web UI.
 - Session ids are `<title-slug>-<6 hex>`. The project id is a random id kept in the repo's git config.
@@ -788,7 +788,7 @@ Bind to `127.0.0.1`. There is no authentication and no token (owner decision, 20
 | Step granularity | `git diff -U0` blocks merged within 2 lines | Smallest meaningful unit, deterministic, steppable in the browser |
 | Layout | Container queries, three tiers | Works full page and in a narrow panel or iframe |
 | Agent interface | The `stile` CLI taught by the `stile-protocol` skill; no MCP | No approval prompt, works with any harness that has a shell, and the human types the same commands |
-| Session | A title only; id `<title-slug>-<6 hex>` | The objective, tier and traceability check were over-engineering for a personal tool |
+| Session | A title and an agent-written brief; id `<title-slug>-<6 hex>` | The objective, tier and traceability check were over-engineering, but without the brief nothing on the page tied the commits together |
 | Setup files | `stile.toml` and the skill are committed | Worktrees are built from HEAD |
 | Authentication | None; the daemon binds `127.0.0.1` | A local-only tool, so a token adds work and nothing else |
 | Plan and subtasks | Made by the agent, added through the CLI; Stile stores, shows and returns them | Planning is the agent's work; Stile is the place a human reads it |

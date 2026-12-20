@@ -1,0 +1,37 @@
+Saves the session's brief: what the human asked for and why, in your own words.
+The review page shows it under the session title and on the session's tile, so
+the human reading your commits knows what ties them together. Run it from
+inside the session worktree.
+
+how to use it:
+  - In your first turn of a session, once you understand the task, run
+    `stile brief "<text>"`: one to three sentences. Say what the human asked
+    for, why they want it, and anything they ruled in or out. Do not list
+    files or commits: each commit's body carries its own why.
+  - Run it again only when the human changes the task. It replaces the old one.
+  - `stile status` prints the brief, so you can check it at the start of a turn.
+
+stile brief [--json] [<text>]
+  With <text>, saves it as the brief (quote it as one argument). Without it,
+  prints the brief.
+
+  flags:
+    --json          print the brief as JSON
+
+  output, text:
+    brief:    <the brief>
+
+  output, --json:
+    {"brief":"..."}
+
+examples:
+  $ stile brief "Add filters (all, active, done) and a remaining-items counter to the todo list, so the user can focus on what is left. No framework, plain JS."
+  brief:    Add filters (all, active, done) and a remaining-items counter ...
+
+errors (exit 1, nothing changes):
+  invalid brief: at most 1200 characters
+  it also fails with the errors listed under `stile help status`.
+  Tell the human what it said and stop.
+
+exit codes: 0 ok, 1 failure, 2 wrong usage (an unknown flag or more than one
+argument).

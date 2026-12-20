@@ -44,9 +44,19 @@
 }
 
 .commit-body {
+  max-inline-size: 70ch;
   margin: 0.5rem 0 0.75rem;
-  color: var(--muted);
-  white-space: pre-wrap;
+  line-height: 1.55;
+}
+
+.commit-body p,
+.brief p {
+  margin: 0 0 0.5em;
+}
+
+.commit-body p:last-child,
+.brief p:last-child {
+  margin: 0;
 }
 
 .summary {
@@ -162,13 +172,10 @@
 
 .why-label {
   display: inline-block;
-  margin-inline-end: 0.4rem;
-  padding: 0 0.45rem;
+  margin-inline-end: 0.5rem;
   color: var(--muted);
-  font-size: 0.72rem;
-  font-weight: 650;
-  border: 1px solid var(--line-strong);
-  border-radius: var(--r-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
 .diff-scroll {

@@ -45,11 +45,14 @@ type projectStore struct {
 
 type projectSummary struct {
 	Project
-	Sessions   int       `json:"sessions"`
-	Working    int       `json:"working"`
-	LastActive time.Time `json:"last_active"`
-	Missing    bool      `json:"missing"`
+	Sessions   int               `json:"sessions"`
+	Working    int               `json:"working"`
+	LastActive time.Time         `json:"last_active"`
+	Missing    bool              `json:"missing"`
+	Recent     []sessionListItem `json:"recent"`
 }
+
+const recentSessionsShown = 3
 
 func (s *projectStore) projectDir(id string) (string, error) {
 	if !projectIDPattern.MatchString(id) {
@@ -170,17 +173,19 @@ func (s *projectStore) summarize(project Project) projectSummary {
 		log.Printf("listing the sessions of project %q: %v", project.ID, err)
 	}
 	summary.Sessions = len(sessions)
-	for _, session := range sessions {
-		activity := s.readActivity(project.ID, session.ID)
-		if activity.State == stateWorking {
+	items := s.listItems(project.ID, sessions)
+	for _, item := range items {
+		if item.Activity.State == stateWorking {
 			summary.Working++
 		}
-		for _, moment := range []time.Time{session.CreatedAt, activity.Since, activity.LastSeen} {
-			if moment.After(summary.LastActive) {
-				summary.LastActive = moment
-			}
+		if item.LastActive.After(summary.LastActive) {
+			summary.LastActive = item.LastActive
 		}
 	}
+	slices.SortStableFunc(items, func(a, b sessionListItem) int {
+		return b.LastActive.Compare(a.LastActive)
+	})
+	summary.Recent = items[:min(len(items), recentSessionsShown)]
 	return summary
 }
 

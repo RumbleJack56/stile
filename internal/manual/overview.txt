@@ -12,6 +12,9 @@ rules:
     the human's own checkout: do not work here, tell them to run `stile open`.
   - Then run `stile work start --note <text>`, and finish every turn with
     `stile work done`: the human's page shows you as working, then idle.
+  - If status shows no "brief", write one with `stile brief "<text>"` once
+    you understand the task: what the human asked for and why. It is the first
+    thing the human reads on the page.
   - If status shows a pending review ("reviews_pending" is not empty), run
     `stile review` and address it before any other work. Check again after each
     commit and its explanations.
