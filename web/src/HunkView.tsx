@@ -4,7 +4,6 @@ import { CommentActions, CommentBlock, Composer, Composing, Placed } from "./Com
 import { anchorOf, rangeLabel, sitsOn } from "./diffLines";
 import { deriveSteps, rowInStep } from "./steps";
 
-
 export function HunkView({
   hunk,
   stepping,

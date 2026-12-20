@@ -53,6 +53,10 @@ export function useComposer(actions: CommentActions, selected: string, hunks: Hu
   const lastView = useRef({ selected, hunks });
 
   useEffect(() => {
+    setComposing(null);
+  }, [selected]);
+
+  useEffect(() => {
     const before = lastView.current;
     lastView.current = { selected, hunks };
     if (!composing || before.selected !== selected || hunks.some((hunk) => hunk.id === composing.hunk)) return;
@@ -68,10 +72,6 @@ export function useComposer(actions: CommentActions, selected: string, hunks: Hu
     setComposing({ hunk: sameFile[Math.min(ordinal, sameFile.length - 1)].id, line: 0, side: "" });
     toast("The code changed under your comment, so it now points at the whole hunk");
   }, [hunks]);
-
-  useEffect(() => {
-    setComposing(null);
-  }, [selected]);
 
   function startComment(next: Composing) {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
