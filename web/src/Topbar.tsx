@@ -5,6 +5,7 @@ import { useBindings } from "./keymap";
 import markUrl from "./assets/mark.webp";
 import wordmarkUrl from "./assets/wordmark.webp";
 import { modifierName, showPalette } from "./Palette";
+import { railKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
 
 function Breadcrumbs({ project }: { project: Project }) {
@@ -40,6 +41,8 @@ export function Topbar({ project }: { project?: Project }) {
   const binding = useBindings();
   const loading = useRouterState({ select: (state) => state.isLoading });
   const panelShown = narrow ? drawer === "panel" : panelOpen;
+  const [rail] = usePref<"expanded" | "collapsed">(railKey, "expanded");
+  const wordmarkInRail = Boolean(project) && !narrow && rail === "expanded";
 
   return (
     <header className="topbar">
@@ -50,9 +53,11 @@ export function Topbar({ project }: { project?: Project }) {
           <span className="sr-only">Open the sidebar</span>
         </button>
       )}
-      <Link to="/" className="wordmark" title="All projects">
-        <img src={wordmarkUrl} alt="Stile, all projects" width="98" height="26" />
-      </Link>
+      {!wordmarkInRail && (
+        <Link to="/" className="wordmark" title="All projects">
+          <img src={wordmarkUrl} alt="Stile, all projects" width="98" height="26" />
+        </Link>
+      )}
       {hasPanel && (
         <button
           type="button"

@@ -5,6 +5,7 @@ import { Project, Session } from "./api";
 import { Icon, IconName } from "./Icons";
 import { useBindings } from "./keymap";
 import markUrl from "./assets/mark.webp";
+import wordmarkUrl from "./assets/wordmark.webp";
 import { sessionsOpenKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
 
@@ -99,6 +100,11 @@ export function Rail({
           <img src={markUrl} alt="" width="30" height="26" />
           <span className="sr-only">{narrow ? "Close the sidebar" : collapsed ? "Expand the sidebar" : "Collapse the sidebar"}</span>
         </button>
+        {!narrow && !collapsed && (
+          <Link to="/" className="wordmark" title="All projects">
+            <img src={wordmarkUrl} alt="Stile, all projects" width="98" height="26" />
+          </Link>
+        )}
       </div>
       <nav className="rail-nav" id="rail-nav" aria-label="Project">
         <Link to="/p/$projectId" params={{ projectId: project.id }} activeOptions={{ exact: true }} className="rail-link" title="New session">

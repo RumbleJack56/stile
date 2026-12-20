@@ -21,8 +21,17 @@
   display: flex;
   flex: none;
   align-items: center;
+  gap: 0.25rem;
   block-size: var(--topbar-h);
   padding-inline: 0.6rem;
+}
+
+.rail-head .wordmark {
+  min-inline-size: 0;
+}
+
+.rail-head .wordmark img {
+  block-size: 1.375rem;
 }
 
 .rail-nav {
