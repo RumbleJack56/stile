@@ -98,6 +98,7 @@ export type Comment = {
   quote: string;
   text: string;
   created_at: string;
+  reply?: { status: "addressed" | "wont_do"; text: string; commit?: string; at: string };
 };
 
 export type Draft = {

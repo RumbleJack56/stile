@@ -11,7 +11,7 @@ import (
 	"stile/internal/daemon"
 )
 
-const ReviewUsage = "review [--json] | review done --summary <text>"
+const ReviewUsage = "review [--json] | review reply | review done"
 
 const reviewRule = `how to address it:
   - Every comment is a condition on the whole diff, that is every hunk of every
@@ -19,11 +19,17 @@ const reviewRule = `how to address it:
     hunk against each comment.
   - Fix forward in new commits. Do not amend, squash or rebase.
   - Then run stile hunks and stile annotate for each new commit.
+  - Answer every comment: stile review reply --comment <id> --status
+    addressed|wont_do --text <what you did, or why not>. The human reads it
+    under their comment.
   - If a comment is unclear, ask the human in this chat before you change code.`
 
 func Review(args []string) int {
 	if len(args) > 0 && args[0] == "done" {
 		return closeReview(args[1:])
+	}
+	if len(args) > 0 && args[0] == "reply" {
+		return replyReview(args[1:])
 	}
 	return showReviews(args)
 }
@@ -87,9 +93,17 @@ func printReviews(reviews []daemon.Review) {
 				fmt.Printf("    %s\n", comment.Quote)
 			}
 			fmt.Println(indented(comment.Text))
+			if comment.Reply != nil {
+				in := ""
+				if comment.Reply.Commit != "" {
+					in = " in " + comment.Reply.Commit[:7]
+				}
+				fmt.Printf("    your reply (%s%s): %s\n", comment.Reply.Status, in, comment.Reply.Text)
+			}
 		}
 		if review.Done == nil {
-			fmt.Printf("\nwhen you are done: stile review done --review %d --summary \"<what you changed and why>\"\n", review.Number)
+			fmt.Printf("\nanswer each comment: stile review reply --comment <id> --status addressed|wont_do --text \"<what you did, or why not>\"\n")
+			fmt.Printf("when you are done: stile review done --review %d --summary \"<what you changed and why>\"\n", review.Number)
 		}
 	}
 }
@@ -102,7 +116,7 @@ func showReviews(args []string) int {
 		return usageError("review", ReviewUsage, err.Error())
 	}
 	if flags.NArg() != 0 {
-		return usageError("review", ReviewUsage, fmt.Sprintf("takes no arguments, got %q: the only subcommand is done", flags.Arg(0)))
+		return usageError("review", ReviewUsage, fmt.Sprintf("takes no arguments, got %q: the subcommands are reply and done", flags.Arg(0)))
 	}
 	if *number < 0 {
 		return usageError("review", ReviewUsage, "--review must be a positive number")
@@ -138,6 +152,52 @@ func showReviews(args []string) int {
 		return 0
 	}
 	printReviews(selected)
+	return 0
+}
+
+func replyReview(args []string) int {
+	flags := newFlags("review reply")
+	asJSON := flags.Bool("json", false, "")
+	id := flags.String("comment", "", "")
+	status := flags.String("status", "", "")
+	text := flags.String("text", "", "")
+	commit := flags.String("commit", "", "")
+	if err := flags.Parse(args); err != nil {
+		return usageError("review", ReviewUsage, err.Error())
+	}
+	switch {
+	case flags.NArg() != 0:
+		return usageError("review", ReviewUsage, fmt.Sprintf("review reply takes no arguments, got %q", flags.Arg(0)))
+	case *id == "":
+		return usageError("review", ReviewUsage, "missing --comment: the comment id, like c3, from stile review")
+	case *status != "addressed" && *status != "wont_do":
+		return usageError("review", ReviewUsage, "--status must be addressed (you changed the code for it) or wont_do (you did not, and --text says why)")
+	case strings.TrimSpace(*text) == "":
+		return usageError("review", ReviewUsage, "missing --text: what you did about the comment, or why not")
+	}
+
+	ws, err := openWorkspace()
+	if err != nil {
+		return failure("review reply", err)
+	}
+	session, err := ws.sessionHere()
+	if err != nil {
+		return failure("review reply", err)
+	}
+	comment, err := ws.info.ReplyToComment(ws.project.ID, session.ID, *id, *status, *text, *commit)
+	if err != nil {
+		return failure("review reply", err)
+	}
+	if *asJSON {
+		if err := json.NewEncoder(os.Stdout).Encode(comment); err != nil {
+			return failure("review reply", err)
+		}
+		return 0
+	}
+	fmt.Printf("comment: %s\nstatus:  %s\n", comment.ID, comment.Reply.Status)
+	if comment.Reply.Commit != "" {
+		fmt.Printf("commit:  %s\n", comment.Reply.Commit[:7])
+	}
 	return 0
 }
 

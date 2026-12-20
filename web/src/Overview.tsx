@@ -46,7 +46,12 @@ function statusOf(commit: OverviewCommit, session: SessionDetail): Status[] {
   for (const review of session.reviews) {
     const count = review.comments.filter(onThis).length;
     if (count === 0) continue;
-    statuses.push(review.done ? { text: `review ${review.number} addressed`, tone: "done" } : { text: `review ${review.number} waiting on the agent`, tone: "plain" });
+    const answered = review.comments.filter((comment) => onThis(comment) && comment.reply).length;
+    statuses.push(
+      review.done
+        ? { text: `review ${review.number} addressed`, tone: "done" }
+        : { text: answered > 0 ? `review ${review.number}: ${answered} of ${count} answered` : `review ${review.number} waiting on the agent`, tone: "plain" },
+    );
   }
   return statuses;
 }

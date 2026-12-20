@@ -105,3 +105,18 @@ textarea:focus-visible {
   gap: 0.4rem;
   margin: 0.5rem 0 0;
 }
+
+/* The agent's answer sits under the comment it answers, on a quiet left rule (green once addressed). */
+.comment-reply {
+  margin-block-start: 0.6rem;
+  padding-inline-start: 0.75rem;
+  border-inline-start: 2px solid var(--line-strong);
+}
+
+.comment-reply.addressed {
+  border-inline-start-color: var(--leaf);
+}
+
+.comment-reply .comment-head {
+  gap: 0.5rem;
+}

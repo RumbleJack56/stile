@@ -26,6 +26,8 @@ const (
 	sideNew         = "new"
 	sideOld         = "old"
 	commitContext   = "commit:"
+	replyAddressed  = "addressed"
+	replyWontDo     = "wont_do"
 )
 
 var (
@@ -43,6 +45,21 @@ type Comment struct {
 	Quote     string    `json:"quote"`
 	Text      string    `json:"text"`
 	CreatedAt time.Time `json:"created_at"`
+	Reply     *Reply    `json:"reply,omitempty"`
+}
+
+// Reply is the agent's answer to one comment of a submitted review.
+type Reply struct {
+	Status string    `json:"status"`
+	Text   string    `json:"text"`
+	Commit string    `json:"commit,omitempty"`
+	At     time.Time `json:"at"`
+}
+
+type replyRequest struct {
+	Status string `json:"status"`
+	Text   string `json:"text"`
+	Commit string `json:"commit"`
 }
 
 type Draft struct {
@@ -375,6 +392,78 @@ func (s *projectStore) submitReview(project Project, session Session) (Review, e
 		return Review{}, err
 	}
 	return review, nil
+}
+
+// replyToComment saves the agent's answer to a comment of a submitted, still open review. An addressed reply without a commit names the branch's newest commit.
+func (s *projectStore) replyToComment(project Project, session Session, id string, request replyRequest) (Comment, error) {
+	s.sessionMu.Lock()
+	defer s.sessionMu.Unlock()
+
+	if request.Status != replyAddressed && request.Status != replyWontDo {
+		return Comment{}, &requestError{http.StatusBadRequest, fmt.Sprintf("status must be %q or %q", replyAddressed, replyWontDo)}
+	}
+	text, err := cleanText(request.Text, "a reply")
+	if err != nil {
+		return Comment{}, err
+	}
+	ref := strings.TrimSpace(request.Commit)
+	if ref == "" && request.Status == replyAddressed {
+		ref = defaultCommitRef
+	}
+	commit := ""
+	if ref != "" {
+		found, err := s.branchCommit(project, session, ref)
+		if err != nil {
+			return Comment{}, err
+		}
+		commit = found.ID
+	}
+
+	draft, reviews, err := s.readReviewState(project.ID, session.ID)
+	if err != nil {
+		return Comment{}, err
+	}
+	for reviewIndex := range reviews {
+		review := &reviews[reviewIndex]
+		for commentIndex := range review.Comments {
+			if review.Comments[commentIndex].ID != id {
+				continue
+			}
+			if review.Done != nil {
+				return Comment{}, &requestError{http.StatusConflict, fmt.Sprintf("review %d is already closed: answer its comments before you run stile review done", review.Number)}
+			}
+			review.Comments[commentIndex].Reply = &Reply{Status: request.Status, Text: text, Commit: commit, At: time.Now().UTC()}
+			if err := s.writeReview(project.ID, session.ID, *review); err != nil {
+				return Comment{}, err
+			}
+			return review.Comments[commentIndex], nil
+		}
+	}
+	if slices.ContainsFunc(draft.Comments, func(comment Comment) bool { return comment.ID == id }) {
+		return Comment{}, &requestError{http.StatusConflict, fmt.Sprintf("comment %s is a draft the human has not sent yet", id)}
+	}
+	return Comment{}, &requestError{http.StatusNotFound, fmt.Sprintf("there is no comment %s: the ids are in stile review", id)}
+}
+
+func (s *projectStore) handleReply(w http.ResponseWriter, req *http.Request) {
+	project, session, ok := s.sessionRequest(w, req)
+	if !ok {
+		return
+	}
+	id, ok := commentIDFrom(w, req)
+	if !ok {
+		return
+	}
+	var request replyRequest
+	if !readJSON(w, req, &request) {
+		return
+	}
+	comment, err := s.replyToComment(project, session, id, request)
+	if err != nil {
+		writeFailure(w, err, "save the reply")
+		return
+	}
+	writeJSON(w, comment)
 }
 
 func (s *projectStore) closeReview(project Project, session Session, number int, summary string) (Review, error) {

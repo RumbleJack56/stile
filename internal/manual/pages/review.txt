@@ -13,9 +13,11 @@ how to address a review:
   - After each new commit run `stile hunks` and `stile annotate`, as always.
   - If a comment is unclear, ask the human in this chat before you change code.
     Stile has no command for questions.
-  - When every comment is handled and committed, run `stile review done` with a
+  - Answer every comment with `stile review reply`: addressed (the commit that
+    fixed it is recorded) or wont_do (and say why). The human reads it under
+    their comment.
+  - When every comment is answered and committed, run `stile review done` with a
     summary of what you changed and why. The human reads it next to the review.
-  - You cannot approve, resolve or reply to a comment yet: only the human can.
 
 stile review [--json] [--review <n>]
   Prints the reviews that are pending, oldest first. With --review it prints
@@ -49,6 +51,28 @@ stile review [--json] [--review <n>]
     "line" is 0 for a comment on a whole hunk. "tip" is the shadow branch tip
     when the human submitted. "stage" is the code they reviewed: the tip, or a
     commit that also holds their uncommitted changes.
+
+stile review reply --comment <id> --status addressed|wont_do --text <text>
+                   [--commit <ref>] [--json]
+  Answers one comment of a pending review. Answer again to replace the answer.
+  Run it before `stile review done`: a closed review takes no answers.
+
+  flags:
+    --comment <id>    the comment id from `stile review`, like c3 (required)
+    --status <s>      addressed: you changed the code for it. wont_do: you did
+                      not, and --text says why (required)
+    --text <text>     what you did, or why not (required, at most 4000
+                      characters)
+    --commit <ref>    the commit that addressed it. For addressed it defaults
+                      to HEAD, which must be a commit of the session
+    --json            print the comment with its reply as JSON
+
+  output, text:
+    comment: c<id>
+    status:  addressed|wont_do
+    commit:  <short sha>        (only when a commit is recorded)
+  `stile review` then shows "your reply (<status> in <sha>): <text>" under the
+  comment, and the JSON has "reply":{"status":...,"text":...,"commit":...,"at":...}.
 
 stile review done [--review <n>] --summary <text> [--json]
   Closes a review: the page then shows it as addressed with your summary.

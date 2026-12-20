@@ -204,6 +204,12 @@ func (i Info) Reviews(projectID, sessionID string) ([]Review, error) {
 	return reviews, err
 }
 
+func (i Info) ReplyToComment(projectID, sessionID, commentID, status, text, commit string) (Comment, error) {
+	var comment Comment
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/comments/"+url.PathEscape(commentID)+"/reply", map[string]string{"status": status, "text": text, "commit": commit}, &comment)
+	return comment, err
+}
+
 func (i Info) CloseReview(projectID, sessionID string, number int, summary string) (Review, error) {
 	var review Review
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/reviews/"+strconv.Itoa(number)+"/done", map[string]string{"summary": summary}, &review)

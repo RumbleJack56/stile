@@ -205,7 +205,7 @@ export function CommentBlock({ placed, actions }: { placed: Placed; actions: Com
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const isDraft = round === null;
-  const pending = !isDraft && !closed;
+  const pending = !isDraft && !closed && !comment.reply;
 
   if (editing) {
     return (
@@ -225,12 +225,25 @@ export function CommentBlock({ placed, actions }: { placed: Placed; actions: Com
   return (
     <article className={`comment${isDraft ? " draft" : ""}`} aria-label={`${isDraft ? "Draft comment" : `Comment from review ${round}`} ${comment.id}`}>
       <p className="comment-head">
-        <span className={pending ? "tag warn-tag" : "tag"}>{isDraft ? "Draft" : `Review ${round} · ${closed ? "addressed" : "pending"}`}</span>
+        <span className={pending ? "tag warn-tag" : "tag"}>{isDraft ? "Draft" : `Review ${round} · ${closed ? "addressed" : comment.reply ? "answered" : "pending"}`}</span>
         <span className="muted">
           {comment.id} · {whereLabel(comment)}
         </span>
       </p>
       <p className="comment-text">{comment.text}</p>
+      {comment.reply && (
+        <div className={`comment-reply${comment.reply.status === "addressed" ? " addressed" : ""}`}>
+          <p className="comment-head">
+            <span className={comment.reply.status === "addressed" ? "status-done" : "status-warn"}>{comment.reply.status === "addressed" ? "Agent: addressed" : "Agent: won't do"}</span>
+            {comment.reply.commit && (
+              <span className="muted">
+                in <code>{comment.reply.commit.slice(0, 7)}</code>
+              </span>
+            )}
+          </p>
+          <p className="comment-text">{comment.reply.text}</p>
+        </div>
+      )}
       {error && (
         <p className="alert" role="alert">
           {error}
