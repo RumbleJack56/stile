@@ -1,15 +1,16 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { ReactNode, useState } from "react";
 import { ActivityMark } from "./Activity";
-import { Project, Session } from "./api";
+import { Project, ProjectSummary, Session } from "./api";
 import { Icon, IconName } from "./Icons";
 import { useBindings } from "./keymap";
 import markUrl from "./assets/mark.webp";
 import wordmarkUrl from "./assets/wordmark.webp";
-import { sessionsOpenKey, usePref } from "./prefs";
+import { projectsOpenKey, sessionsOpenKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
 
 const sessionsShownAtFirst = 6;
+const projectsShown = 5;
 
 function RailLabel({ icon, children }: { icon: IconName; children: ReactNode }) {
   return (
@@ -20,56 +21,118 @@ function RailLabel({ icon, children }: { icon: IconName; children: ReactNode }) 
   );
 }
 
-function SessionsSection({ project, sessions }: { project: Project; sessions: Session[] }) {
-  const [open, setOpen] = usePref<"open" | "closed">(sessionsOpenKey, "open");
-  const [showAll, setShowAll] = useState(false);
-  const currentId = useLocation({ select: (current) => /^\/p\/[^/]+\/s\/([^/]+)/.exec(current.pathname)?.[1] });
+function RailSection({
+  id,
+  title,
+  openKey,
+  action,
+  children,
+}: {
+  id: string;
+  title: string;
+  openKey: string;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = usePref<"open" | "closed">(openKey, "open");
   const isOpen = open === "open";
-  const shown = showAll ? sessions : sessions.filter((session, index) => index < sessionsShownAtFirst || session.id === currentId);
-
   return (
-    <section className="rail-section" aria-labelledby="rail-sessions-title">
+    <section className="rail-section" aria-labelledby={`rail-${id}-title`}>
       <div className="rail-section-head">
-        <h2 id="rail-sessions-title">
-          <button type="button" className="rail-section-toggle" aria-expanded={isOpen} aria-controls="rail-sessions" onClick={() => setOpen(isOpen ? "closed" : "open")}>
+        <h2 id={`rail-${id}-title`}>
+          <button type="button" className="rail-section-toggle" aria-expanded={isOpen} aria-controls={`rail-${id}`} onClick={() => setOpen(isOpen ? "closed" : "open")}>
             <Icon name="right" size={14} className="chevron" />
-            Sessions
+            {title}
           </button>
         </h2>
-        <Link to="/p/$projectId" params={{ projectId: project.id }} className="icon-button small" title="New session">
-          <Icon name="plus" size={16} />
-          <span className="sr-only">New session</span>
-        </Link>
+        {action}
       </div>
       <div className="rail-collapsible" data-open={isOpen} inert={!isOpen}>
-        <div className="rail-collapsible-inner" id="rail-sessions">
-          {sessions.length === 0 ? (
-            <p className="rail-note">No sessions yet. Use the plus to start one.</p>
-          ) : (
-            <ul className="rail-sessions">
-              {shown.map((session) => (
-                <li key={session.id}>
-                  <Link to="/p/$projectId/s/$sessionId" params={{ projectId: project.id, sessionId: session.id }} className="rail-session" title={session.title}>
-                    <span className="label">{session.title}</span>
-                    <ActivityMark projectId={project.id} session={session} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-          {sessions.length > sessionsShownAtFirst && (
-            <button type="button" className="rail-more" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-              {showAll ? "Show fewer" : `Show all ${sessions.length}`}
-            </button>
-          )}
+        <div className="rail-collapsible-inner" id={`rail-${id}`}>
+          {children}
         </div>
       </div>
     </section>
   );
 }
 
+function ProjectsSection({ project, projects }: { project: Project; projects: ProjectSummary[] }) {
+  const shown = projects.filter((candidate, index) => index < projectsShown || candidate.id === project.id);
+  return (
+    <RailSection id="projects" title="Projects" openKey={projectsOpenKey}>
+      <ul className="rail-sessions">
+        {shown.map((candidate) => (
+          <li key={candidate.id}>
+            <Link
+              to="/p/$projectId"
+              params={{ projectId: candidate.id }}
+              className="rail-session rail-project"
+              title={candidate.path}
+              aria-current={candidate.id === project.id ? "page" : undefined}
+            >
+              <span className="label">{candidate.name}</span>
+              {candidate.working > 0 && (
+                <span className="activity-mark" title="Agent working">
+                  <span className="activity-spinner" aria-hidden="true" />
+                  <span className="sr-only">Agent working</span>
+                </span>
+              )}
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {projects.length > shown.length && (
+        <Link to="/" className="rail-more">
+          More projects
+        </Link>
+      )}
+    </RailSection>
+  );
+}
+
+function SessionsSection({ project, sessions }: { project: Project; sessions: Session[] }) {
+  const [showAll, setShowAll] = useState(false);
+  const currentId = useLocation({ select: (current) => /^\/p\/[^/]+\/s\/([^/]+)/.exec(current.pathname)?.[1] });
+  const shown = showAll ? sessions : sessions.filter((session, index) => index < sessionsShownAtFirst || session.id === currentId);
+
+  return (
+    <RailSection
+      id="sessions"
+      title="Sessions"
+      openKey={sessionsOpenKey}
+      action={
+        <Link to="/p/$projectId" params={{ projectId: project.id }} className="icon-button small" title="New session">
+          <Icon name="plus" size={16} />
+          <span className="sr-only">New session</span>
+        </Link>
+      }
+    >
+      {sessions.length === 0 ? (
+        <p className="rail-note">No sessions yet. Use the plus to start one.</p>
+      ) : (
+        <ul className="rail-sessions">
+          {shown.map((session) => (
+            <li key={session.id}>
+              <Link to="/p/$projectId/s/$sessionId" params={{ projectId: project.id, sessionId: session.id }} className="rail-session" title={session.title}>
+                <span className="label">{session.title}</span>
+                <ActivityMark projectId={project.id} session={session} />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+      {sessions.length > sessionsShownAtFirst && (
+        <button type="button" className="rail-more" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
+          {showAll ? "Show fewer" : `Show all ${sessions.length}`}
+        </button>
+      )}
+    </RailSection>
+  );
+}
+
 export function Rail({
   project,
+  projects,
   sessions,
   collapsed,
   toggle,
@@ -77,6 +140,7 @@ export function Rail({
   children,
 }: {
   project: Project;
+  projects: ProjectSummary[];
   sessions: Session[];
   collapsed: boolean;
   toggle: () => void;
@@ -115,7 +179,10 @@ export function Rail({
             <RailLabel icon="sessions">Sessions</RailLabel>
           </Link>
         ) : (
-          <SessionsSection project={project} sessions={sessions} />
+          <>
+            <ProjectsSection project={project} projects={projects} />
+            <SessionsSection project={project} sessions={sessions} />
+          </>
         )}
       </nav>
       <nav className="rail-foot" aria-label="Settings">

@@ -83,6 +83,7 @@ export function Shell() {
   const projectMatch = useMatch({ from: "/p/$projectId", shouldThrow: false });
   const project = projectMatch?.loaderData?.project;
   const sessions = projectMatch?.loaderData?.sessions ?? [];
+  const projects = projectMatch?.loaderData?.projects ?? [];
   const collapsed = rail === "collapsed";
   const panelOpen = panel === "open";
 
@@ -189,7 +190,7 @@ export function Shell() {
       <Announcer />
       <div className="app" style={widths} data-rail={project ? (collapsed ? "collapsed" : "expanded") : "none"} data-drawer={narrow ? (drawer ?? "closed") : undefined}>
         {project && (
-          <Rail project={project} sessions={sessions} collapsed={collapsed && !narrow} toggle={toggleRail} inert={narrow && drawer !== "rail"}>
+          <Rail project={project} projects={projects} sessions={sessions} collapsed={collapsed && !narrow} toggle={toggleRail} inert={narrow && drawer !== "rail"}>
             {!narrow && !collapsed && (
               <Resizer label="Sidebar width" value={railWidth} min={railWidths.min} max={railWidths.max} fallback={railWidths.fallback} onChange={setRailWidth} />
             )}

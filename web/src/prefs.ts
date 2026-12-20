@@ -55,6 +55,7 @@ export const panelKey = "stile.panel";
 export const railWidthKey = "stile.railWidth";
 export const panelWidthKey = "stile.panelWidth";
 export const sessionsOpenKey = "stile.sessionsOpen";
+export const projectsOpenKey = "stile.projectsOpen";
 export const keysKey = "stile.keys";
 export const codeFontKey = "stile.codeFont";
 export const agentKey = "stile.agent";

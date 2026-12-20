@@ -25,8 +25,8 @@ const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/p/$projectId",
   loader: async ({ params }) => {
-    const [project, sessions] = await Promise.all([fetchProject(params.projectId), fetchSessions(params.projectId)]);
-    return { project, sessions };
+    const [project, sessions, projects] = await Promise.all([fetchProject(params.projectId), fetchSessions(params.projectId), fetchProjects()]);
+    return { project, sessions, projects };
   },
   component: ProjectLayout,
 });
