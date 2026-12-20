@@ -1,4 +1,4 @@
-import { Link, useLocation, useMatch, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Project } from "./api";
 import { Icon } from "./Icons";
 import { modifierName, useBindings } from "./keymap";
@@ -7,33 +7,6 @@ import wordmarkUrl from "./assets/wordmark.webp";
 import { showPalette } from "./Palette";
 import { railKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
-
-function Breadcrumbs({ project }: { project: Project }) {
-  const sessionId = useLocation({ select: (current) => /^\/p\/[^/]+\/s\/([^/]+)/.exec(current.pathname)?.[1] });
-  const sessionTitle = useMatch({ from: "/p/$projectId", shouldThrow: false })?.loaderData?.sessions.find((session) => session.id === sessionId)?.title;
-
-  return (
-    <nav className="crumbs" aria-label="Breadcrumb">
-      <ol>
-        <li>
-          <Link to="/p/$projectId/sessions" params={{ projectId: project.id }} className="crumb" title={`${project.path}: all sessions`} activeOptions={{ exact: true }}>
-            {project.name}
-          </Link>
-        </li>
-        {sessionTitle && (
-          <li>
-            <span className="crumb-sep" aria-hidden="true">
-              /
-            </span>
-            <span className="crumb crumb-current" aria-current="page" title={sessionTitle}>
-              {sessionTitle}
-            </span>
-          </li>
-        )}
-      </ol>
-    </nav>
-  );
-}
 
 export function Topbar({ project }: { project?: Project }) {
   const { narrow, hasPanel, panelOpen, togglePanel, openDrawer, drawer } = useShell();
@@ -72,7 +45,6 @@ export function Topbar({ project }: { project?: Project }) {
           <span className="sr-only">{panelShown ? "Hide the review panel" : "Show the review panel"}</span>
         </button>
       )}
-      {project && <Breadcrumbs project={project} />}
       <button type="button" className="search-trigger" onClick={showPalette} aria-keyshortcuts="Control+K Meta+K">
         <Icon name="search" size={16} />
         <span className="search-label">Search</span>

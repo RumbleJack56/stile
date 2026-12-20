@@ -54,10 +54,6 @@
 }
 
 @media (max-width: 47.99rem) {
-  .crumbs {
-    display: none;
-  }
-
   .topbar .search-trigger {
     inline-size: auto;
     margin-inline-start: auto;
