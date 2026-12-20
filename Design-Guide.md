@@ -30,8 +30,8 @@ A group label that only sorts things, such as a folder name above its tiles, bel
 ### 1.3 Type
 
 - One sans (Figtree) for text and one mono for code, paths and ids.
-- **Sizes in use should shrink to six tokens:** 12, 13, 14, 15, 20 and 26 px. Today the CSS has 19 distinct sizes, and several pairs are near-twins: 0.72/0.75/0.78 rem, 0.85/0.86/0.875 rem and 0.9/0.9375/0.95 rem. Add `--text-xs … --text-xl` to `tokens.css` and fold the twins into them, one file per slice (see 3.2).
-- **Weights:** 400 for text, 600 for emphasis, 700 for the h1 only. Today 450, 500, 550 and 650 also appear. 650 is used 13 times, so 650 and 600 should merge into one value.
+- **Sizes are six tokens in `tokens.css`:** `--text-xs` 12, `--text-sm` 13, `--text-md` 14, `--text-base` 15, `--text-lg` 20 and `--text-xl` 26 px. The near-twins (0.72/0.75/0.78, 0.85/0.86/0.875 and 0.9/0.9375/0.95 rem) are folded into them. A few one-off sizes remain: 1 rem, 1.0625 rem, 1.125 rem, the title `clamp()` and `em` units.
+- **Weights are three tokens:** `--weight-regular` 400 for text, `--weight-strong` 600 for emphasis (it replaces 550, 600 and 650) and `--weight-heading` 700 for headings. A plain 500 remains on a few controls.
 - Show hierarchy through weight and colour before size, and do not lean on a label when the value explains itself ("3 of 3 explained", not "Explained: 3/3").
 
 ### 1.4 Colour
@@ -94,11 +94,11 @@ A group label that only sorts things, such as a folder name above its tiles, bel
 
 ### 3.1 Next slices (each small)
 
-1. **Let the human edit the brief.** Add an inline edit on the session page, or an optional "What is it for?" line in the new-session composer. Today only the agent writes it.
-2. **Make the Uncommitted row quieter.** When nothing is uncommitted, it still sits at the top of the commit list as "nothing yet". Move it to the end, or hide it until there are changes (`g u` still reaches it).
-3. **Two wordmarks on project pages.** The rail shows the mark and the topbar shows the wordmark side by side. Pick one: either the rail mark goes home and the collapse moves to the rail edge, or the topbar drops the wordmark while the rail is shown.
-4. **Commit list density.** Each row shows the subject, sha and +/−. The sha could move to the tooltip, leaving subject and size. Then add a per-commit "explained" or "viewed" mark, which is already in the TODO.
-5. **Type and space tokens** (1.3, 1.5): fold the sizes and weights, one CSS file per slice, and check nothing moves visibly.
+1. **Let the human edit the brief.** Done: a pencil beside the brief edits it inline, and "Add a brief" appears once the agent has started.
+2. **Make the Uncommitted row quieter.** Done: the row is hidden until there are changes (it stays while selected, and `l` and `g u` still reach it).
+3. **Two wordmarks on project pages.** Done: with the rail open, the wordmark sits in the rail head and the topbar drops it. The topbar keeps it on the home page, on narrow screens and when the rail is collapsed.
+4. **Commit list density.** Sha part done: each row shows the subject and size, and the sha is in the tooltip. A per-commit "explained" or "viewed" mark is still open and is already in the TODO.
+5. **Type tokens.** Done (1.3): sizes and weights use the new tokens in every CSS file. Space tokens (1.5) are still open.
 6. **Sessions page:** it lists the same titles as the rail. Either give its tiles more (commits, drafts, agent state) or drop the page and let "N more" expand in place.
 
 ### 3.2 Architecture items that touch the UI
