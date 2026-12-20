@@ -94,15 +94,6 @@ func (s *projectStore) listItems(projectID string, sessions []Session) []session
 	return items
 }
 
-type requestError struct {
-	status  int
-	message string
-}
-
-func (e *requestError) Error() string {
-	return e.message
-}
-
 func slugify(title string) string {
 	slug := slugSeparators.ReplaceAllString(strings.ToLower(title), "-")
 	slug = strings.Trim(slug, "-")
@@ -400,11 +391,7 @@ func (s *projectStore) sessionFor(w http.ResponseWriter, req *http.Request, proj
 }
 
 func (s *projectStore) handleSession(w http.ResponseWriter, req *http.Request) {
-	project, ok := s.projectFor(w, req)
-	if !ok {
-		return
-	}
-	session, ok := s.sessionFor(w, req, project)
+	project, session, ok := s.sessionRequest(w, req)
 	if !ok {
 		return
 	}
@@ -462,12 +449,7 @@ func (s *projectStore) handleListSessions(w http.ResponseWriter, req *http.Reque
 }
 
 func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {
-	project, ok := s.projectFor(w, req)
-	if !ok {
-		return
-	}
-
-	session, ok := s.sessionFor(w, req, project)
+	project, session, ok := s.sessionRequest(w, req)
 	if !ok {
 		return
 	}

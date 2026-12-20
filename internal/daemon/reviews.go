@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -399,20 +398,6 @@ func (s *projectStore) closeReview(project Project, session Session, number int,
 	}
 	reviews[index].Done = &ReviewDone{At: time.Now().UTC(), Summary: summary}
 	return reviews[index], s.writeReview(project.ID, session.ID, reviews[index])
-}
-
-func (s *projectStore) sessionRequest(w http.ResponseWriter, req *http.Request) (Project, Session, bool) {
-	project, ok := s.projectFor(w, req)
-	if !ok {
-		return Project{}, Session{}, false
-	}
-	session, ok := s.sessionFor(w, req, project)
-	return project, session, ok
-}
-
-func writeJSON(w http.ResponseWriter, value any) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(value)
 }
 
 func commentIDFrom(w http.ResponseWriter, req *http.Request) (string, bool) {

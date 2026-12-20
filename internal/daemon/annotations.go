@@ -3,9 +3,7 @@ package daemon
 import (
 	"cmp"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"log"
 	"math"
 	"net/http"
 	"path/filepath"
@@ -258,22 +256,8 @@ func describeHunkIDs(hunks []reviewHunk) string {
 	return "its hunks are " + strings.Join(listed, ", ") + "; list them with `stile hunks`"
 }
 
-func writeFailure(w http.ResponseWriter, err error, doing string) {
-	var refusal *requestError
-	if errors.As(err, &refusal) {
-		http.Error(w, refusal.message, refusal.status)
-		return
-	}
-	log.Printf("%s: %v", doing, err)
-	http.Error(w, "cannot "+doing+": "+err.Error(), http.StatusInternalServerError)
-}
-
 func (s *projectStore) handleHunks(w http.ResponseWriter, req *http.Request) {
-	project, ok := s.projectFor(w, req)
-	if !ok {
-		return
-	}
-	session, ok := s.sessionFor(w, req, project)
+	project, session, ok := s.sessionRequest(w, req)
 	if !ok {
 		return
 	}
@@ -293,11 +277,7 @@ func (s *projectStore) handleHunks(w http.ResponseWriter, req *http.Request) {
 }
 
 func (s *projectStore) handleAnnotate(w http.ResponseWriter, req *http.Request) {
-	project, ok := s.projectFor(w, req)
-	if !ok {
-		return
-	}
-	session, ok := s.sessionFor(w, req, project)
+	project, session, ok := s.sessionRequest(w, req)
 	if !ok {
 		return
 	}
