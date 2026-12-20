@@ -1,7 +1,7 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
-import { addComment, Comment, deleteComment, Draft, editComment, NewComment, ReviewRound, saveOverall, submitReview } from "./api";
-import { announce } from "./Announcer";
+import { addComment, Comment, deleteComment, Draft, editComment, Hunk, NewComment, ReviewRound, saveOverall, Side, submitReview } from "./api";
+import { announce, toast } from "./Announcer";
 import { Time } from "./Time";
 
 export type Placed = { comment: Comment; round: number | null; closed: boolean };
@@ -43,6 +43,58 @@ export function useCommentActions(projectId: string, sessionId: string) {
 }
 
 export type CommentActions = ReturnType<typeof useCommentActions>;
+
+export type Composing = { hunk: string; line: number; side: Side };
+
+export function useComposer(actions: CommentActions, selected: string, hunks: Hunk[]) {
+  const [composing, setComposing] = useState<Composing | null>(null);
+  const draftText = useRef("");
+  const opener = useRef<HTMLElement | null>(null);
+  const lastView = useRef({ selected, hunks });
+
+  useEffect(() => {
+    const before = lastView.current;
+    lastView.current = { selected, hunks };
+    if (!composing || before.selected !== selected || hunks.some((hunk) => hunk.id === composing.hunk)) return;
+    const old = before.hunks.find((hunk) => hunk.id === composing.hunk);
+    const sameFile = old ? hunks.filter((hunk) => hunk.file === old.file) : [];
+    if (!old || sameFile.length === 0) {
+      draftText.current = "";
+      setComposing(null);
+      toast("The code you were commenting on is gone, so the comment was dropped");
+      return;
+    }
+    const ordinal = before.hunks.filter((hunk) => hunk.file === old.file).indexOf(old);
+    setComposing({ hunk: sameFile[Math.min(ordinal, sameFile.length - 1)].id, line: 0, side: "" });
+    toast("The code changed under your comment, so it now points at the whole hunk");
+  }, [hunks]);
+
+  useEffect(() => {
+    setComposing(null);
+  }, [selected]);
+
+  function startComment(next: Composing) {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    draftText.current = "";
+    setComposing(next);
+  }
+
+  function stopComment() {
+    draftText.current = "";
+    setComposing(null);
+    requestAnimationFrame(() => {
+      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
+    });
+  }
+
+  async function saveComment(text: string) {
+    if (!composing) return;
+    await actions.add({ commit: selected, hunk: composing.hunk, line: composing.line, side: composing.side, text });
+    stopComment();
+  }
+
+  return { composing, draftText, startComment, stopComment, saveComment };
+}
 
 export function Composer({
   label,

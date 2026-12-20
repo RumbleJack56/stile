@@ -1,10 +1,9 @@
 import { Fragment, useEffect, useId, useMemo, useRef } from "react";
 import { Hunk, Side } from "./api";
-import { CommentActions, CommentBlock, Composer, Placed } from "./Comments";
+import { CommentActions, CommentBlock, Composer, Composing, Placed } from "./Comments";
 import { anchorOf, rangeLabel, sitsOn } from "./diffLines";
 import { deriveSteps, rowInStep } from "./steps";
 
-export type Composing = { hunk: string; line: number; side: Side };
 
 export function HunkView({
   hunk,

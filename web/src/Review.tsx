@@ -2,10 +2,10 @@ import { useNavigate, useRouter } from "@tanstack/react-router";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { SessionDetail } from "./api";
 import { announce, toast } from "./Announcer";
-import { placeComments, SubmitDialog, useCommentActions } from "./Comments";
+import { placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
 import { SizeCounts, useCommitMoves } from "./Commits";
 import { anchorOf, groupByFile, plural, rangeLabel, recommendedCommitLines } from "./diffLines";
-import { Composing, HunkView } from "./HunkView";
+import { HunkView } from "./HunkView";
 import { useShortcuts } from "./keys";
 import { KeyHint } from "./KeyHint";
 import { useBindings } from "./keymap";
@@ -29,11 +29,8 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
   const actions = useCommentActions(projectId, session.id);
   const binding = useBindings();
   const placedByHunk = useMemo(() => placeComments(session.draft, session.reviews), [session.draft, session.reviews]);
-  const [composing, setComposing] = useState<Composing | null>(null);
-  const draftText = useRef("");
-  const lastView = useRef({ selected, hunks });
+  const { composing, draftText, startComment, stopComment, saveComment } = useComposer(actions, selected, hunks);
   const [submitOpen, setSubmitOpen] = useState(false);
-  const opener = useRef<HTMLElement | null>(null);
   const commitsNav = useRef<HTMLElement>(null);
   useCommitMoves(projectId, session, commitsNav);
 
@@ -59,47 +56,6 @@ export function Review({ session, projectId, empty }: { session: SessionDetail; 
       viewTransition: false,
     });
   }, [selected, session.id]);
-
-  useEffect(() => {
-    setComposing(null);
-  }, [selected]);
-
-  useEffect(() => {
-    const before = lastView.current;
-    lastView.current = { selected, hunks };
-    if (!composing || before.selected !== selected || hunks.some((hunk) => hunk.id === composing.hunk)) return;
-    const old = before.hunks.find((hunk) => hunk.id === composing.hunk);
-    const sameFile = old ? hunks.filter((hunk) => hunk.file === old.file) : [];
-    if (!old || sameFile.length === 0) {
-      draftText.current = "";
-      setComposing(null);
-      toast("The code you were commenting on is gone, so the comment was dropped");
-      return;
-    }
-    const ordinal = before.hunks.filter((hunk) => hunk.file === old.file).indexOf(old);
-    setComposing({ hunk: sameFile[Math.min(ordinal, sameFile.length - 1)].id, line: 0, side: "" });
-    toast("The code changed under your comment, so it now points at the whole hunk");
-  }, [hunks]);
-
-  function startComment(next: Composing) {
-    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    draftText.current = "";
-    setComposing(next);
-  }
-
-  function stopComment() {
-    draftText.current = "";
-    setComposing(null);
-    requestAnimationFrame(() => {
-      if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
-    });
-  }
-
-  async function saveComment(text: string) {
-    if (!composing) return;
-    await actions.add({ commit: selected, hunk: composing.hunk, line: composing.line, side: composing.side, text });
-    stopComment();
-  }
 
   function commentOnCurrent() {
     if (hunks.length === 0) {
