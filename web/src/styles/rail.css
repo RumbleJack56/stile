@@ -68,14 +68,14 @@
 .rail-link {
   block-size: 2.5rem;
   padding-inline: 0.7rem;
-  font-weight: 550;
+  font-weight: var(--weight-strong);
 }
 
 .rail-session {
   justify-content: space-between;
   block-size: 2.125rem;
   padding-inline: 0.7rem 0.5rem;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .rail-link:hover,
@@ -88,7 +88,7 @@
 .rail-link[aria-current="page"],
 .rail-session[aria-current="page"] {
   color: var(--text);
-  font-weight: 650;
+  font-weight: var(--weight-strong);
   background: var(--hover);
 }
 
@@ -118,8 +118,8 @@
   flex: 1;
   min-inline-size: 0;
   margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 650;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   letter-spacing: 0;
 }
 
@@ -193,7 +193,7 @@
   min-block-size: 2rem;
   padding-inline: 0.7rem;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   font-weight: 500;
   background: transparent;
   border-radius: var(--r-sm);
@@ -208,7 +208,7 @@
 .rail-note {
   margin: 0.25rem 0.7rem 0.5rem;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .activity-mark {

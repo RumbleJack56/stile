@@ -33,6 +33,16 @@
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
 
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.625rem;
+  --weight-regular: 400;
+  --weight-strong: 600;
+  --weight-heading: 700;
+
   --topbar-h: 3.5rem;
   --rail-open: 14.5rem;
   --rail-closed: 3.75rem;

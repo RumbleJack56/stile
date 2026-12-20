@@ -4,7 +4,7 @@
 
 .hint {
   margin: 0.75rem 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   text-align: center;
 }
 
@@ -41,7 +41,7 @@
 }
 
 .empty-title {
-  font-weight: 650;
+  font-weight: var(--weight-strong);
 }
 
 .hero {
@@ -163,7 +163,7 @@
 
 .chip {
   padding: 0.05rem 0.45rem;
-  font-size: 0.78rem;
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
   background: var(--hover);
   border-radius: 0.375rem;

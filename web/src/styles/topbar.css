@@ -63,7 +63,7 @@
   flex: 1 1 0;
   min-inline-size: 0;
   color: var(--muted);
-  font-size: 0.875rem;
+  font-size: var(--text-md);
 }
 
 .crumbs ol {
@@ -110,7 +110,7 @@ a.crumb:hover {
 
 .crumb-current {
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--weight-strong);
 }
 
 .crumb-sep {
@@ -128,8 +128,8 @@ a.crumb:hover {
   margin-inline-start: auto;
   padding: 0 var(--search-pad) 0 0.85rem;
   color: var(--muted);
-  font-size: 0.875rem;
-  font-weight: 450;
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);

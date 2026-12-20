@@ -29,8 +29,8 @@
 
 .project-head h2 {
   min-inline-size: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
   letter-spacing: 0;
 }
 
@@ -95,7 +95,7 @@
 .tile-title {
   display: -webkit-box;
   overflow: hidden;
-  font-weight: 600;
+  font-weight: var(--weight-strong);
   line-height: 1.35;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -111,7 +111,7 @@
   display: -webkit-box;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   line-height: 1.45;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -122,7 +122,7 @@
   align-items: center;
   gap: 0.5rem;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
 }
 
 .tile-new {
@@ -148,7 +148,7 @@
   gap: 0.25rem;
   justify-self: start;
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-sm);
   text-decoration: none;
 }
 
