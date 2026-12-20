@@ -1,10 +1,10 @@
 import { Link, useLocation, useMatch, useRouterState } from "@tanstack/react-router";
 import { Project } from "./api";
 import { Icon } from "./Icons";
-import { useBindings } from "./keymap";
+import { modifierName, useBindings } from "./keymap";
 import markUrl from "./assets/mark.webp";
 import wordmarkUrl from "./assets/wordmark.webp";
-import { modifierName, showPalette } from "./Palette";
+import { showPalette } from "./Palette";
 import { railKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
 
@@ -73,7 +73,7 @@ export function Topbar({ project }: { project?: Project }) {
         </button>
       )}
       {project && <Breadcrumbs project={project} />}
-      <button type="button" className="search-trigger" onClick={showPalette} aria-keyshortcuts="/ Control+K Meta+K">
+      <button type="button" className="search-trigger" onClick={showPalette} aria-keyshortcuts="Control+K Meta+K">
         <Icon name="search" size={16} />
         <span className="search-label">Search</span>
         <span className="search-keys" aria-hidden="true">

@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { announce } from "./Announcer";
-import { ActionId, actionIds, actions, bindingProblem, groups, rebind, resetAllBindings, resetBinding, useBindings, useOverriddenActions } from "./keymap";
+import { ActionId, actionIds, actions, bindingProblem, groups, keyCaps, rebind, resetAllBindings, resetBinding, useBindings, useOverriddenActions } from "./keymap";
 
 const modifierKeys = new Set(["Shift", "Control", "Alt", "AltGraph", "Meta", "CapsLock"]);
 
 function Caps({ binding }: { binding: string }) {
   return (
     <span className="keycaps">
-      {binding.split(" ").map((key, index) => (
-        <kbd key={index}>{key === "Escape" ? "Esc" : key}</kbd>
+      {keyCaps(binding).flat().map((key, index) => (
+        <kbd key={index}>{key}</kbd>
       ))}
     </span>
   );

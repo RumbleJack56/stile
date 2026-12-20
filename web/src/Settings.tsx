@@ -3,7 +3,7 @@ import { Project } from "./api";
 import { CopyButton } from "./CopyButton";
 import { KeyBindings } from "./KeyBindings";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
-import { modifierName } from "./Palette";
+import { modifierName } from "./keymap";
 import { changeCodeFont, changeMotion, changeTheme, clearPref, codeFontKey, Motion, motionKey, panelWidthKey, railWidthKey, Theme, themeKey, usePref } from "./prefs";
 import { Segmented } from "./Segmented";
 
@@ -105,7 +105,7 @@ export function Settings({ project }: { project: Project }) {
           <div>
             <h2>Keyboard</h2>
             <p className="muted">
-              Single keys move through a review. <kbd>{modifier}</kbd> <kbd>K</kbd> searches and cannot be changed. Press <kbd>?</kbd> anywhere to see the keys for the page you are on.
+              Single keys move through a review. <kbd>{modifier}</kbd> <kbd>K</kbd> searches, <kbd>{modifier}</kbd> <kbd>/</kbd> lists the keys for the page you are on and <kbd>{modifier}</kbd> <kbd>.</kbd> opens these settings; those three cannot be changed.
               Choose Change, press the new key (or two keys, like <kbd>g</kbd> <kbd>p</kbd>) and press Enter.
             </p>
           </div>

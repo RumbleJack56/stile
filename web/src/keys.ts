@@ -70,9 +70,24 @@ function isTyping(target: EventTarget | null): boolean {
   );
 }
 
+function handleChord(event: KeyboardEvent) {
+  if (event.altKey || document.querySelector("dialog:modal")) return;
+  const chord = `Mod+${event.key.toLowerCase()}`;
+  const match = collect().find((shortcut) => bindingFor(shortcut.id) === chord);
+  if (!match) return;
+  event.preventDefault();
+  match.run();
+}
+
 function handleKeyDown(event: KeyboardEvent) {
-  if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.defaultPrevented || event.isComposing) return;
+  if (event.ctrlKey || event.metaKey) {
+    handleChord(event);
+    return;
+  }
+  if (event.altKey) return;
   if (modifierKeys.has(event.key) || isTyping(event.target) || document.querySelector("dialog:modal")) return;
+  if (event.key === "Enter" && event.target instanceof Element && event.target.closest("a, button, summary, [role=button]")) return;
 
   const bindings = collect().map((shortcut) => ({ keys: bindingFor(shortcut.id), run: shortcut.run }));
   const earlier = pendingKeys;

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { announce } from "./Announcer";
 import { Icon } from "./Icons";
+import { keyCaps } from "./keymap";
 import { paletteGroups, searchItems, useRegisteredPaletteItems } from "./palette";
 
 let openPalette = () => {};
@@ -9,9 +10,6 @@ export function showPalette() {
   openPalette();
 }
 
-export function modifierName(): string {
-  return /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
-}
 
 export function Palette() {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -32,16 +30,17 @@ export function Palette() {
       dialog.current?.showModal();
       field.current?.focus();
     };
+    // Ctrl or ⌘ + K opens the palette through the shared key handler, which ignores keys while a dialog is open, so the palette closes itself here.
+    const element = dialog.current;
     function onKeyDown(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
-        if (dialog.current?.open) dialog.current.close();
-        else openPalette();
+        element?.close();
       }
     }
-    document.addEventListener("keydown", onKeyDown);
+    element?.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      element?.removeEventListener("keydown", onKeyDown);
       openPalette = () => {};
     };
   }, []);
@@ -127,7 +126,7 @@ export function Palette() {
                 {item.detail && <span className="palette-detail">{item.detail}</span>}
                 {item.keys && (
                   <span className="palette-keys" aria-hidden="true">
-                    {item.keys.split(" ").map((key, index) => (
+                    {keyCaps(item.keys).flat().map((key, index) => (
                       <kbd key={index}>{key}</kbd>
                     ))}
                   </span>

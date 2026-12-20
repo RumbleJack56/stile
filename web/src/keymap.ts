@@ -11,30 +11,45 @@ export const actions = {
   "go-projects": { group: "Go to", label: "All projects", keys: "g p" },
   "go-new": { group: "Go to", label: "New session", keys: "g n" },
   "go-sessions": { group: "Go to", label: "All sessions", keys: "g s" },
-  "go-settings": { group: "Go to", label: "Settings", keys: "g ," },
+  "go-settings": { group: "Go to", label: "Settings", keys: "Mod+.", fixed: true },
   "go-uncommitted": { group: "Go to", label: "Uncommitted changes", keys: "g u" },
-  "commit-previous": { group: "Commits", label: "Previous commit (older)", keys: "h" },
-  "commit-next": { group: "Commits", label: "Next commit (newer, then the uncommitted changes)", keys: "l" },
-  "commit-first": { group: "Commits", label: "Oldest commit", keys: "H" },
+  "go-overview": { group: "Go to", label: "Session overview", keys: "g o" },
+  "commit-previous": { group: "Commits", label: "Previous subtask (older commit)", keys: "h" },
+  "commit-next": { group: "Commits", label: "Next subtask (newer commit, then the uncommitted changes)", keys: "l" },
+  "commit-first": { group: "Commits", label: "First subtask", keys: "H" },
   "commit-last": { group: "Commits", label: "Latest changes", keys: "L" },
   "file-previous": { group: "Files", label: "Previous file", keys: "K" },
   "file-next": { group: "Files", label: "Next file", keys: "J" },
-  "hunk-previous": { group: "Hunks", label: "Previous hunk (previous step while stepping)", keys: "k" },
-  "hunk-next": { group: "Hunks", label: "Next hunk (next step while stepping)", keys: "j" },
-  step: { group: "Steps", label: "Step through the changes, or leave step mode", keys: "s" },
-  "step-leave": { group: "Steps", label: "Leave step mode", keys: "Escape", fixed: true },
+  "hunk-previous": { group: "Hunks", label: "Previous hunk (previous change in step mode)", keys: "k" },
+  "hunk-next": { group: "Hunks", label: "Next hunk (next change in step mode)", keys: "j" },
+  "show-all": { group: "Hunks", label: "Show every hunk, or focus on the current one", keys: "a" },
+  step: { group: "Steps", label: "Switch between hunk mode and step mode", keys: "s" },
+  "step-leave": { group: "Steps", label: "Back to hunk mode", keys: "Escape", fixed: true },
   comment: { group: "Comments", label: "Comment on the current step, or on the current hunk", keys: "c" },
   "submit-review": { group: "Comments", label: "Submit your comments for revision", keys: "S" },
+  "start-review": { group: "Session", label: "Start the review at the first subtask", keys: "Enter", fixed: true },
   refresh: { group: "Session", label: "Refresh the changes", keys: "r" },
   "copy-start": { group: "Session", label: "Copy the get-started command", keys: "y" },
   "toggle-rail": { group: "Layout", label: "Show or hide the sidebar", keys: "b" },
   "toggle-panel": { group: "Layout", label: "Show or hide the review panel", keys: "B" },
   theme: { group: "Layout", label: "Switch theme (system, light, dark)", keys: "t" },
-  search: { group: "Search", label: "Search sessions, commits, files and actions (also Ctrl or ⌘ + K)", keys: "/" },
-  shortcuts: { group: "Help", label: "Show the keyboard shortcuts", keys: "?" },
+  search: { group: "Search", label: "Search sessions, commits, files and actions", keys: "Mod+k", fixed: true },
+  shortcuts: { group: "Help", label: "Show the keyboard shortcuts", keys: "Mod+/", fixed: true },
 } as const satisfies Record<string, Action>;
 
 export type ActionId = keyof typeof actions;
+
+export function modifierName(): string {
+  return /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
+}
+
+// The caps to draw for a binding: "g p" is two presses, "Mod+k" is one chord (Ctrl or ⌘ with K).
+export function keyCaps(binding: string): string[][] {
+  return binding.split(" ").map((key) => {
+    if (key.startsWith("Mod+")) return [modifierName(), key.slice(4).toUpperCase()];
+    return [key === "Escape" ? "Esc" : key];
+  });
+}
 
 export const actionIds = Object.keys(actions) as ActionId[];
 
