@@ -3,6 +3,8 @@ import { Hunk, SessionDetail } from "./api";
 import { Commits, CommitMoves, SizeCounts } from "./Commits";
 import { ReviewsList } from "./Comments";
 import { Icon } from "./Icons";
+import { KeyHint } from "./KeyHint";
+import { ActionId, useBindings } from "./keymap";
 import { currentIndex } from "./reading";
 import { SidePanel, useShell } from "./Shell";
 
@@ -56,9 +58,10 @@ function Move({
 }: {
   label: string;
   status: string;
-  previous: { name: string; keys: string; run: () => void; disabled?: boolean };
-  next: { name: string; keys: string; run: () => void; disabled?: boolean };
+  previous: { name: string; action: ActionId; run: () => void; disabled?: boolean };
+  next: { name: string; action: ActionId; run: () => void; disabled?: boolean };
 }) {
+  const binding = useBindings();
   return (
     <div className="move">
       <p className="move-text">
@@ -66,12 +69,12 @@ function Move({
         <span className="muted move-status">{status}</span>
       </p>
       <div className="move-buttons">
-        <button type="button" className="secondary move-button" onClick={previous.run} disabled={previous.disabled} aria-label={previous.name} aria-keyshortcuts={previous.keys}>
+        <button type="button" className="secondary move-button" onClick={previous.run} disabled={previous.disabled} aria-label={previous.name} aria-keyshortcuts={binding(previous.action)}>
           <Icon name="left" size={16} />
-          <kbd>{previous.keys}</kbd>
+          <KeyHint action={previous.action} />
         </button>
-        <button type="button" className="secondary move-button" onClick={next.run} disabled={next.disabled} aria-label={next.name} aria-keyshortcuts={next.keys}>
-          <kbd>{next.keys}</kbd>
+        <button type="button" className="secondary move-button" onClick={next.run} disabled={next.disabled} aria-label={next.name} aria-keyshortcuts={binding(next.action)}>
+          <KeyHint action={next.action} />
           <Icon name="right" size={16} />
         </button>
       </div>
@@ -123,6 +126,7 @@ export function Navigator({
   onRefresh: () => void;
 }) {
   const { narrow, drawer, closeDrawer } = useShell();
+  const binding = useBindings();
   const seen = useCurrentHunk(rows.length, session.selected);
   const current = stepping ? stepping.hunk : Math.min(seen, rows.length - 1);
   const files = new Set(rows.map((row) => row.hunk.file)).size;
@@ -159,14 +163,14 @@ export function Navigator({
         <Move
           label="Hunk"
           status={rows.length === 0 ? "none" : current < 0 ? `${rows.length} in this view` : `${current + 1} of ${rows.length}`}
-          previous={{ name: "Previous hunk", keys: "K", run: () => onHunk(-1), disabled: rows.length === 0 }}
-          next={{ name: "Next hunk", keys: "J", run: () => onHunk(1), disabled: rows.length === 0 }}
+          previous={{ name: "Previous hunk", action: "hunk-previous", run: () => onHunk(-1), disabled: rows.length === 0 }}
+          next={{ name: "Next hunk", action: "hunk-next", run: () => onHunk(1), disabled: rows.length === 0 }}
         />
         <Move
           label="Commit"
           status={commitMoves.position < 0 ? "none" : `${commitMoves.position + 1} of ${commitMoves.total}`}
-          previous={{ name: "Older commit", keys: "[", run: commitMoves.older, disabled: commitMoves.position <= 0 }}
-          next={{ name: "Newer commit", keys: "]", run: commitMoves.newer, disabled: commitMoves.position < 0 || commitMoves.position >= commitMoves.total - 1 }}
+          previous={{ name: "Older commit", action: "commit-previous", run: commitMoves.older, disabled: commitMoves.position <= 0 }}
+          next={{ name: "Newer commit", action: "commit-next", run: commitMoves.newer, disabled: commitMoves.position < 0 || commitMoves.position >= commitMoves.total - 1 }}
         />
         {stepping ? (
           <div className="move-step">
@@ -178,31 +182,31 @@ export function Navigator({
                 </span>
               </p>
               <div className="move-buttons">
-                <button type="button" className="secondary move-button" onClick={() => onStep(-1)} aria-label="Previous step" aria-keyshortcuts="k">
+                <button type="button" className="secondary move-button" onClick={() => onStep(-1)} aria-label="Previous step" aria-keyshortcuts={binding("hunk-previous")}>
                   <Icon name="left" size={16} />
-                  <kbd>k</kbd>
+                  <KeyHint action="hunk-previous" />
                 </button>
-                <button type="button" className="secondary move-button" onClick={() => onStep(1)} aria-label="Next step" aria-keyshortcuts="j">
-                  <kbd>j</kbd>
+                <button type="button" className="secondary move-button" onClick={() => onStep(1)} aria-label="Next step" aria-keyshortcuts={binding("hunk-next")}>
+                  <KeyHint action="hunk-next" />
                   <Icon name="right" size={16} />
                 </button>
               </div>
             </div>
             <button type="button" className="secondary wide" onClick={onLeave}>
-              Done stepping <kbd>Esc</kbd>
+              Done stepping <KeyHint action="step-leave" />
             </button>
           </div>
         ) : (
           <button type="button" className="secondary wide" onClick={onStart} disabled={rows.length === 0}>
             <Icon name="steps" size={16} />
             Step through changes
-            <kbd>j</kbd>
+            <KeyHint action="step" />
           </button>
         )}
         <button type="button" className="secondary wide" onClick={onRefresh} disabled={busy}>
           <Icon name="refresh" size={16} />
           {busy ? "Refreshing" : "Refresh changes"}
-          <kbd>R</kbd>
+          <KeyHint action="refresh" />
         </button>
         <p className="muted updated">
           Updated <time dateTime={updatedAt.toISOString()}>{updatedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time>

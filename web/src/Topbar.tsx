@@ -1,6 +1,7 @@
 import { Link, useLocation, useMatch, useRouterState } from "@tanstack/react-router";
 import { Project } from "./api";
 import { Icon } from "./Icons";
+import { useBindings } from "./keymap";
 import markUrl from "./assets/mark.webp";
 import wordmarkUrl from "./assets/wordmark.webp";
 import { modifierName, showPalette } from "./Palette";
@@ -36,6 +37,7 @@ function Breadcrumbs({ project }: { project: Project }) {
 export function Topbar({ project }: { project?: Project }) {
   const { narrow, hasPanel, panelOpen, togglePanel, openDrawer, drawer } = useShell();
   const modifier = modifierName();
+  const binding = useBindings();
   const loading = useRouterState({ select: (state) => state.isLoading });
   const panelShown = narrow ? drawer === "panel" : panelOpen;
 
@@ -68,8 +70,8 @@ export function Topbar({ project }: { project?: Project }) {
           onClick={togglePanel}
           aria-expanded={panelShown}
           aria-controls="review-panel"
-          aria-keyshortcuts="Shift+B"
-          title={panelShown ? "Hide the review panel" : "Show the review panel"}
+          aria-keyshortcuts={binding("toggle-panel")}
+          title={`${panelShown ? "Hide the review panel" : "Show the review panel"} (${binding("toggle-panel")})`}
         >
           <Icon name="panel" />
           <span className="sr-only">{panelShown ? "Hide the review panel" : "Show the review panel"}</span>

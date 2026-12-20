@@ -308,7 +308,7 @@ export function ReviewsList({ reviews }: { reviews: ReviewRound[] }) {
         <li key={review.number} className={review.done ? "review-round" : "review-round pending"}>
           <span className="commit-subject">Review {review.number}</span>
           <span className="commit-meta">
-            <span className={`tag${review.done ? "" : " warn-tag"}`}>{review.done ? "addressed" : "sent, waiting"}</span>
+            <span className={`tag ${review.done ? "done-tag" : "warn-tag"}`}>{review.done ? "addressed" : "sent, waiting"}</span>
             <span>
               {review.comments.length} {review.comments.length === 1 ? "comment" : "comments"}
             </span>

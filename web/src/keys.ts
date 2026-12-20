@@ -1,14 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ActionId, actions, bindingFor, groups, useBindings } from "./keymap";
 
-export const groups = ["Go to", "Commits", "Files", "Hunks", "Steps", "Comments", "Session", "Layout", "Search", "Help"] as const;
+export type Shortcut = { id: ActionId; run: () => void };
 
-type Shortcut = {
-  id: string;
-  group: (typeof groups)[number];
-  label: string;
-  keys: string[];
-  run: () => void;
-};
+export type ResolvedShortcut = Shortcut & { group: (typeof groups)[number]; label: string; keys: string };
 
 type Registration = { shortcuts: Shortcut[] };
 
@@ -21,9 +16,7 @@ let pendingKeys = "";
 let pendingTimer = 0;
 
 function collect(): Shortcut[] {
-  return [...registrations]
-    .flatMap((registration) => registration.shortcuts)
-    .sort((first, second) => groups.indexOf(first.group) - groups.indexOf(second.group));
+  return [...registrations].flatMap((registration) => registration.shortcuts);
 }
 
 function publish() {
@@ -38,14 +31,22 @@ function subscribe(listener: () => void) {
   };
 }
 
-export function useRegisteredShortcuts(): Shortcut[] {
-  return useSyncExternalStore(subscribe, () => snapshot);
+export function useRegisteredShortcuts(): ResolvedShortcut[] {
+  const registered = useSyncExternalStore(subscribe, () => snapshot);
+  const binding = useBindings();
+  return useMemo(
+    () =>
+      registered
+        .map((shortcut) => ({ ...shortcut, group: actions[shortcut.id].group, label: actions[shortcut.id].label, keys: binding(shortcut.id) }))
+        .sort((first, second) => groups.indexOf(first.group) - groups.indexOf(second.group)),
+    [registered, binding],
+  );
 }
 
 export function useShortcuts(shortcuts: Shortcut[]) {
   const [registration] = useState<Registration>({ shortcuts });
   registration.shortcuts = shortcuts;
-  const signature = shortcuts.map((shortcut) => [shortcut.id, shortcut.group, shortcut.label, ...shortcut.keys].join("|")).join(";");
+  const signature = shortcuts.map((shortcut) => shortcut.id).join(";");
 
   useEffect(() => {
     registrations.add(registration);
@@ -73,7 +74,7 @@ function handleKeyDown(event: KeyboardEvent) {
   if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.metaKey || event.altKey) return;
   if (modifierKeys.has(event.key) || isTyping(event.target) || document.querySelector("dialog:modal")) return;
 
-  const bindings = collect().flatMap((shortcut) => shortcut.keys.map((keys) => ({ keys, run: shortcut.run })));
+  const bindings = collect().map((shortcut) => ({ keys: bindingFor(shortcut.id), run: shortcut.run }));
   const earlier = pendingKeys;
   clearPending();
 

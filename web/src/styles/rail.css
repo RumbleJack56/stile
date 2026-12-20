@@ -212,8 +212,8 @@
   flex: none;
   inline-size: 0.75rem;
   block-size: 0.75rem;
-  border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
-  border-block-start-color: var(--accent);
+  border: 2px solid color-mix(in srgb, var(--leaf) 28%, transparent);
+  border-block-start-color: var(--leaf);
   border-radius: 50%;
   animation: spin 0.9s linear infinite;
 }

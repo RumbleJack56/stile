@@ -3,6 +3,7 @@ import { ReactNode, useState } from "react";
 import { ActivityMark } from "./Activity";
 import { Project, Session } from "./api";
 import { Icon, IconName } from "./Icons";
+import { useBindings } from "./keymap";
 import markUrl from "./assets/mark.webp";
 import { sessionsOpenKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
@@ -82,6 +83,7 @@ export function Rail({
   children?: ReactNode;
 }) {
   const { narrow, drawer } = useShell();
+  const binding = useBindings();
   return (
     <aside className="rail" aria-label="Sidebar" data-collapsed={collapsed || undefined} inert={inert}>
       <div className="rail-head">
@@ -91,7 +93,8 @@ export function Rail({
           onClick={toggle}
           aria-expanded={narrow ? drawer === "rail" : !collapsed}
           aria-controls="rail-nav"
-          title={collapsed ? "Expand the sidebar" : "Collapse the sidebar"}
+          aria-keyshortcuts={binding("toggle-rail")}
+          title={`${collapsed ? "Expand the sidebar" : "Collapse the sidebar"} (${binding("toggle-rail")})`}
         >
           <img src={markUrl} alt="" width="30" height="26" />
           <span className="sr-only">{narrow ? "Close the sidebar" : collapsed ? "Expand the sidebar" : "Collapse the sidebar"}</span>

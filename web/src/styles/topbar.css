@@ -132,7 +132,7 @@ a.crumb:hover {
   font-weight: 450;
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: calc(var(--search-h) / 2);
+  border-radius: var(--r-md);
 }
 
 .search-trigger:hover:not(:disabled) {
@@ -152,7 +152,7 @@ a.crumb:hover {
 }
 
 .search-keys kbd {
-  border-radius: calc(var(--search-h) / 2 - var(--search-pad) - 1px);
+  border-radius: var(--r-sm);
 }
 
 .crumbs + .search-trigger {

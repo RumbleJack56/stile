@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { Announcer, toast } from "./Announcer";
 import { Keyboard, showShortcuts } from "./Keyboard";
 import { useShortcuts } from "./keys";
+import { useBindings } from "./keymap";
 import { Palette } from "./Palette";
 import { usePaletteItems } from "./palette";
 import { changeTheme, nextTheme, panelKey, panelWidthKey, railKey, railWidthKey, Theme, themeKey, usePixelPref, usePref } from "./prefs";
@@ -67,6 +68,7 @@ const themeChoices: { theme: Theme; label: string; icon: "monitor" | "sun" | "mo
 
 export function Shell() {
   const navigate = useNavigate();
+  const binding = useBindings();
   const narrow = useMedia("(max-width: 63.99rem)");
   const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
   const [hasPanel, setHasPanel] = useState(false);
@@ -139,26 +141,26 @@ export function Shell() {
   const goSettings = () => project && navigate({ to: "/p/$projectId/settings", params: { projectId: project.id } });
 
   useShortcuts([
-    { id: "go-projects", group: "Go to", label: "All projects", keys: ["g p"], run: goProjects },
+    { id: "go-projects", run: goProjects },
     ...(project
       ? [
-          { id: "go-new", group: "Go to" as const, label: "New session", keys: ["g n"], run: goNew },
-          { id: "go-sessions", group: "Go to" as const, label: "All sessions", keys: ["g s"], run: goSessions },
-          { id: "go-settings", group: "Go to" as const, label: "Settings", keys: ["g ,"], run: goSettings },
-          { id: "toggle-rail", group: "Layout" as const, label: "Show or hide the sidebar", keys: ["b"], run: toggleRail },
+          { id: "go-new" as const, run: goNew },
+          { id: "go-sessions" as const, run: goSessions },
+          { id: "go-settings" as const, run: goSettings },
+          { id: "toggle-rail" as const, run: toggleRail },
         ]
       : []),
-    ...(hasPanel ? [{ id: "toggle-panel", group: "Layout" as const, label: "Show or hide the review panel", keys: ["B"], run: togglePanel }] : []),
-    { id: "theme", group: "Layout", label: "Switch theme (system, light, dark)", keys: ["t"], run: () => cycleTheme(theme) },
+    ...(hasPanel ? [{ id: "toggle-panel" as const, run: togglePanel }] : []),
+    { id: "theme", run: () => cycleTheme(theme) },
   ]);
 
   usePaletteItems([
-    { id: "go-projects", group: "Go to", label: "All projects", keys: "g p", icon: "folder", run: goProjects },
+    { id: "go-projects", group: "Go to", label: "All projects", keys: binding("go-projects"), icon: "folder", run: goProjects },
     ...(project
       ? [
-          { id: "go-new", group: "Go to" as const, label: "New session", keys: "g n", icon: "plus" as const, run: goNew },
-          { id: "go-sessions", group: "Go to" as const, label: "All sessions", keys: "g s", icon: "sessions" as const, run: goSessions },
-          { id: "go-settings", group: "Go to" as const, label: "Settings", keys: "g ,", icon: "settings" as const, run: goSettings },
+          { id: "go-new", group: "Go to" as const, label: "New session", keys: binding("go-new"), icon: "plus" as const, run: goNew },
+          { id: "go-sessions", group: "Go to" as const, label: "All sessions", keys: binding("go-sessions"), icon: "sessions" as const, run: goSessions },
+          { id: "go-settings", group: "Go to" as const, label: "Settings", keys: binding("go-settings"), icon: "settings" as const, run: goSettings },
           ...sessions.map((session) => ({
             id: `session-${session.id}`,
             group: "Sessions" as const,
@@ -167,11 +169,11 @@ export function Shell() {
             icon: "sessions" as const,
             run: () => navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId: project.id, sessionId: session.id } }),
           })),
-          { id: "rail", group: "Actions" as const, label: collapsed ? "Expand the sidebar" : "Collapse the sidebar", keys: "b", icon: "panel" as const, run: toggleRail },
+          { id: "rail", group: "Actions" as const, label: collapsed ? "Expand the sidebar" : "Collapse the sidebar", keys: binding("toggle-rail"), icon: "panel" as const, run: toggleRail },
         ]
       : []),
-    ...(hasPanel ? [{ id: "panel", group: "Actions" as const, label: panelOpen ? "Hide the review panel" : "Show the review panel", keys: "B", icon: "panel" as const, run: togglePanel }] : []),
-    { id: "shortcuts", group: "Actions", label: "Keyboard shortcuts", keys: "?", icon: "keyboard", run: showShortcuts },
+    ...(hasPanel ? [{ id: "panel", group: "Actions" as const, label: panelOpen ? "Hide the review panel" : "Show the review panel", keys: binding("toggle-panel"), icon: "panel" as const, run: togglePanel }] : []),
+    { id: "shortcuts", group: "Actions", label: "Keyboard shortcuts", keys: binding("shortcuts"), icon: "keyboard", run: showShortcuts },
     ...themeChoices.map((choice) => ({ id: `theme-${choice.theme}`, group: "Appearance" as const, label: choice.label, icon: choice.icon, run: () => changeTheme(choice.theme) })),
   ]);
 

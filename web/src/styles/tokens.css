@@ -1,14 +1,15 @@
 :root {
   color-scheme: light;
-  --bg: #f7f6f1;
+  --bg: #f8f5f0;
   --surface: #ffffff;
-  --sunken: #eeece3;
-  --hover: #ebe8dd;
-  --text: #1b1e18;
-  --muted: #5f6557;
-  --accent: #44693a;
-  --accent-hover: #385a30;
+  --sunken: #f0ebe3;
+  --hover: #ebe4d9;
+  --text: #211b15;
+  --muted: #675d52;
+  --accent: #8a5a36;
+  --accent-hover: #734a2b;
   --on-accent: #ffffff;
+  --leaf: #44693a;
   --danger: #a8200f;
   --danger-bg: #fdeceA;
   --add-bg: #e8f4e3;
@@ -20,14 +21,15 @@
   --warn-bg: #fff3d6;
   --warn-text: #7a4f00;
 
-  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --leaf-soft: color-mix(in srgb, var(--leaf) 14%, transparent);
   --line: color-mix(in srgb, var(--text) 13%, transparent);
   --line-strong: color-mix(in srgb, var(--text) 30%, transparent);
-  --shadow-pop: 0 0.5rem 1.5rem rgb(27 30 24 / 0.16);
+  --shadow-pop: 0 0.5rem 1.5rem rgb(33 27 21 / 0.16);
 
-  --r-sm: 0.5rem;
-  --r-md: 0.75rem;
-  --r-lg: 1rem;
+  --r-sm: 0.25rem;
+  --r-md: 0.5rem;
+  --r-lg: 0.75rem;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --sans: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
 
@@ -53,15 +55,16 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0d0f0b;
-  --surface: #23271e;
-  --sunken: #090b07;
-  --hover: #2e3327;
-  --text: #ebebe2;
-  --muted: #aab09f;
-  --accent: #8fbf7c;
-  --accent-hover: #a6cf95;
-  --on-accent: #0f1d0b;
+  --bg: #120f0b;
+  --surface: #241f18;
+  --sunken: #0c0a07;
+  --hover: #302a21;
+  --text: #ede7dd;
+  --muted: #b2a899;
+  --accent: #d2a475;
+  --accent-hover: #e0b88e;
+  --on-accent: #24160a;
+  --leaf: #8fbf7c;
   --danger: #ff9a8f;
   --danger-bg: #3a1f1b;
   --add-bg: #1c3a24;

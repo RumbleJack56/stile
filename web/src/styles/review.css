@@ -140,7 +140,7 @@
   font-size: 0.75rem;
   font-weight: 600;
   border: 1px solid color-mix(in srgb, var(--warn-text) 45%, transparent);
-  border-radius: 999px;
+  border-radius: var(--r-sm);
 }
 
 .why {
@@ -168,7 +168,7 @@
   font-size: 0.72rem;
   font-weight: 650;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--r-sm);
 }
 
 .diff-scroll {

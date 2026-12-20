@@ -259,7 +259,7 @@ dialog.palette[open] {
   font-size: 0.875rem;
   background: var(--surface);
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--r-sm);
   box-shadow: var(--shadow-pop);
   opacity: 0;
   translate: 0 0.4rem;

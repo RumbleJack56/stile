@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef } from "react";
 import { useKeyboard, useRegisteredShortcuts, useShortcuts } from "./keys";
-import { modifierName, showPalette } from "./Palette";
+import { showPalette } from "./Palette";
 
 let openShortcuts = () => {};
 
@@ -34,8 +34,8 @@ export function Keyboard() {
     };
   }, []);
   useShortcuts([
-    { id: "search", group: "Search", label: "Search sessions, commits, files and actions", keys: ["/", `${modifierName()}+K`], run: showPalette },
-    { id: "shortcuts", group: "Help", label: "Show the keyboard shortcuts", keys: ["?"], run: showShortcuts },
+    { id: "search", run: showPalette },
+    { id: "shortcuts", run: showShortcuts },
   ]);
 
   return (
@@ -49,19 +49,14 @@ export function Keyboard() {
         </form>
         <p className="muted">
           Single keys work anywhere on the page except while you type in a field. A capital letter means hold <kbd>Shift</kbd>. <kbd>Esc</kbd> closes
-          this list.
+          this list. Change any key in Settings.
         </p>
         <dl className="shortcut-list">
           {shortcuts.map((shortcut) => (
             <div key={shortcut.id}>
               <dt>{shortcut.label}</dt>
               <dd>
-                {shortcut.keys.map((sequence, index) => (
-                  <Fragment key={sequence}>
-                    {index > 0 && " or "}
-                    <KeyCaps sequence={sequence} />
-                  </Fragment>
-                ))}
+                <KeyCaps sequence={shortcut.keys} />
               </dd>
             </div>
           ))}

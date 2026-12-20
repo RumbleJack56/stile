@@ -7,6 +7,8 @@ import { SizeCounts, useCommitMoves } from "./Commits";
 import { anchorOf, groupByFile, plural, rangeLabel, recommendedCommitLines } from "./diffLines";
 import { Composing, HunkView } from "./HunkView";
 import { useShortcuts } from "./keys";
+import { KeyHint } from "./KeyHint";
+import { useBindings } from "./keymap";
 import { HunkRow, Navigator } from "./Navigator";
 import { usePaletteItems } from "./palette";
 import { currentIndex } from "./reading";
@@ -26,6 +28,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const walkRef = useRef(walk);
   const active = clampWalk(walk, counts);
   const actions = useCommentActions(projectId, session.id);
+  const binding = useBindings();
   const placedByHunk = useMemo(() => placeComments(session.draft, session.reviews), [session.draft, session.reviews]);
   const [composing, setComposing] = useState<Composing | null>(null);
   const [submitOpen, setSubmitOpen] = useState(false);
@@ -104,7 +107,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     const current = clampWalk(walkRef.current, counts);
     if (!current) {
       if (direction > 0) goTo({ hunk: Math.max(0, currentIndex([...document.querySelectorAll(".hunk")])), step: 1 });
-      else announce("Not stepping. Press j to step through the changes.");
+      else announce("Not stepping. Press s to step through the changes.");
     } else if (direction > 0) {
       if (current.step < counts[current.hunk]) goTo({ hunk: current.hunk, step: current.step + 1 });
       else if (current.hunk + 1 < hunks.length) goTo({ hunk: current.hunk + 1, step: 1 });
@@ -150,16 +153,15 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   }
 
   useShortcuts([
-    { id: "file-previous", group: "Files", label: "Previous file", keys: ["{"], run: () => moveTo(".file", -1, "File", ".file-name") },
-    { id: "file-next", group: "Files", label: "Next file", keys: ["}"], run: () => moveTo(".file", 1, "File", ".file-name") },
-    { id: "hunk-next", group: "Hunks", label: "Next hunk", keys: ["J"], run: () => moveHunk(1) },
-    { id: "hunk-previous", group: "Hunks", label: "Previous hunk", keys: ["K"], run: () => moveHunk(-1) },
-    { id: "step-next", group: "Steps", label: "Next step (starts stepping at the current hunk)", keys: ["j"], run: () => stepBy(1) },
-    { id: "step-previous", group: "Steps", label: "Previous step", keys: ["k"], run: () => stepBy(-1) },
-    ...(active ? [{ id: "step-leave", group: "Steps" as const, label: "Leave step mode", keys: ["Escape"], run: leave }] : []),
-    { id: "comment", group: "Comments", label: "Comment on the current step, or on the current hunk", keys: ["c"], run: commentOnCurrent },
-    { id: "submit-review", group: "Comments", label: "Submit your comments for revision", keys: ["S"], run: () => setSubmitOpen(true) },
-    { id: "refresh", group: "Session", label: "Refresh the changes", keys: ["R"], run: refresh },
+    { id: "file-previous", run: () => moveTo(".file", -1, "File", ".file-name") },
+    { id: "file-next", run: () => moveTo(".file", 1, "File", ".file-name") },
+    { id: "hunk-next", run: () => (active ? stepBy(1) : moveHunk(1)) },
+    { id: "hunk-previous", run: () => (active ? stepBy(-1) : moveHunk(-1)) },
+    { id: "step", run: active ? leave : start },
+    ...(active ? [{ id: "step-leave" as const, run: leave }] : []),
+    { id: "comment", run: commentOnCurrent },
+    { id: "submit-review", run: () => setSubmitOpen(true) },
+    { id: "refresh", run: refresh },
   ]);
 
   const isUncommitted = selected === "uncommitted";
@@ -180,9 +182,9 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const scope = isUncommitted ? "Uncommitted changes" : commit ? `Commit ${commit.id.slice(0, 7)}` : "Nothing to review yet";
 
   usePaletteItems([
-    { id: "act-submit", group: "Actions", label: "Submit for revision", keys: "S", icon: "send", run: () => setSubmitOpen(true) },
-    { id: "act-refresh", group: "Actions", label: "Refresh changes", keys: "R", icon: "refresh", run: refresh },
-    { id: "act-step", group: "Actions", label: active ? "Leave step mode" : "Step through changes", keys: "j", icon: "steps", run: active ? leave : start },
+    { id: "act-submit", group: "Actions", label: "Submit for revision", keys: binding("submit-review"), icon: "send", run: () => setSubmitOpen(true) },
+    { id: "act-refresh", group: "Actions", label: "Refresh changes", keys: binding("refresh"), icon: "refresh", run: refresh },
+    { id: "act-step", group: "Actions", label: active ? "Leave step mode" : "Step through changes", keys: binding("step"), icon: "steps", run: active ? leave : start },
     ...files.map((file) => ({
       id: `file-${file.file}`,
       group: "Files" as const,
@@ -293,10 +295,10 @@ export function Review({ session, projectId }: { session: SessionDetail; project
             </span>
             <span className="stepbar-buttons">
               <button type="button" className="secondary" onClick={() => stepBy(-1)}>
-                Previous <kbd>k</kbd>
+                Previous <KeyHint action="hunk-previous" />
               </button>
               <button type="button" className="secondary next" onClick={() => stepBy(1)}>
-                Next <kbd>j</kbd>
+                Next <KeyHint action="hunk-next" />
               </button>
               <button type="button" className="secondary" onClick={leave}>
                 Done <kbd>Esc</kbd>

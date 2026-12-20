@@ -39,7 +39,7 @@
 }
 
 .activity[data-kind="working"] .activity-dot {
-  background: var(--accent);
+  background: var(--leaf);
   animation: pulse 1.6s var(--m-ease) infinite;
 }
 
@@ -57,7 +57,7 @@
 }
 
 .activity[data-kind="working"] .activity-headline {
-  color: var(--accent);
+  color: var(--leaf);
 }
 
 .activity[data-kind="stalled"] .activity-headline {
@@ -76,7 +76,7 @@
 
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--accent) 0%, transparent);
+    box-shadow: 0 0 0 0.3rem color-mix(in srgb, var(--leaf) 0%, transparent);
     opacity: 0.45;
   }
 }

@@ -11,7 +11,7 @@ import { Time } from "./Time";
 
 export function SessionPage({ project, session, sessionId }: { project: Project; session: SessionDetail | null; sessionId: string }) {
   const startCommand = useStartCommand(session?.worktree ?? "");
-  useShortcuts(session ? [{ id: "copy-start", group: "Session", label: "Copy the get-started command", keys: ["y"], run: () => copyToClipboard(startCommand, true) }] : []);
+  useShortcuts(session ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
   useDocumentTitle(session ? `${session.title}: ${viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
 
   if (!session) {

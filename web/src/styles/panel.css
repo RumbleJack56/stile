@@ -155,7 +155,7 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   background: var(--hover);
-  border-radius: 999px;
+  border-radius: var(--r-sm);
 }
 
 .panel-empty {
@@ -234,7 +234,7 @@ a.commit[aria-current],
   font-size: 0.72rem;
   font-weight: 600;
   border: 1px solid var(--line-strong);
-  border-radius: 999px;
+  border-radius: var(--r-sm);
 }
 
 .large-tag,
@@ -247,8 +247,13 @@ a.commit[aria-current],
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--accent);
-  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  color: var(--leaf);
+  border-color: color-mix(in srgb, var(--leaf) 50%, transparent);
+}
+
+.done-tag {
+  color: var(--leaf);
+  border-color: color-mix(in srgb, var(--leaf) 50%, transparent);
 }
 
 .size {

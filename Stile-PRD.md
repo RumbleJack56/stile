@@ -262,7 +262,7 @@ Built so far (R7.1 to R7.4, step view only): steps are derived in the browser fr
 - R8.5 Keys are configurable in `[keys]`. Browser-reserved combinations (Ctrl/Cmd+T, W, N, L, R, Tab) are never bound.
 - R8.6 Marking a hunk accepted is immediate and is not part of the draft (F10 R10.7, planned).
 
-Built so far (R8.1 to R8.4, not R8.5's `[keys]` config): a registry that drives both the handlers and the hints, the hint bar, the `?` overlay (a native dialog), `[` `]` for commits, `{` `}` for files, `J` `K` for hunks, `Shift+R` for refresh (the table's `r` stays request changes) and `g s`; single keys are inert while typing, while a modal is open and with Ctrl, Meta or Alt held. Commits stand in for subtasks, and `]` goes to a newer commit.
+Built (R8.1 to R8.5; the owner replaced the keymap above on 2026-12-21, so the table is the plan and this is what exists): one catalog of actions that drives the handlers, the hints, the `?` overlay and the palette; `j` `k` hunks (steps while stepping), `J` `K` files, `h` `l` commits with `H` `L` for the oldest commit and the latest changes, `s` step mode, `c` comment, `S` submit, `r` refresh, `b` `B` sidebars, `t` theme, `y` copy the start command, `g` plus `p` `n` `s` `,` `u` to go places, `/` search, `?` help; every key but `Esc` can be changed in Settings (stored in the browser, not in `[keys]`); single keys are inert while typing, while a modal is open and with Ctrl, Meta or Alt held. Commits stand in for subtasks, and `l` goes to a newer commit.
 
 ### F9. Motion and responsive layout
 

@@ -2,7 +2,7 @@ import { useCallback, useSyncExternalStore } from "react";
 
 const listeners = new Set<() => void>();
 
-function read(key: string, fallback: string): string {
+export function readPref(key: string, fallback: string): string {
   try {
     return localStorage.getItem(key) ?? fallback;
   } catch {
@@ -40,7 +40,7 @@ function subscribe(listener: () => void) {
 }
 
 export function usePref<Value extends string>(key: string, fallback: Value): [Value, (value: Value) => void] {
-  const value = useSyncExternalStore(subscribe, () => read(key, fallback)) as Value;
+  const value = useSyncExternalStore(subscribe, () => readPref(key, fallback)) as Value;
   const set = useCallback((next: Value) => writePref(key, next), [key]);
   return [value, set];
 }
@@ -55,6 +55,8 @@ export const panelKey = "stile.panel";
 export const railWidthKey = "stile.railWidth";
 export const panelWidthKey = "stile.panelWidth";
 export const sessionsOpenKey = "stile.sessionsOpen";
+export const keysKey = "stile.keys";
+export const codeFontKey = "stile.codeFont";
 export const agentKey = "stile.agent";
 
 const darkQuery = "(prefers-color-scheme: dark)";
@@ -105,9 +107,24 @@ export function usePixelPref(key: string, fallback: number, min: number, max: nu
   return [value, set];
 }
 
+const systemMono = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
+
+export function applyCodeFont(name: string) {
+  const family = name.replace(/["\\;{}]/g, "").trim();
+  if (family) document.documentElement.style.setProperty("--mono", `"${family}", ${systemMono}`);
+  else document.documentElement.style.removeProperty("--mono");
+}
+
+export function changeCodeFont(name: string) {
+  applyCodeFont(name);
+  if (name.trim()) writePref(codeFontKey, name);
+  else clearPref(codeFontKey);
+}
+
 function applyStoredPrefs() {
-  applyTheme(read(themeKey, "system") as Theme);
-  applyMotion(read(motionKey, "system") as Motion);
+  applyCodeFont(readPref(codeFontKey, ""));
+  applyTheme(readPref(themeKey, "system") as Theme);
+  applyMotion(readPref(motionKey, "system") as Motion);
 }
 
 export function startPrefs() {

@@ -3,6 +3,7 @@ import { RefObject } from "react";
 import { SessionDetail } from "./api";
 import { announce } from "./Announcer";
 import { useShortcuts } from "./keys";
+import { useBindings } from "./keymap";
 import { usePaletteItems } from "./palette";
 
 export function SizeCounts({ added, removed }: { added: number; removed: number }) {
@@ -28,6 +29,7 @@ export type CommitMoves = {
 export function useCommitMoves(projectId: string, session: SessionDetail, nav: RefObject<HTMLElement | null>): CommitMoves {
   const { uncommitted, commits, selected } = session;
   const navigate = useNavigate();
+  const binding = useBindings();
   const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(uncommitted.error ? [] : ["uncommitted"])];
   const position = oldestFirst.indexOf(selected);
 
@@ -35,10 +37,9 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
     return navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id }, search: { commit }, resetScroll: false, viewTransition: false });
   }
 
-  async function showNeighbour(direction: 1 | -1) {
-    const next = position + direction;
-    if (next < 0 || next >= oldestFirst.length) {
-      announce(direction > 0 ? "Already at the newest" : "Already at the oldest commit");
+  async function showAt(next: number, direction: 1 | -1) {
+    if (next < 0 || next >= oldestFirst.length || next === position) {
+      announce(direction > 0 ? "Already at the latest changes" : "Already at the oldest commit");
       return;
     }
     const target = oldestFirst[next];
@@ -53,9 +54,11 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
   }
 
   useShortcuts([
-    { id: "commit-previous", group: "Commits", label: "Previous commit (older)", keys: ["["], run: () => showNeighbour(-1) },
-    { id: "commit-next", group: "Commits", label: "Next commit (newer, then the uncommitted changes)", keys: ["]"], run: () => showNeighbour(1) },
-    ...(uncommitted.error ? [] : [{ id: "go-uncommitted", group: "Go to" as const, label: "Uncommitted changes", keys: ["g u"], run: () => selectCommit("uncommitted") }]),
+    { id: "commit-previous", run: () => showAt(position - 1, -1) },
+    { id: "commit-next", run: () => showAt(position + 1, 1) },
+    { id: "commit-first", run: () => showAt(0, -1) },
+    { id: "commit-last", run: () => showAt(oldestFirst.length - 1, 1) },
+    ...(uncommitted.error ? [] : [{ id: "go-uncommitted" as const, run: () => selectCommit("uncommitted") }]),
   ]);
 
   usePaletteItems([
@@ -67,7 +70,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
             group: "Commits" as const,
             label: "Uncommitted changes",
             detail: uncommitted.files === 0 ? "nothing yet" : `${uncommitted.files} ${uncommitted.files === 1 ? "file" : "files"}`,
-            keys: "g u",
+            keys: binding("go-uncommitted"),
             icon: "commit" as const,
             run: () => selectCommit("uncommitted"),
           },
@@ -82,7 +85,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
     })),
   ]);
 
-  return { position, total: oldestFirst.length, older: () => showNeighbour(-1), newer: () => showNeighbour(1) };
+  return { position, total: oldestFirst.length, older: () => showAt(position - 1, -1), newer: () => showAt(position + 1, 1) };
 }
 
 export function Commits({ projectId, session, nav }: { projectId: string; session: SessionDetail; nav: RefObject<HTMLElement | null> }) {

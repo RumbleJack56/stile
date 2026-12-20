@@ -1,17 +1,19 @@
 import { useId } from "react";
 import { Project } from "./api";
 import { CopyButton } from "./CopyButton";
-import { Icon } from "./Icons";
-import { showShortcuts } from "./Keyboard";
+import { KeyBindings } from "./KeyBindings";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
 import { modifierName } from "./Palette";
-import { changeMotion, changeTheme, clearPref, Motion, motionKey, panelWidthKey, railWidthKey, Theme, themeKey, usePref } from "./prefs";
+import { changeCodeFont, changeMotion, changeTheme, clearPref, codeFontKey, Motion, motionKey, panelWidthKey, railWidthKey, Theme, themeKey, usePref } from "./prefs";
 import { Segmented } from "./Segmented";
 
 export function Settings({ project }: { project: Project }) {
   useDocumentTitle(`Settings | ${project.name} - Stile`);
   const themeId = useId();
   const motionId = useId();
+  const fontId = useId();
+  const fontInputId = useId();
+  const [codeFont] = usePref<string>(codeFontKey, "");
   const [theme] = usePref<Theme>(themeKey, "system");
   const [motion] = usePref<Motion>(motionKey, "system");
   const modifier = modifierName();
@@ -78,17 +80,36 @@ export function Settings({ project }: { project: Project }) {
 
         <div className="setting">
           <div>
-            <h2>Keyboard</h2>
-            <p className="muted">
-              Single keys move through a review. <kbd>{modifier}</kbd> <kbd>K</kbd> searches sessions, commits, files and actions.
-            </p>
+            <h2 id={fontId}>Code font</h2>
+            <p className="muted">The name of a font installed on this computer, used for code, paths and ids. Leave it empty for the system default.</p>
           </div>
           <div className="setting-actions">
-            <button type="button" className="secondary" onClick={showShortcuts}>
-              <Icon name="keyboard" size={16} />
-              All shortcuts
-            </button>
+            <input
+              id={fontInputId}
+              className="text-input"
+              type="text"
+              value={codeFont}
+              onChange={(event) => changeCodeFont(event.target.value)}
+              placeholder="JetBrains Mono"
+              spellCheck={false}
+              autoComplete="off"
+              aria-labelledby={fontId}
+            />
           </div>
+          <p className="code-preview" aria-hidden="true">
+            <code>const answer = items.filter(isReady).length; // 0O 1lI</code>
+          </p>
+        </div>
+
+        <div className="setting stack">
+          <div>
+            <h2>Keyboard</h2>
+            <p className="muted">
+              Single keys move through a review. <kbd>{modifier}</kbd> <kbd>K</kbd> searches and cannot be changed. Press <kbd>?</kbd> anywhere to see the keys for the page you are on.
+              Choose Change, press the new key (or two keys, like <kbd>g</kbd> <kbd>p</kbd>) and press Enter.
+            </p>
+          </div>
+          <KeyBindings />
         </div>
 
         <div className="setting stack">

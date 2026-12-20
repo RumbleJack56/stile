@@ -13,7 +13,7 @@ Available now:
 - **Comment**: a direction from the human, written on the session page on a whole hunk or on one line. Every comment applies to the whole diff, not only where it was written. A draft comment is the human's own until they submit.
 - **Review** (also **round**): the human's drafted comments and optional overall note, submitted once with "Submit for revision" and numbered 1, 2, 3 per session. A review is pending until you close it with `stile review done`. At each submit Stile pins the code the human saw, including any uncommitted changes, as a git ref, so the human can come back to it later. Work forward only: a review never asks you to rewrite earlier commits.
 - **Working, idle**: the state of the agent in a session, shown live on the human's page. `stile work start` sets working, `stile work done` sets idle. A session that is working but has been silent for 15 minutes is shown as possibly stopped.
-- **Step**: the smallest change block inside a hunk (a run of added or removed lines, runs at most 2 lines apart merged). The human moves through steps forward and backward with `j` and `k`, and the page shows the code with the steps so far applied. You have no command for steps.
+- **Step**: the smallest change block inside a hunk (a run of added or removed lines, runs at most 2 lines apart merged). The human moves through steps forward and backward with `j` and `k` (after pressing `s`), and the page shows the code with the steps so far applied. You have no command for steps.
 
 Not available yet. If the human asks for one of these, say Stile cannot do it yet. Never invent a command for it:
 
