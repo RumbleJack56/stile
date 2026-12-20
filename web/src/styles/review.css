@@ -1,0 +1,334 @@
+.copyable .icon {
+  animation: pop var(--m-state) var(--m-ease);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+.review {
+  min-inline-size: 0;
+  padding-block-end: 35vh;
+}
+
+.review-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.review-head h2 {
+  flex: 1 1 16rem;
+  min-inline-size: 0;
+  font-size: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.review > p {
+  margin: 0.5rem 0 0;
+}
+
+.review > .note {
+  margin-block: 0.75rem;
+}
+
+.commit-body {
+  margin: 0.5rem 0 0.75rem;
+  color: var(--muted);
+  white-space: pre-wrap;
+}
+
+.summary {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+}
+
+.note {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.9rem;
+  color: var(--warn-text);
+  background: var(--warn-bg);
+  border-radius: var(--r-md);
+}
+
+.file {
+  margin: 1rem 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+.file-name {
+  padding: 0.55rem 0.9rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--text) 4%, var(--surface));
+  border-block-end: 1px solid var(--line);
+}
+
+.file-dir {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.file-name:focus-visible {
+  outline-offset: -2px;
+}
+
+.file,
+.hunk {
+  scroll-margin-block-start: 1rem;
+}
+
+.hunk + .hunk {
+  border-block-start: 1px solid var(--line);
+}
+
+.arrived {
+  animation: arrive 900ms var(--m-ease);
+}
+
+@keyframes arrive {
+  from {
+    background: var(--accent-soft);
+  }
+}
+
+.hunk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem 0.9rem;
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+  font-size: 0.8125rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.hunk-range {
+  font-weight: 650;
+}
+
+.hunk-id {
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.hunk-comment {
+  min-block-size: 1.75rem;
+  padding: 0.1rem 0.6rem;
+  font-size: 0.78rem;
+}
+
+.badge {
+  padding: 0.05rem 0.5rem;
+  color: var(--warn-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid color-mix(in srgb, var(--warn-text) 45%, transparent);
+  border-radius: 999px;
+}
+
+.why {
+  padding: 0.6rem 0.9rem;
+  background: color-mix(in srgb, var(--text) 4%, var(--surface));
+  border-block-end: 1px solid var(--line);
+}
+
+.why p,
+.stepbar-why {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.why p + p {
+  margin-block-start: 0.35rem;
+}
+
+.why-label {
+  display: inline-block;
+  margin-inline-end: 0.4rem;
+  padding: 0 0.45rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 650;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.diff-scroll {
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.diff-scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.diff {
+  min-inline-size: 100%;
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  border-collapse: collapse;
+  tab-size: 4;
+}
+
+.diff td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.diff .num {
+  min-inline-size: 3.2rem;
+  padding-inline: 0.6rem;
+  color: var(--muted);
+  text-align: right;
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.diff .mark {
+  inline-size: 1.4rem;
+  text-align: center;
+  user-select: none;
+}
+
+.diff .code {
+  inline-size: 100%;
+  padding-inline: 0.4rem 1rem;
+  white-space: pre;
+}
+
+.diff tr.add {
+  background: var(--add-bg);
+}
+
+.diff tr.add .num {
+  background: var(--add-gutter);
+}
+
+.diff tr.add .mark {
+  color: var(--add-text);
+}
+
+.diff tr.remove {
+  background: var(--remove-bg);
+}
+
+.diff tr.remove .num {
+  background: var(--remove-gutter);
+}
+
+.diff tr.remove .mark {
+  color: var(--remove-text);
+}
+
+.diff .num.commentable {
+  position: relative;
+  cursor: pointer;
+  transition:
+    background-color var(--m-out) var(--m-ease),
+    color var(--m-out) var(--m-ease);
+}
+
+.diff .num.commentable::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0.3rem;
+  display: grid;
+  place-items: center;
+  color: var(--accent);
+  font-weight: 700;
+  content: "+";
+  opacity: 0;
+  transition: opacity var(--m-out) var(--m-ease);
+}
+
+.diff .num.commentable:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.diff .num.commentable:hover::before {
+  opacity: 1;
+}
+
+.hunk.stepping {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.unshown {
+  margin-block-start: 1.25rem;
+}
+
+.unshown h3 {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+}
+
+.unshown ul {
+  margin: 0;
+  padding-inline-start: 1.2rem;
+}
+
+.stepbar {
+  position: sticky;
+  inset-block-start: calc(var(--topbar-h) + 0.5rem);
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  margin-block: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  animation: rise 200ms var(--m-ease) both;
+}
+
+.stepbar-progress {
+  font-weight: 650;
+}
+
+.stepbar-where {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.stepbar-buttons {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.stepbar kbd {
+  margin-inline-start: 0.25rem;
+}
+
+.stepbar-why {
+  display: -webkit-box;
+  flex: 1 1 100%;
+  overflow: hidden;
+  font-size: 0.9rem;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}

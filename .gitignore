@@ -6,3 +6,9 @@
 /web/node_modules/
 /web/dist/*
 !/web/dist/.gitkeep
+/.claude/skills/design-taste-frontend/
+/.claude/skills/taste-copywriting/
+/.claude/skills/modern-web-guidance
+/.agents/skills/modern-web-guidance/
+/.taste-skill/
+/skills-lock.json

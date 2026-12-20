@@ -1,44 +1,58 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { fetchProject, fetchSession, fetchSessions } from "./api";
+import { fetchProject, fetchProjects, fetchSession, fetchSessions } from "./api";
+import { ErrorView, NotFound, Pending } from "./Fallbacks";
+import { Home } from "./Home";
 import { NewSession } from "./NewSession";
 import { watchNavigation } from "./Page";
 import { SessionPage } from "./SessionPage";
 import { Sessions } from "./Sessions";
+import { Settings } from "./Settings";
 import { parseStepSearch, StepSearch } from "./steps";
-import { ErrorView, Home, NotFound, Pending, ProjectLayout, Shell } from "./Shell";
+import { ProjectLayout, Shell } from "./Shell";
 
 const rootRoute = createRootRoute({ component: Shell });
 
 const homeRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/",
-  component: Home,
+  loader: fetchProjects,
+  component: function HomeView() {
+    return <Home projects={homeRoute.useLoaderData()} />;
+  },
 });
 
 const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/p/$projectId",
-  loader: ({ params }) => fetchProject(params.projectId),
-  staleTime: 60_000,
-  component: function ProjectView() {
-    return <ProjectLayout project={projectRoute.useLoaderData()} />;
+  loader: async ({ params }) => {
+    const [project, sessions] = await Promise.all([fetchProject(params.projectId), fetchSessions(params.projectId)]);
+    return { project, sessions };
   },
+  component: ProjectLayout,
 });
 
 const newSessionRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "/",
   component: function NewSessionView() {
-    return <NewSession project={projectRoute.useLoaderData()} />;
+    return <NewSession project={projectRoute.useLoaderData().project} />;
   },
 });
 
 const sessionsRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "sessions",
-  loader: ({ params }) => fetchSessions(params.projectId),
   component: function SessionsView() {
-    return <Sessions project={projectRoute.useLoaderData()} sessions={sessionsRoute.useLoaderData()} />;
+    const { project, sessions } = projectRoute.useLoaderData();
+    return <Sessions project={project} sessions={sessions} />;
+  },
+});
+
+const settingsRoute = createRoute({
+  getParentRoute: () => projectRoute,
+  path: "settings",
+  component: function SettingsView() {
+    return <Settings project={projectRoute.useLoaderData().project} />;
   },
 });
 
@@ -53,11 +67,11 @@ const sessionRoute = createRoute({
   loader: ({ params, deps }) => fetchSession(params.projectId, params.sessionId, deps.commit),
   component: function SessionView() {
     const { sessionId } = sessionRoute.useParams();
-    return <SessionPage project={projectRoute.useLoaderData()} session={sessionRoute.useLoaderData()} sessionId={sessionId} />;
+    return <SessionPage project={projectRoute.useLoaderData().project} session={sessionRoute.useLoaderData()} sessionId={sessionId} />;
   },
 });
 
-const routeTree = rootRoute.addChildren([homeRoute, projectRoute.addChildren([newSessionRoute, sessionsRoute, sessionRoute])]);
+const routeTree = rootRoute.addChildren([homeRoute, projectRoute.addChildren([newSessionRoute, sessionsRoute, settingsRoute, sessionRoute])]);
 
 export const router = createRouter({
   routeTree,

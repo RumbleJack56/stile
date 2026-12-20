@@ -1,0 +1,107 @@
+textarea {
+  inline-size: 100%;
+  min-block-size: 3lh;
+  max-block-size: 12lh;
+  padding: 0.6rem 0.8rem;
+  color: inherit;
+  font: inherit;
+  field-sizing: content;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  resize: vertical;
+  transition: border-color var(--m-state) var(--m-ease);
+}
+
+textarea:focus-visible {
+  border-color: var(--accent);
+  outline-offset: 0;
+}
+
+.composer {
+  display: grid;
+  gap: 0.5rem;
+  animation: rise 200ms var(--m-ease) both;
+}
+
+.composer label {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.composer .alert {
+  margin: 0;
+}
+
+.composer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.composer-actions kbd {
+  margin-inline-start: 0.25rem;
+}
+
+.composer-actions button:not(.secondary) kbd {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border-color: transparent;
+}
+
+.comments {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  font-family: var(--sans);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: normal;
+  background: var(--surface);
+  border-block: 1px solid var(--line);
+}
+
+.comment-row > td {
+  background: var(--surface);
+}
+
+.comment-row .comments {
+  position: sticky;
+  inset-inline-start: 0;
+  inline-size: 100cqi;
+  border-block: 0;
+}
+
+.comment {
+  padding: 0.6rem 0.8rem;
+  background: color-mix(in srgb, var(--text) 5%, var(--surface));
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  animation: rise 200ms var(--m-ease) both;
+}
+
+.comment.draft {
+  border-style: dashed;
+  border-color: var(--line-strong);
+}
+
+.comment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+  margin: 0 0 0.3rem;
+  font-size: 0.8125rem;
+}
+
+.comment-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.comment-actions {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0;
+}

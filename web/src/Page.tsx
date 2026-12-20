@@ -25,8 +25,12 @@ export function PageHeading({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <h2 ref={heading} tabIndex={-1}>
+    <h1 ref={heading} tabIndex={-1}>
       {children}
-    </h2>
+    </h1>
   );
+}
+
+export function Page({ narrow, children }: { narrow?: boolean; children: ReactNode }) {
+  return <div className={narrow ? "page narrow" : "page"}>{children}</div>;
 }

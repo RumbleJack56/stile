@@ -1,5 +1,12 @@
-import { Fragment, useRef } from "react";
-import { groups, useKeyboard, useRegisteredShortcuts, useShortcuts } from "./keys";
+import { Fragment, useEffect, useRef } from "react";
+import { useKeyboard, useRegisteredShortcuts, useShortcuts } from "./keys";
+import { modifierName, showPalette } from "./Palette";
+
+let openShortcuts = () => {};
+
+export function showShortcuts() {
+  openShortcuts();
+}
 
 const keyNames: Record<string, string> = { Escape: "Esc" };
 
@@ -20,31 +27,19 @@ export function Keyboard() {
   const dialog = useRef<HTMLDialogElement>(null);
   const shortcuts = useRegisteredShortcuts();
   useKeyboard();
-  useShortcuts([{ id: "shortcuts", group: "Shortcuts", label: "Show the keyboard shortcuts", keys: ["?"], run: () => dialog.current?.showModal() }]);
-
-  const hinted = groups.filter((group) => group !== "Shortcuts" && shortcuts.some((shortcut) => shortcut.group === group));
+  useEffect(() => {
+    openShortcuts = () => dialog.current?.showModal();
+    return () => {
+      openShortcuts = () => {};
+    };
+  }, []);
+  useShortcuts([
+    { id: "search", group: "Search", label: "Search sessions, commits, files and actions", keys: ["/", `${modifierName()}+K`], run: showPalette },
+    { id: "shortcuts", group: "Help", label: "Show the keyboard shortcuts", keys: ["?"], run: showShortcuts },
+  ]);
 
   return (
     <>
-      {hinted.length > 0 && (
-        <aside className="hints" aria-label="Keyboard shortcuts">
-          <ul>
-            {hinted.map((group) => (
-              <li key={group}>
-                {shortcuts
-                  .filter((shortcut) => shortcut.group === group)
-                  .map((shortcut) => (
-                    <KeyCaps key={shortcut.id} sequence={shortcut.keys[0]} />
-                  ))}{" "}
-                {group}
-              </li>
-            ))}
-          </ul>
-          <button type="button" className="secondary" onClick={() => dialog.current?.showModal()}>
-            <kbd>?</kbd> All shortcuts
-          </button>
-        </aside>
-      )}
       <dialog ref={dialog} className="shortcuts" aria-labelledby="shortcuts-title" {...({ closedby: "any" } as object)}>
         <form method="dialog" className="dialog-head">
           <h1 id="shortcuts-title">Keyboard shortcuts</h1>

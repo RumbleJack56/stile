@@ -1,0 +1,65 @@
+.settings .lead {
+  margin-block-end: 0.5rem;
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem 2rem;
+  align-items: center;
+  padding-block: 1.25rem;
+  border-block-end: 1px solid var(--line);
+}
+
+.setting.stack {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.setting h2 {
+  font-size: 1rem;
+}
+
+.setting p {
+  margin: 0.1rem 0 0;
+  font-size: 0.875rem;
+}
+
+.setting-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.details {
+  display: grid;
+  align-items: baseline;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0;
+}
+
+.details dt {
+  color: var(--muted);
+}
+
+.details dd {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.with-action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.with-action button {
+  font-family: var(--sans);
+}
+
+.with-action span {
+  flex: 1;
+  min-inline-size: 0;
+}

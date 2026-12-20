@@ -1,0 +1,92 @@
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: color-mix(in srgb, black 45%, transparent);
+  animation: fade var(--m-state) var(--m-ease) both;
+}
+
+@media (max-width: 63.99rem) {
+  .app {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail,
+  .panel-column {
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 40;
+    inline-size: min(19rem, 88vw);
+    block-size: 100dvh;
+    visibility: hidden;
+    background: var(--bg);
+    transform: translateX(-102%);
+    transition:
+      transform var(--m-close) var(--m-ease),
+      visibility 0s var(--m-close);
+  }
+
+  .rail {
+    background: var(--sunken);
+  }
+
+  .panel-column {
+    border-inline-end: 1px solid var(--line);
+  }
+
+  [data-drawer="rail"] .rail,
+  [data-drawer="panel"] .panel-column {
+    visibility: visible;
+    transform: none;
+    transition: transform var(--m-sheet) var(--m-ease);
+    box-shadow: 0 0 60px rgb(0 0 0 / 0.35);
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .topbar {
+    gap: 0.5rem;
+    padding-inline: 0.5rem 0.75rem;
+  }
+}
+
+@media (max-width: 47.99rem) {
+  .crumbs {
+    display: none;
+  }
+
+  .topbar .search-trigger {
+    inline-size: auto;
+    margin-inline-start: auto;
+    padding-inline-end: 0.85rem;
+  }
+
+  .search-label,
+  .search-keys {
+    display: none;
+  }
+
+  .setting {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .setting-actions,
+  .segmented {
+    justify-self: start;
+  }
+}
+
+@media (pointer: coarse) {
+  button,
+  .button,
+  .rail-link,
+  .rail-session,
+  a.commit,
+  .hunk-link,
+  .palette-option {
+    min-block-size: 2.75rem;
+  }
+}

@@ -37,3 +37,14 @@ export function rowInStep(line: DiffLine, step: number, stepping: number | undef
   if (line.kind === "add" ? !applied : applied) return null;
   return { kind: "context", current: false };
 }
+
+export type Walk = { hunk: number; step: number };
+
+export function clampWalk(walk: Walk | null, counts: number[]): Walk | null {
+  if (!walk || walk.hunk >= counts.length) return null;
+  return { hunk: walk.hunk, step: Math.min(walk.step, counts[walk.hunk]) };
+}
+
+export function restoreWalk(search: StepSearch, counts: number[]): Walk | null {
+  return clampWalk(search.hunk === undefined ? null : { hunk: search.hunk - 1, step: search.step ?? 1 }, counts);
+}

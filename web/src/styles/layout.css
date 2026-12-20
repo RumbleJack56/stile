@@ -1,0 +1,127 @@
+.app {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-block-size: 100dvh;
+}
+
+.app[data-rail="none"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.frame {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.body {
+  display: grid;
+  flex: 1;
+  grid-template-columns: auto minmax(0, 1fr);
+  min-block-size: 0;
+}
+
+.panel-column {
+  position: sticky;
+  inset-block-start: var(--topbar-h);
+  align-self: start;
+  inline-size: var(--panel-w);
+  block-size: calc(100dvh - var(--topbar-h));
+  border-inline-end: 1px solid var(--line);
+  transition: inline-size var(--m-sheet) var(--m-ease);
+}
+
+.panel-column[data-hidden] {
+  display: none;
+}
+
+.panel-slot {
+  block-size: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.resizer {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: -0.5rem;
+  z-index: 5;
+  inline-size: 0.5rem;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.rail .resizer {
+  inset-inline-end: 0;
+}
+
+.resizer::after {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 2px;
+  content: "";
+  background: var(--accent);
+  opacity: 0;
+  transition: opacity var(--m-out) var(--m-ease);
+}
+
+.resizer:hover::after,
+.resizer:focus-visible::after,
+html[data-resizing] .resizer::after {
+  opacity: 0.55;
+}
+
+.resizer:focus-visible {
+  outline: none;
+}
+
+html[data-resizing] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+html[data-resizing] .rail,
+html[data-resizing] .panel-column {
+  transition: none;
+}
+
+main {
+  grid-column: 2;
+  min-inline-size: 0;
+  padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 4rem;
+}
+
+.page {
+  max-inline-size: 90rem;
+  margin-inline: auto;
+}
+
+.page.narrow {
+  max-inline-size: 44rem;
+}
+
+.page > * {
+  animation: rise 300ms var(--m-ease) both;
+}
+
+.page > :nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.page > :nth-child(3) {
+  animation-delay: 100ms;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}

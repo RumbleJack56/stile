@@ -1,0 +1,219 @@
+.rail {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-self: start;
+  inline-size: var(--rail-open);
+  block-size: 100dvh;
+  overflow: hidden;
+  background: var(--sunken);
+  border-inline-end: 1px solid var(--line);
+  transition: inline-size var(--m-sheet) var(--m-ease);
+}
+
+.rail[data-collapsed] {
+  inline-size: var(--rail-closed);
+}
+
+.rail-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  block-size: var(--topbar-h);
+  padding-inline: 0.6rem;
+}
+
+.rail-nav {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-block-size: 0;
+  padding: 0.25rem 0.6rem 0.75rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.rail-foot {
+  flex: none;
+  padding: 0.6rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.rail-link,
+.rail-session {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--muted);
+  text-decoration: none;
+  white-space: nowrap;
+  border-radius: var(--r-sm);
+  transition:
+    background-color var(--m-out) var(--m-ease),
+    color var(--m-out) var(--m-ease);
+}
+
+.rail-link {
+  block-size: 2.5rem;
+  padding-inline: 0.7rem;
+  font-weight: 550;
+}
+
+.rail-session {
+  justify-content: space-between;
+  block-size: 2.125rem;
+  padding-inline: 0.7rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.rail-link:hover,
+.rail-session:hover {
+  color: var(--text);
+  background: var(--hover);
+  transition-duration: var(--m-in);
+}
+
+.rail-link[aria-current="page"],
+.rail-session[aria-current="page"] {
+  color: var(--text);
+  font-weight: 650;
+  background: var(--hover);
+}
+
+.rail .label {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity var(--m-state) var(--m-ease);
+}
+
+.rail[data-collapsed] .label {
+  opacity: 0;
+}
+
+.rail-section {
+  margin-block-start: 0.5rem;
+}
+
+.rail-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.rail-section-head h2 {
+  flex: 1;
+  min-inline-size: 0;
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.rail-section-toggle {
+  justify-content: flex-start;
+  gap: 0.375rem;
+  inline-size: 100%;
+  min-block-size: 2rem;
+  padding: 0 0.45rem;
+  color: var(--muted);
+  font-size: inherit;
+  font-weight: inherit;
+  background: transparent;
+  border-radius: var(--r-sm);
+}
+
+.rail-section-toggle:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.rail-section-toggle .chevron {
+  transition: transform var(--m-state) var(--m-ease);
+}
+
+.rail-section-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
+.icon-button.small {
+  inline-size: 2rem;
+  min-block-size: 2rem;
+  color: var(--muted);
+}
+
+.icon-button.small:hover {
+  color: var(--text);
+}
+
+.rail-collapsible {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--m-sheet) var(--m-ease);
+}
+
+.rail-collapsible[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+
+.rail-collapsible-inner {
+  min-block-size: 0;
+  overflow: hidden;
+}
+
+.rail-sessions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rail-sessions li {
+  min-inline-size: 0;
+  animation: rise 220ms var(--m-ease) both;
+}
+
+.rail-more {
+  inline-size: 100%;
+  min-block-size: 2rem;
+  padding-inline: 0.7rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  background: transparent;
+  border-radius: var(--r-sm);
+  justify-content: flex-start;
+}
+
+.rail-more:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.rail-note {
+  margin: 0.25rem 0.7rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.activity-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.activity-spinner {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  border: 2px solid color-mix(in srgb, var(--accent) 28%, transparent);
+  border-block-start-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}

@@ -4,6 +4,20 @@ export type Project = {
   path: string;
 };
 
+export type ProjectSummary = Project & {
+  sessions: number;
+  working: number;
+  last_active: string;
+  missing: boolean;
+};
+
+export type Activity = {
+  state: "idle" | "working";
+  note?: string;
+  since?: string;
+  last_seen?: string;
+};
+
 export type Session = {
   id: string;
   title: string;
@@ -11,6 +25,7 @@ export type Session = {
   base_commit: string;
   worktree: string;
   created_at?: string;
+  activity: Activity;
 };
 
 export type Commit = {
@@ -135,6 +150,14 @@ export async function fetchProject(id: string): Promise<Project> {
   return response.json();
 }
 
+export async function fetchProjects(): Promise<ProjectSummary[]> {
+  const response = await daemon("/api/projects");
+  if (!response.ok) {
+    throw new Error(`The daemon answered ${response.status}.`);
+  }
+  return response.json();
+}
+
 export async function fetchSessions(projectId: string): Promise<Session[]> {
   const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions`);
   if (!response.ok) {
@@ -158,7 +181,7 @@ export async function fetchSession(projectId: string, sessionId: string, commit?
   return response.json();
 }
 
-export async function createSession(projectId: string, title: string): Promise<Session> {
+export async function createSession(projectId: string, title: string): Promise<Omit<Session, "activity">> {
   const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

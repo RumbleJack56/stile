@@ -1,0 +1,370 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem 0.75rem 2rem;
+}
+
+.panel-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline: 0.25rem;
+}
+
+.panel-title {
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.panel-sub {
+  margin: 0.1rem 0 0;
+  font-size: 0.8125rem;
+}
+
+.moves {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline: 0.25rem;
+}
+
+.move {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.move-text {
+  display: grid;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.move-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.move-status {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.move-buttons {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+
+.move-button {
+  inline-size: 3.5rem;
+  min-block-size: 2rem;
+  gap: 0.15rem;
+  padding: 0;
+}
+
+.move-button kbd,
+.wide kbd {
+  min-inline-size: 0;
+  padding: 0;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+
+.move-step {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: var(--accent-soft);
+  border-radius: var(--r-md);
+}
+
+.move-step .secondary {
+  background: var(--surface);
+}
+
+.wide {
+  inline-size: 100%;
+  justify-content: flex-start;
+}
+
+.wide kbd {
+  margin-inline-start: auto;
+}
+
+.updated {
+  margin: -0.125rem 0 0;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.panel-section {
+  padding-block-start: 0.5rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.panel-section::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size var(--m-state) var(--m-ease),
+    content-visibility var(--m-state) allow-discrete;
+}
+
+.panel-section[open]::details-content {
+  block-size: auto;
+}
+
+.panel-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--r-sm);
+}
+
+.panel-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-section > summary:hover {
+  background: var(--hover);
+}
+
+.panel-section > summary .icon {
+  margin-inline-start: auto;
+  color: var(--muted);
+  transition: transform var(--m-state) var(--m-ease);
+}
+
+.panel-section[open] > summary .icon {
+  transform: rotate(180deg);
+}
+
+.count {
+  padding: 0 0.45rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  background: var(--hover);
+  border-radius: 999px;
+}
+
+.panel-empty {
+  margin: 0.5rem 0.25rem;
+  font-size: 0.8125rem;
+}
+
+.commits ol,
+.reviews,
+.hunk-files,
+.hunk-links {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.commits {
+  padding-block-start: 0.25rem;
+}
+
+.commit {
+  position: relative;
+  display: grid;
+  gap: 0.125rem;
+  padding: 0.5rem 0.7rem;
+  color: inherit;
+  text-decoration: none;
+  border-radius: var(--r-sm);
+  transition: background-color var(--m-out) var(--m-ease);
+}
+
+a.commit:hover {
+  background: var(--hover);
+  transition-duration: var(--m-in);
+}
+
+a.commit[aria-current],
+.hunk-link[aria-current] {
+  background: var(--hover);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.commit.idle,
+.commit.unavailable {
+  color: var(--muted);
+}
+
+.commit-subject {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.commit-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.1rem 0.6rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.session-start {
+  padding: 0.4rem 0.7rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.tag {
+  padding: 0 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+}
+
+.large-tag,
+.warn-tag {
+  color: var(--warn-text);
+  border-color: color-mix(in srgb, var(--warn-text) 50%, transparent);
+}
+
+.working-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.size {
+  font-variant-numeric: tabular-nums;
+}
+
+.add-text {
+  color: var(--add-text);
+}
+
+.remove-text {
+  color: var(--remove-text);
+}
+
+.hunk-files {
+  gap: 0.125rem;
+  padding-block-start: 0.25rem;
+}
+
+.hunk-file {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.5rem 0 0.125rem;
+  padding-inline: 0.45rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.hunk-file-name {
+  flex: none;
+  max-inline-size: 65%;
+  overflow: hidden;
+  color: var(--text);
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.hunk-file-dir {
+  min-inline-size: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+}
+
+.hunk-link {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.1rem 0.5rem;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 2.125rem;
+  padding: 0.3rem 0.7rem 0.3rem 1.6rem;
+  color: var(--text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-align: start;
+  background: transparent;
+  border-radius: var(--r-sm);
+}
+
+.hunk-link:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.hunk-link-flags {
+  display: inline-flex;
+  grid-column: 2;
+  grid-row: 1;
+  gap: 0.4rem;
+  justify-self: end;
+}
+
+.hunk-link .size {
+  grid-column: 1;
+  grid-row: 2;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.hunk-link-range {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.comment-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reviews {
+  gap: 0.4rem;
+  padding-block-start: 0.25rem;
+}
+
+.review-round {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+}
+
+.round-summary {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}

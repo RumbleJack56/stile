@@ -62,10 +62,20 @@ export function Composer({
   const [text, setText] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [discarding, setDiscarding] = useState(false);
 
   useEffect(() => {
     field.current?.setSelectionRange(initial.length, initial.length);
   }, []);
+
+  function cancel() {
+    if (text.trim() !== initial.trim() && !discarding) {
+      setDiscarding(true);
+      announce("Press Escape again to discard this comment");
+      return;
+    }
+    onCancel();
+  }
 
   async function save() {
     if (text.trim() === "") {
@@ -97,11 +107,14 @@ export function Composer({
         ref={field}
         value={text}
         autoFocus
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => {
+          setText(event.target.value);
+          setDiscarding(false);
+        }}
         onKeyDown={(event) => {
           if (event.key === "Escape") {
             event.preventDefault();
-            onCancel();
+            cancel();
           } else if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
             save();
@@ -117,8 +130,8 @@ export function Composer({
         <button type="submit" disabled={busy}>
           {busy ? "Saving..." : saveLabel} <kbd>Ctrl+Enter</kbd>
         </button>
-        <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
-          Cancel <kbd>Esc</kbd>
+        <button type="button" className="secondary" onClick={cancel} disabled={busy}>
+          {discarding ? "Discard comment" : "Cancel"} <kbd>Esc</kbd>
         </button>
       </div>
     </form>
@@ -240,16 +253,15 @@ export function SubmitDialog({ draft, open, onClose, actions }: { draft: Draft; 
       <p className="muted">
         {draft.comments.length === 0
           ? "You have no comments yet. You can still send an overall note."
-          : `${draft.comments.length} ${draft.comments.length === 1 ? "comment" : "comments"} go to the agent. Each one applies to the whole diff, not only where you wrote it.`}
+          : `${draft.comments.length === 1 ? "1 comment goes" : `${draft.comments.length} comments go`} to the agent. The agent checks every hunk against each one, not only the line it sits on.`}
       </p>
       {draft.comments.length > 0 && (
         <ul className="draft-list">
           {draft.comments.map((comment) => (
             <li key={comment.id}>
-              <code>
-                {comment.file}
-                {comment.line > 0 && `:${comment.line}`}
-              </code>{" "}
+              <code>{comment.file}</code>
+              <span className="muted"> · {comment.line > 0 ? `${comment.side === "old" ? "old line" : "line"} ${comment.line}` : "whole hunk"}</span>
+              <br />
               {excerpt(comment.text)}
             </li>
           ))}
@@ -290,25 +302,21 @@ export function SubmitDialog({ draft, open, onClose, actions }: { draft: Draft; 
 }
 
 export function ReviewsList({ reviews }: { reviews: ReviewRound[] }) {
-  if (reviews.length === 0) return null;
   return (
-    <section className="reviews" aria-labelledby="reviews-title">
-      <h3 id="reviews-title">Reviews</h3>
-      <ol>
-        {[...reviews].reverse().map((review) => (
-          <li key={review.number} className={review.done ? "review-round" : "review-round pending"}>
-            <span className="commit-subject">Review {review.number}</span>
-            <span className="commit-meta">
-              <span className={`tag${review.done ? "" : " warn-tag"}`}>{review.done ? "addressed" : "pending"}</span>
-              <span>
-                {review.comments.length} {review.comments.length === 1 ? "comment" : "comments"}
-              </span>
-              <Time iso={review.submitted_at} />
+    <ol className="reviews" aria-label="Review rounds">
+      {[...reviews].reverse().map((review) => (
+        <li key={review.number} className={review.done ? "review-round" : "review-round pending"}>
+          <span className="commit-subject">Review {review.number}</span>
+          <span className="commit-meta">
+            <span className={`tag${review.done ? "" : " warn-tag"}`}>{review.done ? "addressed" : "sent, waiting"}</span>
+            <span>
+              {review.comments.length} {review.comments.length === 1 ? "comment" : "comments"}
             </span>
-            {review.done && <span className="muted round-summary">{review.done.summary}</span>}
-          </li>
-        ))}
-      </ol>
-    </section>
+            <Time iso={review.submitted_at} />
+          </span>
+          {review.done && <span className="muted round-summary">{review.done.summary}</span>}
+        </li>
+      ))}
+    </ol>
   );
 }

@@ -1,0 +1,53 @@
+::view-transition-group(root) {
+  animation-duration: 0.16s;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+
+  *,
+  ::before,
+  ::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+:root[data-motion="reduced"] {
+  scroll-behavior: auto;
+}
+
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] ::before,
+:root[data-motion="reduced"] ::after,
+:root[data-motion="reduced"]::view-transition-group(*),
+:root[data-motion="reduced"]::view-transition-old(*),
+:root[data-motion="reduced"]::view-transition-new(*) {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (forced-colors: active) {
+  .rail-link[aria-current="page"],
+  .rail-session[aria-current="page"],
+  a.commit[aria-current],
+  .hunk-link[aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .hunk.stepping {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

@@ -1,11 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { announce } from "./Announcer";
+import { announce, toast } from "./Announcer";
+import { Icon } from "./Icons";
 
 type CopyState = "idle" | "copied" | "failed";
 
 const messages = { copied: "Copied", failed: "Copy failed" };
 
-export function CopyButton({ text }: { text: string }) {
+export async function copyToClipboard(text: string, visible = false): Promise<boolean> {
+  const say = visible ? toast : announce;
+  try {
+    await navigator.clipboard.writeText(text);
+    say(messages.copied);
+    return true;
+  } catch {
+    say(messages.failed);
+    return false;
+  }
+}
+
+export function CopyButton({ text, label = "Copy path" }: { text: string; label?: string }) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef(0);
 
@@ -14,21 +27,17 @@ export function CopyButton({ text }: { text: string }) {
   function show(next: "copied" | "failed") {
     clearTimeout(timer.current);
     setState(next);
-    announce(messages[next]);
     timer.current = window.setTimeout(() => setState("idle"), 1800);
   }
 
-  function copy() {
-    const written = navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error("no clipboard"));
-    written.then(
-      () => show("copied"),
-      () => show("failed"),
-    );
+  async function copy() {
+    show((await copyToClipboard(text)) ? "copied" : "failed");
   }
 
   return (
     <button type="button" className="secondary" onClick={copy}>
-      {state === "idle" ? "Copy" : messages[state]}
+      <Icon name={state === "copied" ? "check" : "copy"} size={15} />
+      {state === "idle" ? label : messages[state]}
     </button>
   );
 }

@@ -1,15 +1,15 @@
 # Stile TODO
 
-Open work only. What is built is in `handoff.md`, the spec is `Stile-PRD.md` (decisions are in its section 10.5). Each step is one thin slice that runs when it is done. Steps 1 and 2 are next, in order; step 3 (the review loop) is in progress, slice 1 built; steps 4 and 5 are the major steps after them, written shorter on purpose and expanded when they come up. "Remaining" at the end of the steps is everything else in the PRD, in one line. Built: the keyboard layer (registry, hint bar, `?` overlay, accessibility pass), step mode (`j`/`k`, `?hunk=&step=`) and the agent's hunk explanations (`stile hunks`, `stile annotate`, hunk ids, the agent's order).
+Open work only. What is built is in `handoff.md`, the spec is `Stile-PRD.md` (decisions are in its section 10.5). Each step is one thin slice that runs when it is done. Steps 1 and 2 are next, in order; step 3 (the review loop) is in progress, slice 1 built; steps 4 and 5 are the major steps after them, written shorter on purpose and expanded when they come up. "Remaining" at the end of the steps is everything else in the PRD, in one line. Built: the web UI restyle (two-level sidebar, search palette, Settings page with theme and motion, green accent, pill composer; uncommitted), the keyboard layer (registry, `?` overlay, accessibility pass), step mode (`j`/`k`, `?hunk=&step=`) and the agent's hunk explanations (`stile hunks`, `stile annotate`, hunk ids, the agent's order).
 
 Before any new feature: the owner's order is make sure what exists works, test it on a real workflow, then improve. That real-workflow test has not been done yet: in a real project (not a scratch repo) run `stile init`, commit the setup, `stile open`, create a session, start Claude Code in the worktree path, give it a real task and watch. Fix what breaks first. The lean skill is the piece to watch.
 
 ## Next steps
 
-1. **Settings menu.** (Owner request; PRD 8.5 `[ui]`, `[keys]`.) A dialog kept in the browser's `localStorage`: theme (system, light, dark), motion (`auto | full | reduced | off`), code font, and key bindings that rebind the keyboard registry (`web/src/keys.ts`; a layout that needs AltGr or Option for `[`, `{` or `}` has no way to type them until this exists). Retrieve the `dark-mode-toggle` guide first.
-   *Done when:* switching the theme survives a reload and a rebound key works.
+1. **Settings: code font and key rebinding.** (Owner request; PRD 8.5 `[ui]`, `[keys]`.) The Settings page exists (theme and motion, in `localStorage`, plus the keyboard and project panels). Still open: a code font choice and key bindings that rebind the keyboard registry (`web/src/keys.ts`; a layout that needs AltGr or Option for `[`, `{` or `}` has no way to type them until this exists).
+   *Done when:* a rebound key works and survives a reload.
 
-2. **Live updates.** (PRD R6.2, R9.1.) Server-sent events from the daemon (`GET /api/events?session=`, resumed with `Last-Event-ID`), so a new commit, a change in the worktree or an agent's annotation appears on the open session page without Refresh and without moving what you are looking at. Refresh stays as the fallback. Present the choice for detecting worktree changes first (fsnotify as in the PRD, or polling git).
+2. **Live updates for the code.** (PRD R6.2, R9.1.) The server-sent-events stream exists (`GET /api/events`, built with the agent activity state: it carries `activity` events and the page refreshes when a session starts or stops working). Still open: events for what the agent changes, so a new commit, a change in the worktree or an agent's annotation appears on the open session page without Refresh and without moving what you are looking at. Present the choice for detecting worktree changes first (fsnotify as in the PRD, or polling git). Refresh stays as the fallback.
    *Done when:* the agent commits in the worktree and the commit shows in the open page's list within a couple of seconds, with no reload and no jump.
 
 3. **Review loop** (owner, 2026-12-20; PRD F10, 10.5 item 13). Three slices, each one thin and run end to end; ask the owner before each next one.
@@ -36,9 +36,13 @@ Before any new feature: the owner's order is make sure what exists works, test i
 - **Default view of a session:** the uncommitted changes if there are any, otherwise the newest commit (my reading of "newest commit as base, show what is uncommitted"; the fallback exists because the guide tells agents to leave the worktree clean). Built that way.
 - **Project id:** a random 16-hex id in git config, not the root commit hash (my call). Changing it means `gitdeps.LoadOrCreateProjectID` and PRD R1.2, 7.1, 10.6.
 - PRD open questions 2 to 5 (section 10.5).
-- Whether to commit the untracked `modern-web-guidance` skill files and the original `logo.webp` in the repo root.
+- The installed skills (`modern-web-guidance`, `design-taste-frontend`, `taste-copywriting`, `.taste-skill/`, `skills-lock.json`) are gitignored "for now" (owner, 2026-12-21); decide later whether to commit any of them, strip the `design-taste-frontend` Stop hook, or remove it (about 120 MB). The original `logo.webp` in the repo root is still untracked.
+- Whether the hand-built search palette should become `cmdk` (check-libraries-first rule; the native `<dialog>` version works and passes axe).
 
 ## Follow-ups noticed while building (none is a step; the owner decides if and when)
+
+- **Automate the agent's working state.** `stile work start` and `stile work done` rely on the agent following the skill. Claude Code hooks (`UserPromptSubmit` and `Stop`) could call them without the agent remembering; `stile init` would have to write hooks into the repo's `.claude/settings.json`, which edits a file the human owns, so it needs the owner's yes. Other agents (agy, pi, omp) have their own hook systems.
+- **Project switcher.** The rail shows only the current project's sessions; the way to another project is the wordmark (Projects page), `g p` or the palette.
 
 - **The commit notice may overstate its reason.** Claude Code 2.1.353 loaded `stile-protocol` from the main checkout's `.claude/skills` even though that copy was uncommitted and absent from the worktree, so "the agent cannot see these files until you commit them" is not true for the skill (it still holds for `stile.toml` and for harnesses that do not look at the main checkout). The notice stays by owner decision; consider rewording.
 - `stile status` could say whether the worktree is on its shadow branch (an agent once ran `git switch --detach` in a worktree and `base set` then refused with a 409).

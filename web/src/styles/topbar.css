@@ -1,0 +1,160 @@
+.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 20;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 1rem;
+  block-size: var(--topbar-h);
+  padding-inline: 1.25rem;
+  background: var(--bg);
+  border-block-end: 1px solid var(--line);
+}
+
+.progress {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -1px;
+  block-size: 2px;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--m-state) var(--m-ease);
+}
+
+.progress[data-active] {
+  opacity: 1;
+}
+
+.progress::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+
+.progress[data-active]::after {
+  animation: load 1.4s var(--m-ease) forwards;
+}
+
+@keyframes load {
+  to {
+    transform: scaleX(0.85);
+  }
+}
+
+.wordmark {
+  display: block;
+  flex: none;
+  line-height: 0;
+  border-radius: var(--r-sm);
+}
+
+.wordmark img {
+  display: block;
+  inline-size: auto;
+  block-size: 1.625rem;
+}
+
+.crumbs {
+  flex: 1 1 0;
+  min-inline-size: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.crumbs ol {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  white-space: nowrap;
+  list-style: none;
+}
+
+.crumbs li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-inline-size: 0;
+}
+
+.crumbs li:last-child {
+  flex: 1 1 0;
+}
+
+.crumbs li:not(:last-child) {
+  flex: none;
+  max-inline-size: 16ch;
+}
+
+.crumb {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+a.crumb {
+  color: inherit;
+  text-decoration: none;
+}
+
+a.crumb:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.crumb-current {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.crumb-sep {
+  opacity: 0.5;
+}
+
+.search-trigger {
+  --search-h: 2.25rem;
+  --search-pad: 0.3125rem;
+  gap: 0.6rem;
+  justify-content: flex-start;
+  flex: none;
+  inline-size: min(18rem, 34vw);
+  min-block-size: var(--search-h);
+  margin-inline-start: auto;
+  padding: 0 var(--search-pad) 0 0.85rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 450;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-radius: calc(var(--search-h) / 2);
+}
+
+.search-trigger:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--text) 55%, transparent);
+}
+
+.search-label {
+  flex: 1;
+  text-align: start;
+}
+
+.search-keys {
+  display: inline-flex;
+  gap: 0.2rem;
+}
+
+.search-keys kbd {
+  border-radius: calc(var(--search-h) / 2 - var(--search-pad) - 1px);
+}
+
+.crumbs + .search-trigger {
+  margin-inline-start: 0;
+}
