@@ -1,6 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { SessionDetail, UNCOMMITTED } from "./api";
+import { SessionDetail, UNCOMMITTED, setAccepted } from "./api";
 import { announce, toast } from "./Announcer";
 import { placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
 import { useCommitMoves } from "./Commits";
@@ -87,6 +87,31 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     startComment({ hunk: hunk.id, line: 0, side: "" });
   }
 
+  async function toggleAccepted(index: number) {
+    const hunk = hunks[index];
+    if (!hunk) return;
+    if (selected === UNCOMMITTED) {
+      announce("Only committed hunks can be accepted");
+      return;
+    }
+    try {
+      await setAccepted(projectId, session.id, [hunk.id], !hunk.accepted);
+      await router.invalidate();
+      announce(hunk.accepted ? `Hunk ${index + 1} is no longer accepted` : `Hunk ${index + 1} accepted`);
+    } catch (failure) {
+      toast(failure instanceof Error ? failure.message : String(failure));
+    }
+  }
+
+  function acceptCurrent() {
+    const at = walkRef.current;
+    if (hunks.length === 0 || !at) {
+      announce("No hunks to accept");
+      return;
+    }
+    toggleAccepted(Math.min(at.hunk, hunks.length - 1));
+  }
+
   function toggleShowAll() {
     setShowAll((shown) => !shown);
     announce(showAll ? "Showing the current hunk and its neighbours" : `Showing all ${plural(hunks.length, "hunk")}`);
@@ -102,6 +127,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     { id: "step", run: () => switchMode(stepping ? "hunks" : "steps") },
     ...(stepping ? [{ id: "step-leave" as const, run: () => switchMode("hunks") }] : []),
     { id: "show-all", run: toggleShowAll },
+    { id: "accept", run: acceptCurrent },
     { id: "comment", run: commentOnCurrent },
     { id: "submit-review", run: () => setSubmitOpen(true) },
     { id: "refresh", run: refresh },
@@ -220,6 +246,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
                 composing={composing?.hunk === hunk.id ? composing : null}
                 onCompose={(line, side) => startComment({ hunk: hunk.id, line, side })}
                 onFocus={() => jumpToHunk(index)}
+                onAccept={isUncommitted ? undefined : () => toggleAccepted(index)}
                 draft={draftText.current}
                 onDraft={(text) => {
                   draftText.current = text;

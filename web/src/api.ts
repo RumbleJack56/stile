@@ -58,6 +58,7 @@ export type Hunk = {
   removed: number;
   size: number;
   oversized: boolean;
+  accepted: boolean;
   lines: DiffLine[];
 };
 
@@ -134,7 +135,7 @@ export type SessionDetail = Session & {
   reviews: ReviewRound[];
 };
 
-export type OverviewHunk = Pick<Hunk, "id" | "file" | "old_start" | "old_count" | "new_start" | "new_count" | "added" | "removed" | "oversized" | "why" | "order">;
+export type OverviewHunk = Pick<Hunk, "id" | "file" | "old_start" | "old_count" | "new_start" | "new_count" | "added" | "removed" | "oversized" | "why" | "order" | "accepted">;
 
 export type OverviewCommit = CommitSummary & {
   body: string;
@@ -142,8 +143,25 @@ export type OverviewCommit = CommitSummary & {
   unshown: number;
 };
 
+export type Applied = {
+  at: string;
+  branch: string;
+  from: string;
+  commits: string[];
+};
+
+export type ApplyStatus = {
+  branch: string;
+  moved: boolean;
+  commits: number;
+  ready: boolean;
+  blockers: string[];
+  applied: Applied | null;
+};
+
 export type SessionOverview = {
   commits: OverviewCommit[];
+  apply: ApplyStatus;
 };
 
 const unreachable = "Cannot reach the Stile daemon. Run `stile open` in the repo to start it.";
@@ -252,4 +270,12 @@ export async function submitReview(projectId: string, sessionId: string, overall
 
 export function saveBrief(projectId: string, sessionId: string, brief: string): Promise<void> {
   return write(`${sessionPath(projectId, sessionId)}/brief`, "POST", { brief });
+}
+
+export function setAccepted(projectId: string, sessionId: string, hunks: string[], accepted: boolean): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/accepted`, "PUT", { hunks, accepted });
+}
+
+export function applySession(projectId: string, sessionId: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/apply`, "POST", {});
 }

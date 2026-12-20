@@ -1,5 +1,9 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Comment, OverviewCommit, OverviewHunk, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
+import { useRouter } from "@tanstack/react-router";
+import { useState } from "react";
+import { ApplyStatus, Comment, OverviewCommit, OverviewHunk, SessionDetail, SessionOverview, UNCOMMITTED, applySession, setAccepted } from "./api";
+import { Time } from "./Time";
+import { toast } from "./Announcer";
 import { CopyButton } from "./CopyButton";
 import { capitalize, plural, rangeLabel } from "./diffLines";
 import { Fraction } from "./Fraction";
@@ -33,6 +37,8 @@ function statusOf(commit: OverviewCommit, session: SessionDetail): Status[] {
     if (explained === commit.hunks.length) statuses.push({ text: "every hunk explained", tone: "done" });
     else if (explained === 0) statuses.push({ text: "no hunk explained", tone: "warn" });
     else statuses.push({ text: `${plural(commit.hunks.length - explained, "hunk")} without a why`, tone: "warn" });
+    const accepted = commit.hunks.filter((hunk) => hunk.accepted).length;
+    statuses.push(accepted === commit.hunks.length ? { text: "every hunk accepted", tone: "done" } : { text: `${accepted} of ${commit.hunks.length} accepted`, tone: "plain" });
   }
   const onThis = (comment: Comment) => comment.context === commitContext + commit.id;
   const drafted = session.draft.comments.filter(onThis).length;
@@ -65,7 +71,16 @@ function ProcessMap({ hunks }: { hunks: OverviewHunk[] }) {
           const cut = hunk.file.lastIndexOf("/") + 1;
           return (
             <tr key={hunk.id}>
-              <td className="num muted">{index + 1}</td>
+              <td className="num muted">
+                {hunk.accepted ? (
+                  <span className="status-done" title="Accepted">
+                    <Icon name="check" size={13} />
+                    <span className="sr-only">{index + 1}, accepted</span>
+                  </span>
+                ) : (
+                  index + 1
+                )}
+              </td>
               <td className="process-where">
                 <code title={hunk.file}>{hunk.file.slice(cut)}</code>
                 <span className="muted">{capitalize(rangeLabel(hunk))}</span>
@@ -84,6 +99,18 @@ function ProcessMap({ hunks }: { hunks: OverviewHunk[] }) {
 
 function SubtaskCard({ commit, number, total, session, projectId }: { commit: OverviewCommit; number: number; total: number; session: SessionDetail; projectId: string }) {
   const statuses = statusOf(commit, session);
+  const router = useRouter();
+  const unaccepted = commit.hunks.filter((hunk) => !hunk.accepted).map((hunk) => hunk.id);
+
+  async function acceptAll() {
+    try {
+      await setAccepted(projectId, session.id, unaccepted, true);
+      await router.invalidate();
+      toast(`Accepted ${plural(unaccepted.length, "hunk")} of subtask ${number}`);
+    } catch (failure) {
+      toast(failure instanceof Error ? failure.message : String(failure));
+    }
+  }
   return (
     <li className="subtask-card">
       <div className="subtask-card-head">
@@ -110,11 +137,96 @@ function SubtaskCard({ commit, number, total, session, projectId }: { commit: Ov
             </span>
           ))}
           {commit.large && <span className="status-warn">large commit</span>}
+          {unaccepted.length > 0 && (
+            <button type="button" className="text-button" onClick={acceptAll}>
+              Accept all {plural(unaccepted.length, "hunk")}
+            </button>
+          )}
         </p>
       )}
       {commit.hunks.length > 0 && <ProcessMap hunks={commit.hunks} />}
       {commit.unshown > 0 && <p className="muted subtask-unshown">{plural(commit.unshown, "file")} not shown as hunks (binary, renamed or too large).</p>}
     </li>
+  );
+}
+
+// The last step of a session: copy its commits onto the human's branch, once nothing blocks it.
+function ApplySection({ apply, projectId, sessionId }: { apply: ApplyStatus; projectId: string; sessionId: string }) {
+  const router = useRouter();
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const target = apply.branch || "your branch";
+
+  async function run() {
+    setBusy(true);
+    setError("");
+    try {
+      await applySession(projectId, sessionId);
+      await router.invalidate();
+      toast(`Applied to ${target}`);
+      setConfirming(false);
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    }
+    setBusy(false);
+  }
+
+  if (apply.applied) {
+    return (
+      <section className="apply done" aria-labelledby="apply-title">
+        <h3 id="apply-title" className="status-done">
+          <Icon name="check" size={16} /> Applied to <code>{apply.applied.branch}</code>
+        </h3>
+        <p className="muted num">
+          {plural(apply.applied.commits.length, "commit")} copied onto {apply.applied.branch} <Time iso={apply.applied.at} />. The session's branch and worktree are unchanged.
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="apply" aria-labelledby="apply-title">
+      <h3 id="apply-title">
+        Apply to <code>{target}</code>
+      </h3>
+      <p className="muted">
+        Copies {plural(apply.commits, "commit")} onto {target} in your checkout, oldest first, with <code>git cherry-pick -x</code>.
+        {apply.moved && ` ${target} has new commits since this session started; these go on top.`}
+      </p>
+      {apply.blockers.length > 0 && (
+        <ul className="apply-blockers" aria-label="What has to happen first">
+          {apply.blockers.map((blocker) => (
+            <li key={blocker}>{blocker}</li>
+          ))}
+        </ul>
+      )}
+      {error && (
+        <p className="alert" role="alert">
+          {error}
+        </p>
+      )}
+      {apply.ready && !confirming && (
+        <p className="apply-actions">
+          <button type="button" onClick={() => setConfirming(true)}>
+            Apply to {target}
+          </button>
+        </p>
+      )}
+      {apply.ready && confirming && (
+        <p className="apply-actions">
+          <span>
+            Copy {plural(apply.commits, "commit")} onto {target}?
+          </span>
+          <button type="button" onClick={run} disabled={busy} autoFocus>
+            {busy ? "Applying…" : "Apply"}
+          </button>
+          <button type="button" className="secondary" onClick={() => setConfirming(false)} disabled={busy}>
+            Cancel
+          </button>
+        </p>
+      )}
+    </section>
   );
 }
 
@@ -143,6 +255,7 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
   const added = overview.commits.reduce((sum, commit) => sum + commit.added, 0);
   const removed = overview.commits.reduce((sum, commit) => sum + commit.removed, 0);
   const explained = hunks.filter((hunk) => hunk.why).length;
+  const acceptedCount = hunks.filter((hunk) => hunk.accepted).length;
 
   function startReview() {
     if (start) navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id }, search: { commit: start } });
@@ -158,7 +271,7 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
       </h2>
       <div className="overview-bar">
         {start && (
-          <button type="button" className="start-review" onClick={startReview}>
+          <button type="button" className={overview.apply.ready ? "secondary start-review" : "start-review"} onClick={startReview}>
             Start review <KeyHint action="start-review" />
           </button>
         )}
@@ -186,6 +299,12 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
                 {explained}/{hunks.length}
               </dd>
             </div>
+            <div>
+              <dt>Accepted</dt>
+              <dd>
+                {acceptedCount}/{hunks.length}
+              </dd>
+            </div>
           </dl>
         )}
         {overview.commits.length > 0 && <CopyButton text={processMarkdown(session, overview)} label="Copy as Markdown" />}
@@ -209,6 +328,8 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
           </span>
         </p>
       )}
+
+      {oldestFirst.length > 0 && <ApplySection apply={overview.apply} projectId={projectId} sessionId={session.id} />}
 
       {oldestFirst.length === 0 && session.uncommitted.files === 0 && (
         <div className="empty">

@@ -23,6 +23,7 @@ export const actions = {
   "hunk-previous": { group: "Hunks", label: "Previous hunk (previous change in step mode)", keys: "k" },
   "hunk-next": { group: "Hunks", label: "Next hunk (next change in step mode)", keys: "j" },
   "show-all": { group: "Hunks", label: "Show every hunk, or focus on the current one", keys: "a" },
+  accept: { group: "Hunks", label: "Accept the current hunk, or take the acceptance back", keys: "v" },
   step: { group: "Steps", label: "Switch between hunk mode and step mode", keys: "s" },
   "step-leave": { group: "Steps", label: "Back to hunk mode", keys: "Escape", fixed: true },
   comment: { group: "Comments", label: "Comment on the current step, or on the current hunk", keys: "c" },

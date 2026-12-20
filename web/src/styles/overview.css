@@ -46,8 +46,14 @@
   font-weight: var(--weight-regular);
 }
 
-.overview-bar .secondary {
+.overview-bar .secondary:not(.start-review) {
   margin-inline-start: auto;
+}
+
+/* Once Apply is ready Start review steps down to secondary, and its key cap follows the plain button colours. */
+.start-review.secondary kbd {
+  color: var(--muted);
+  border-color: var(--line-strong);
 }
 
 .subtasks {
@@ -265,7 +271,52 @@
     grid-column: 2 / -1;
   }
 
-  .overview-bar .secondary {
+  .overview-bar .secondary:not(.start-review) {
     margin-inline-start: 0;
   }
+}
+
+/* Apply: the last step, set apart from the subtasks; its blockers are a plain list, its button the one filled action once ready. */
+.apply {
+  display: grid;
+  gap: 0.6rem;
+  margin-block-start: 2rem;
+  padding: 1.1rem 1.25rem 1.25rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+
+.apply h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: var(--text-base);
+  font-weight: var(--weight-strong);
+}
+
+.apply.done {
+  border-color: color-mix(in srgb, var(--leaf) 40%, var(--line));
+}
+
+.apply p {
+  margin: 0;
+  max-inline-size: 70ch;
+}
+
+.apply-blockers {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding-inline-start: 1.1rem;
+  color: var(--warn-text);
+  font-size: var(--text-sm);
+}
+
+.apply-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
 }

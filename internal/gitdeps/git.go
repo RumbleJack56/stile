@@ -336,3 +336,99 @@ func WorktreeFingerprint(worktree string) (string, error) {
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
 }
+
+// ChangedFiles lists the paths that differ between two commits.
+func ChangedFiles(repoRoot, from, to string) ([]string, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "diff", "--name-only", "-z", "--no-renames", from, to, "--").Output()
+	if err != nil {
+		return nil, fmt.Errorf("listing the files changed between %s and %s: %w", from, to, err)
+	}
+	paths := []string{}
+	for _, path := range strings.Split(string(output), "\x00") {
+		if path != "" {
+			paths = append(paths, path)
+		}
+	}
+	return paths, nil
+}
+
+// DirtyPaths returns which of paths have uncommitted changes (staged, unstaged or untracked) in repoRoot's working tree.
+func DirtyPaths(repoRoot string, paths []string) ([]string, error) {
+	dirty := []string{}
+	if len(paths) == 0 {
+		return dirty, nil
+	}
+	args := append([]string{"--literal-pathspecs", "-C", repoRoot, "status", "--porcelain", "-z", "--untracked-files=all", "--"}, paths...)
+	output, err := exec.Command("git", args...).Output()
+	if err != nil {
+		return nil, fmt.Errorf("checking %s with git status: %w", repoRoot, err)
+	}
+	entries := strings.Split(string(output), "\x00")
+	for index := 0; index < len(entries); index++ {
+		entry := entries[index]
+		if len(entry) < 4 {
+			continue
+		}
+		dirty = append(dirty, entry[3:])
+		if entry[0] == 'R' || entry[0] == 'C' {
+			index++
+		}
+	}
+	return dirty, nil
+}
+
+// OperationInProgress names the merge, rebase, cherry-pick or revert that repoRoot is in the middle of, or returns "".
+func OperationInProgress(repoRoot string) (string, error) {
+	markers := []struct{ path, name string }{
+		{"MERGE_HEAD", "a merge"},
+		{"CHERRY_PICK_HEAD", "a cherry-pick"},
+		{"REVERT_HEAD", "a revert"},
+		{"rebase-merge", "a rebase"},
+		{"rebase-apply", "a rebase or git am"},
+		{"sequencer", "a cherry-pick or revert"},
+	}
+	for _, marker := range markers {
+		output, err := exec.Command("git", "-C", repoRoot, "rev-parse", "--git-path", marker.path).Output()
+		if err != nil {
+			return "", fmt.Errorf("finding the git directory of %s: %w", repoRoot, err)
+		}
+		path := strings.TrimSpace(string(output))
+		if !filepath.IsAbs(path) {
+			path = filepath.Join(repoRoot, path)
+		}
+		if _, err := os.Stat(path); err == nil {
+			return marker.name, nil
+		}
+	}
+	return "", nil
+}
+
+// CherryPick copies commits, oldest first, onto the current branch of repoRoot with `git cherry-pick -x`.
+// If one fails it runs `git cherry-pick --abort`, so the branch and the working tree are as they were.
+func CherryPick(repoRoot string, commits []string) error {
+	args := append([]string{"-C", repoRoot, "cherry-pick", "-x", "--allow-empty"}, commits...)
+	output, err := exec.Command("git", args...).CombinedOutput()
+	if err == nil {
+		return nil
+	}
+	kept := []string{}
+	for _, line := range strings.Split(string(output), "\n") {
+		if !strings.HasPrefix(line, "hint:") {
+			kept = append(kept, line)
+		}
+	}
+	message := strings.TrimSpace(strings.Join(kept, "\n"))
+	if abortErr := exec.Command("git", "-C", repoRoot, "cherry-pick", "--abort").Run(); abortErr != nil {
+		return fmt.Errorf("git cherry-pick failed, and so did git cherry-pick --abort: run `git cherry-pick --abort` in %s yourself. git said: %s", repoRoot, message)
+	}
+	return fmt.Errorf("%s", message)
+}
+
+// RevList lists the commits in from..to, oldest first.
+func RevList(repoRoot, from, to string) ([]string, error) {
+	output, err := exec.Command("git", "-C", repoRoot, "rev-list", "--reverse", from+".."+to).Output()
+	if err != nil {
+		return nil, fmt.Errorf("listing the commits since %s: %w", from, err)
+	}
+	return strings.Fields(string(output)), nil
+}

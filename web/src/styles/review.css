@@ -456,3 +456,20 @@ button.hunk-open:hover .hunk-range {
   margin: 0;
   padding-inline-start: 1.2rem;
 }
+
+/* Accept: a quiet toggle; once accepted it reads in the "done" green and the card edge follows. */
+.hunk-accept {
+  min-block-size: 1.85rem;
+  padding: 0.1rem 0.65rem;
+  font-size: var(--text-xs);
+  gap: 0.3rem;
+}
+
+.hunk-accept.is-accepted {
+  color: var(--leaf);
+  border-color: color-mix(in srgb, var(--leaf) 45%, var(--line));
+}
+
+.hunk.accepted:not(.current) .hunk-card {
+  border-color: color-mix(in srgb, var(--leaf) 35%, var(--line));
+}

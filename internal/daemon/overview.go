@@ -20,6 +20,7 @@ type overviewHunk struct {
 	Oversized bool   `json:"oversized"`
 	Why       string `json:"why"`
 	Order     int    `json:"order"`
+	Accepted  bool   `json:"accepted"`
 }
 
 type overviewCommit struct {
@@ -31,6 +32,7 @@ type overviewCommit struct {
 
 type sessionOverview struct {
 	Commits []overviewCommit `json:"commits"`
+	Apply   applyStatus      `json:"apply"`
 }
 
 func (s *projectStore) describeOverview(project Project, session Session) (sessionOverview, error) {
@@ -59,10 +61,13 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 				ID: hunk.ID, File: hunk.File,
 				OldStart: hunk.OldStart, OldCount: hunk.OldCount, NewStart: hunk.NewStart, NewCount: hunk.NewCount,
 				Added: hunk.Added, Removed: hunk.Removed, Oversized: hunk.Oversized,
-				Why: hunk.Why, Order: hunk.Order,
+				Why: hunk.Why, Order: hunk.Order, Accepted: hunk.Accepted,
 			}
 		}
 		overview.Commits = append(overview.Commits, entry)
+	}
+	if overview.Apply, _, err = s.applyCheck(project, session); err != nil {
+		return sessionOverview{}, err
 	}
 	return overview, nil
 }

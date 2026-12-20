@@ -41,16 +41,19 @@ func printReport(report daemon.HunkReport, asJSON bool) error {
 	fmt.Printf("hunks:   %d, %d without a why\n\n", len(report.Hunks), missing)
 
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "id\twhere\tchange\twhy\torder\tfirst changed line")
+	fmt.Fprintln(table, "id\twhere\tchange\twhy\torder\taccepted\tfirst changed line")
 	for _, hunk := range report.Hunks {
-		why, order := "no", "-"
+		why, order, accepted := "no", "-", "no"
 		if hunk.Why != "" {
 			why = "yes"
+		}
+		if hunk.Accepted {
+			accepted = "yes"
 		}
 		if hunk.Order > 0 {
 			order = strconv.Itoa(hunk.Order)
 		}
-		fmt.Fprintf(table, "%s\t%s\t+%d -%d\t%s\t%s\t%s\n", hunk.ID, hunkWhere(hunk), hunk.Added, hunk.Removed, why, order, hunk.Preview)
+		fmt.Fprintf(table, "%s\t%s\t+%d -%d\t%s\t%s\t%s\t%s\n", hunk.ID, hunkWhere(hunk), hunk.Added, hunk.Removed, why, order, accepted, hunk.Preview)
 	}
 	return table.Flush()
 }

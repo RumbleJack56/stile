@@ -4,6 +4,7 @@ import { CommentActions, CommentBlock, Composer, Composing, Placed } from "./Com
 import { anchorOf, capitalize, rangeLabel, sitsOn } from "./diffLines";
 import { deriveSteps, rowInStep } from "./steps";
 import { Fraction } from "./Fraction";
+import { Icon } from "./Icons";
 
 export type HunkFocus = "current" | "near" | "open";
 
@@ -29,6 +30,7 @@ export function HunkView({
   composing,
   onCompose,
   onFocus,
+  onAccept,
   draft,
   onDraft,
   onSave,
@@ -46,6 +48,7 @@ export function HunkView({
   composing: Composing | null;
   onCompose: (line: number, side: Side) => void;
   onFocus: () => void;
+  onAccept?: () => void;
   draft: string;
   onDraft: (text: string) => void;
   onSave: (text: string) => Promise<void>;
@@ -75,7 +78,7 @@ export function HunkView({
   );
 
   return (
-    <li className={`hunk ${focus}`} id={`hunk-${hunk.id}`} data-hunk={index} aria-current={focus === "current" ? "step" : undefined}>
+    <li className={`hunk ${focus}${hunk.accepted ? " accepted" : ""}`} id={`hunk-${hunk.id}`} data-hunk={index} aria-current={focus === "current" ? "step" : undefined}>
       {hunk.why ? (
         <div className="hunk-why">
           <p>
@@ -107,9 +110,22 @@ export function HunkView({
           {hunk.oversized && <span className="tag warn-tag">oversized</span>}
           {missingWhy && <span className={`tag${missingWhy === "warn" ? " warn-tag" : ""}`}>no why</span>}
           {near && placed.length > 0 && <span className="muted hunk-notes">{placed.length === 1 ? "1 comment" : `${placed.length} comments`}</span>}
+          {near && hunk.accepted && <span className="status-done hunk-notes">accepted</span>}
           <span className="hunk-size" title={`Hunk id ${hunk.id}`}>
             <span className="add-text">+{hunk.added}</span> <span className="remove-text">−{hunk.removed}</span>
           </span>
+          {!near && onAccept && (
+            <button
+              type="button"
+              className={`secondary small hunk-accept${hunk.accepted ? " is-accepted" : ""}`}
+              aria-pressed={hunk.accepted}
+              onClick={onAccept}
+              title={hunk.accepted ? "Accepted. Press to take it back" : "Accept this hunk"}
+            >
+              {hunk.accepted && <Icon name="check" size={13} />}
+              {hunk.accepted ? "Accepted" : "Accept"}
+            </button>
+          )}
           {!near && (
             <button type="button" className="secondary small hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
               Comment

@@ -44,6 +44,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 - After each commit, run `stile hunks`, then `stile annotate` for every hunk: a why (the reason, not the code), an `--alt` only when a real alternative existed, and an `--order` (easiest to understand first).
 - Run the repo's own tests first. Report what you ran, failures included. Never claim a check you did not run.
 - Never amend, squash or rebase: fix forward with a new commit.
+- Leave hunks the human accepted (`accepted` in `stile hunks`) alone unless a review comment asks you to change them.
 - Finish with nothing uncommitted and every hunk explained, then tell the human what changed, why, how you verified it, and that it is ready for review (`stile open`).
 - Full rules: `stile help guide`.
 

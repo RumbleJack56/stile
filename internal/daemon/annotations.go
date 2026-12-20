@@ -56,6 +56,7 @@ type HunkInfo struct {
 	Size      int    `json:"size"`
 	Oversized bool   `json:"oversized"`
 	Preview   string `json:"preview"`
+	Accepted  bool   `json:"accepted"`
 	Annotation
 }
 
@@ -68,6 +69,7 @@ type HunkReport struct {
 type reviewHunk struct {
 	ledger.Hunk
 	Annotation
+	Accepted bool `json:"accepted"`
 }
 
 func (s *projectStore) annotationsPath(projectID, sessionID, commitID string) (string, error) {
@@ -129,7 +131,15 @@ func (s *projectStore) commitHunks(project Project, session Session, commitID st
 	if err != nil {
 		return nil, nil, err
 	}
-	return withAnnotations(derived.Hunks, annotations), derived.Unshown, nil
+	accepted, err := s.readAccepted(project.ID, session.ID)
+	if err != nil {
+		return nil, nil, err
+	}
+	hunks := withAnnotations(derived.Hunks, annotations)
+	for index := range hunks {
+		hunks[index].Accepted = accepted[hunks[index].ID]
+	}
+	return hunks, derived.Unshown, nil
 }
 
 func (s *projectStore) branchCommit(project Project, session Session, ref string) (gitdeps.BranchCommit, error) {
@@ -186,7 +196,7 @@ func (s *projectStore) hunkReport(project Project, session Session, commit gitde
 	for index, hunk := range hunks {
 		report.Hunks[index] = HunkInfo{
 			ID: hunk.ID, File: hunk.File, OldStart: hunk.OldStart, OldCount: hunk.OldCount, NewStart: hunk.NewStart, NewCount: hunk.NewCount,
-			Added: hunk.Added, Removed: hunk.Removed, Size: hunk.Size, Oversized: hunk.Oversized, Preview: preview(hunk.Hunk), Annotation: hunk.Annotation,
+			Added: hunk.Added, Removed: hunk.Removed, Size: hunk.Size, Oversized: hunk.Oversized, Preview: preview(hunk.Hunk), Accepted: hunk.Accepted, Annotation: hunk.Annotation,
 		}
 	}
 	return report, nil
