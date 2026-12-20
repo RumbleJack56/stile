@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -18,7 +19,30 @@ import (
 const (
 	healthBody      = "stile\n"
 	shutdownTimeout = 5 * time.Second
+	defaultPort     = 4747
+	portEnv         = "STILE_PORT"
 )
+
+// listen binds the daemon's port: $STILE_PORT when it is set (an error if that port is taken),
+// else 4747, else any free port, so the page keeps one address and its saved settings.
+func listen() (net.Listener, error) {
+	if value := os.Getenv(portEnv); value != "" {
+		port, err := strconv.Atoi(value)
+		if err != nil || port < 1 || port > 65535 {
+			return nil, fmt.Errorf("%s=%q is not a port number (1-65535)", portEnv, value)
+		}
+		listener, err := net.Listen("tcp", fmt.Sprintf("%s:%d", host, port))
+		if err != nil {
+			return nil, fmt.Errorf("%s=%d: %w: pick another port or unset it", portEnv, port, err)
+		}
+		return listener, nil
+	}
+	if listener, err := net.Listen("tcp", fmt.Sprintf("%s:%d", host, defaultPort)); err == nil {
+		return listener, nil
+	}
+	log.Printf("port %d is taken, using a random port instead (set %s to choose one)", defaultPort, portEnv)
+	return net.Listen("tcp", host+":0")
+}
 
 func Serve() error {
 	s, err := newState()
@@ -34,7 +58,7 @@ func Serve() error {
 		return err
 	}
 
-	listener, err := net.Listen("tcp", host+":0")
+	listener, err := listen()
 	if err != nil {
 		return err
 	}

@@ -3,10 +3,16 @@ Runs the daemon in the foreground. You never need it: `stile init` and
 It takes no arguments or flags.
 
 The daemon holds the projects and sessions, serves the review page and its API
-on 127.0.0.1 only (a random port), and writes its pid and port to daemon.json
+on 127.0.0.1 only, and writes its pid and port to daemon.json
 in $XDG_STATE_HOME/stile (default ~/.local/state/stile), next to daemon.log. It
 removes daemon.json on SIGINT or SIGTERM. Projects and sessions are files under
 $XDG_DATA_HOME/stile (default ~/.local/share/stile).
 
 exit codes: 0 after a clean shutdown, 1 failure (for example "already running on
 <addr> (pid <pid>)"), 2 wrong usage (any argument).
+
+port: 4747, so the page keeps one address (and the settings the browser saved
+for it). Set STILE_PORT=<port> in the environment that starts the daemon to
+choose another; that port must be free, or the daemon exits with an error.
+Without STILE_PORT, if 4747 is taken it falls back to a random port. A new
+port takes effect when the daemon restarts.
