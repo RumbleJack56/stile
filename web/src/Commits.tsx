@@ -134,11 +134,11 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
               resetScroll={false}
               viewTransition={false}
               className={`commit ${commit.large ? "large" : "normal"}`}
+              title={`${commit.id.slice(0, 7)} · ${commit.subject}`}
               aria-current={selected === commit.id ? "true" : undefined}
             >
               <span className="commit-subject">{commit.subject}</span>
               <span className="commit-meta">
-                <code>{commit.id.slice(0, 7)}</code>
                 <SizeCounts added={commit.added} removed={commit.removed} />
                 {commit.merge && <span className="tag">merge</span>}
                 {commit.large && <span className="tag large-tag">large</span>}
