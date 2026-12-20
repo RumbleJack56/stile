@@ -13,6 +13,8 @@ export function HunkView({
   placed,
   composing,
   onCompose,
+  draft,
+  onDraft,
   onSave,
   onCancel,
   actions,
@@ -23,6 +25,8 @@ export function HunkView({
   placed: Placed[];
   composing: Composing | null;
   onCompose: (line: number, side: Side) => void;
+  draft: string;
+  onDraft: (text: string) => void;
   onSave: (text: string) => Promise<void>;
   onCancel: () => void;
   actions: CommentActions;
@@ -72,7 +76,7 @@ export function HunkView({
           {onHunk.map((item) => (
             <CommentBlock key={item.comment.id} placed={item} actions={actions} />
           ))}
-          {composing?.line === 0 && <Composer label={`Comment on ${hunk.file}, ${label}`} onSave={onSave} onCancel={onCancel} />}
+          {composing?.line === 0 && <Composer label={`Comment on ${hunk.file}, ${label}`} draft={draft} onDraft={onDraft} onSave={onSave} onCancel={onCancel} />}
         </div>
       )}
       <div className="diff-scroll" role="region" aria-label={`${hunk.file}, ${label}`} tabIndex={0}>
@@ -109,7 +113,7 @@ export function HunkView({
                           {rowComments.map((item) => (
                             <CommentBlock key={item.comment.id} placed={item} actions={actions} />
                           ))}
-                          {composingHere && <Composer label={`Comment on line ${anchor.line} of ${hunk.file}`} onSave={onSave} onCancel={onCancel} />}
+                          {composingHere && <Composer label={`Comment on line ${anchor.line} of ${hunk.file}`} draft={draft} onDraft={onDraft} onSave={onSave} onCancel={onCancel} />}
                         </div>
                       </td>
                     </tr>

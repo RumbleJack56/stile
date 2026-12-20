@@ -1,7 +1,7 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { SessionDetail } from "./api";
-import { announce } from "./Announcer";
+import { announce, toast } from "./Announcer";
 import { placeComments, SubmitDialog, useCommentActions } from "./Comments";
 import { SizeCounts, useCommitMoves } from "./Commits";
 import { anchorOf, groupByFile, plural, rangeLabel, recommendedCommitLines } from "./diffLines";
@@ -31,15 +31,40 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const binding = useBindings();
   const placedByHunk = useMemo(() => placeComments(session.draft, session.reviews), [session.draft, session.reviews]);
   const [composing, setComposing] = useState<Composing | null>(null);
+  const draftText = useRef("");
+  const lastView = useRef({ selected, hunks });
   const [submitOpen, setSubmitOpen] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const commitsNav = useRef<HTMLElement>(null);
   const commitMoves = useCommitMoves(projectId, session, commitsNav);
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
 
+  const newestCommit = session.commits[0];
+  const seenNewest = useRef({ session: session.id, commit: newestCommit?.id });
+
   useEffect(() => {
     setUpdatedAt(new Date());
   }, [session]);
+
+  useEffect(() => {
+    const seen = seenNewest.current;
+    if (seen.session === session.id && newestCommit && newestCommit.id !== seen.commit) {
+      toast(`New commit ${newestCommit.id.slice(0, 7)}: ${newestCommit.subject}`);
+    }
+    seenNewest.current = { session: session.id, commit: newestCommit?.id };
+  }, [session.id, newestCommit?.id]);
+
+  useEffect(() => {
+    if (!selected || (router.state.location.search as { commit?: string }).commit) return;
+    navigate({
+      to: "/p/$projectId/s/$sessionId",
+      params: { projectId, sessionId: session.id },
+      search: (previous) => ({ ...previous, commit: selected }),
+      replace: true,
+      resetScroll: false,
+      viewTransition: false,
+    });
+  }, [selected, session.id]);
 
   useEffect(() => {
     const restored = restoreWalk(router.state.location.search as StepSearch, counts);
@@ -48,12 +73,31 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     setComposing(null);
   }, [selected]);
 
+  useEffect(() => {
+    const before = lastView.current;
+    lastView.current = { selected, hunks };
+    if (!composing || before.selected !== selected || hunks.some((hunk) => hunk.id === composing.hunk)) return;
+    const old = before.hunks.find((hunk) => hunk.id === composing.hunk);
+    const sameFile = old ? hunks.filter((hunk) => hunk.file === old.file) : [];
+    if (!old || sameFile.length === 0) {
+      draftText.current = "";
+      setComposing(null);
+      toast("The code you were commenting on is gone, so the comment was dropped");
+      return;
+    }
+    const ordinal = before.hunks.filter((hunk) => hunk.file === old.file).indexOf(old);
+    setComposing({ hunk: sameFile[Math.min(ordinal, sameFile.length - 1)].id, line: 0, side: "" });
+    toast("The code changed under your comment, so it now points at the whole hunk");
+  }, [hunks]);
+
   function startComment(next: Composing) {
     opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    draftText.current = "";
     setComposing(next);
   }
 
   function stopComment() {
+    draftText.current = "";
     setComposing(null);
     requestAnimationFrame(() => {
       if (opener.current?.isConnected) opener.current.focus({ preventScroll: true });
@@ -329,6 +373,10 @@ export function Review({ session, projectId }: { session: SessionDetail; project
                 placed={placedByHunk.get(hunk.id) ?? []}
                 composing={composing?.hunk === hunk.id ? composing : null}
                 onCompose={(line, side) => startComment({ hunk: hunk.id, line, side })}
+                draft={draftText.current}
+                onDraft={(text) => {
+                  draftText.current = text;
+                }}
                 onSave={saveComment}
                 onCancel={stopComment}
                 actions={actions}

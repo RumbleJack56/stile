@@ -2,6 +2,7 @@ package gitdeps
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -315,4 +316,23 @@ func SnapshotWorktree(worktree string) (string, error) {
 		return "", err
 	}
 	return strings.TrimSpace(string(tree)), nil
+}
+
+func WorktreeFingerprint(worktree string) (string, error) {
+	output, err := exec.Command("git", "--no-optional-locks", "-C", worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames").Output()
+	if err != nil {
+		return "", fmt.Errorf("reading the status of %s: %w", worktree, err)
+	}
+	hash := sha256.New()
+	hash.Write(output)
+	for _, entry := range strings.Split(string(output), "\x00") {
+		if len(entry) < 4 {
+			continue
+		}
+		path := entry[3:]
+		if info, err := os.Lstat(filepath.Join(worktree, path)); err == nil {
+			fmt.Fprintf(hash, "%s|%d|%d\n", path, info.ModTime().UnixNano(), info.Size())
+		}
+	}
+	return hex.EncodeToString(hash.Sum(nil)), nil
 }

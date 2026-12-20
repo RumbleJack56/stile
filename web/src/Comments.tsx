@@ -47,25 +47,29 @@ export type CommentActions = ReturnType<typeof useCommentActions>;
 export function Composer({
   label,
   initial = "",
+  draft,
   saveLabel = "Save comment",
   onSave,
   onCancel,
+  onDraft,
 }: {
   label: string;
   initial?: string;
+  draft?: string;
   saveLabel?: string;
   onSave: (text: string) => Promise<void>;
   onCancel: () => void;
+  onDraft?: (text: string) => void;
 }) {
   const fieldId = useId();
   const field = useRef<HTMLTextAreaElement>(null);
-  const [text, setText] = useState(initial);
+  const [text, setText] = useState(draft || initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [discarding, setDiscarding] = useState(false);
 
   useEffect(() => {
-    field.current?.setSelectionRange(initial.length, initial.length);
+    field.current?.setSelectionRange(text.length, text.length);
   }, []);
 
   function cancel() {
@@ -110,6 +114,7 @@ export function Composer({
         onChange={(event) => {
           setText(event.target.value);
           setDiscarding(false);
+          onDraft?.(event.target.value);
         }}
         onKeyDown={(event) => {
           if (event.key === "Escape") {

@@ -210,7 +210,7 @@ Layout at the wide tier (F9 defines the narrower tiers):
 Requirements
 
 - R6.1 All view state is in the URL: `/p/:project/s/:session?subtask=&hunk=&step=&rev=`. Built so far: `/p/:project` (new session), `/p/:project/sessions` (the picker) and `/p/:project/s/:session` (the worktree path with a copy button, a list of the branch's commits and the uncommitted changes, and the chosen one's hunks as a diff; `?commit=<id>` or `?commit=uncommitted`; the hunks carry the agent's why, rejected alternative and order when it gave them). `GET /api/projects/{id}/sessions/{session}[?commit=]` returns the session, `commits_ahead`, the branch's own history since the base (`git log --first-parent`, newest first, each with its size and a `large` flag over R3.7's 250 lines), the uncommitted summary, the selected view (the uncommitted changes if there are any, otherwise the newest commit), that commit's message, its hunks and the files that have no line changes to show (binary files, mode changes, empty files). Uncommitted changes include untracked files and respect `.gitignore`; they are read through a temporary index, never the agent's own.
-- R6.2 Live updates by SSE, with no reload. Hunks of an in-progress subtask stream in as they are annotated.
+- R6.2 Live updates by SSE, with no reload. Built: new commits, worktree changes, annotations and review writes appear on the open session within about 2 seconds without moving the reader's place, step state or an open comment (see `handoff.md`, Live updates).
 - R6.3 The diff view supports unified and split modes, collapsing unchanged context, and file navigation.
 - R6.4 The UI shows whether your real branch has moved since `base_commit`.
 

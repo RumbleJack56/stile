@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useWatchedSession } from "./activity";
 import { ActivityStatus } from "./Activity";
 import { Project, SessionDetail } from "./api";
 import { copyToClipboard } from "./CopyButton";
@@ -10,6 +11,7 @@ import { Review } from "./Review";
 import { Time } from "./Time";
 
 export function SessionPage({ project, session, sessionId }: { project: Project; session: SessionDetail | null; sessionId: string }) {
+  useWatchedSession(project.id, session?.id);
   const startCommand = useStartCommand(session?.worktree ?? "");
   useShortcuts(session ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
   useDocumentTitle(session ? `${session.title}: ${viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);

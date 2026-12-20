@@ -50,7 +50,7 @@ func (s *projectStore) writeActivity(projectID, sessionID string, activity Activ
 	if err := writeJSONFile(filepath.Join(dir, activityFileName), activity); err != nil {
 		return err
 	}
-	s.events.publish(event{Type: activityEvent, Project: projectID, Session: sessionID, Activity: activity})
+	s.events.publish(event{Type: activityEvent, Project: projectID, Session: sessionID, Activity: &activity})
 	return nil
 }
 

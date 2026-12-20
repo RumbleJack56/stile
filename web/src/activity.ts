@@ -36,19 +36,59 @@ export function useActivity(project: string, session: string, loaded: Activity):
   return streamed && lastHeard(streamed) >= lastHeard(loaded) ? streamed : loaded;
 }
 
-export function startActivityStream(onChange: () => void) {
-  const source = new EventSource("/api/events");
-  let connectedBefore = false;
+const refreshDelayMs = 150;
+
+let source: EventSource | null = null;
+let watched = "";
+let refresh: () => void = () => {};
+let refreshTimer = 0;
+let connectTimer = 0;
+let dropped = false;
+
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  refreshTimer = window.setTimeout(refresh, refreshDelayMs);
+}
+
+function connect() {
+  source?.close();
+  source = new EventSource(watched ? `/api/events?watch=${encodeURIComponent(watched)}` : "/api/events");
+  source.addEventListener("error", () => {
+    dropped = true;
+  });
   source.addEventListener("open", () => {
-    if (connectedBefore) onChange();
-    connectedBefore = true;
+    if (dropped) scheduleRefresh();
+    dropped = false;
   });
   source.addEventListener("activity", (message) => {
     const update = JSON.parse((message as MessageEvent<string>).data) as Update;
     const previous = live.get(keyFor(update.project, update.session));
     record(update);
-    if (!previous || previous.state !== update.activity.state || previous.since !== update.activity.since) onChange();
+    if (!previous || previous.state !== update.activity.state || previous.since !== update.activity.since) scheduleRefresh();
   });
+  source.addEventListener("changed", scheduleRefresh);
+}
+
+function scheduleConnect() {
+  clearTimeout(connectTimer);
+  connectTimer = window.setTimeout(connect, 0);
+}
+
+export function startActivityStream(onChange: () => void) {
+  refresh = onChange;
+  connect();
+}
+
+export function useWatchedSession(project: string, session: string | undefined) {
+  useEffect(() => {
+    if (!session) return;
+    watched = keyFor(project, session);
+    scheduleConnect();
+    return () => {
+      watched = "";
+      scheduleConnect();
+    };
+  }, [project, session]);
 }
 
 export function useNow(intervalMs: number): number {

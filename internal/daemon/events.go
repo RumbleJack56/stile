@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 )
@@ -12,53 +13,66 @@ const (
 	eventBuffer       = 32
 	keepAliveInterval = 25 * time.Second
 	activityEvent     = "activity"
+	changedEvent      = "changed"
 )
 
 type event struct {
-	Type     string   `json:"type"`
-	Project  string   `json:"project"`
-	Session  string   `json:"session"`
-	Activity Activity `json:"activity"`
+	Type     string    `json:"type"`
+	Project  string    `json:"project"`
+	Session  string    `json:"session"`
+	Activity *Activity `json:"activity,omitempty"`
+}
+
+type subscriber struct {
+	channel chan event
+	watch   string
 }
 
 type eventHub struct {
 	mu          sync.Mutex
 	nextID      int
-	subscribers map[int]chan event
+	subscribers map[int]subscriber
 }
 
 func newEventHub() *eventHub {
-	return &eventHub{subscribers: map[int]chan event{}}
+	return &eventHub{subscribers: map[int]subscriber{}}
 }
 
-func (h *eventHub) subscribe() (<-chan event, func()) {
+func watchKey(projectID, sessionID string) string {
+	return projectID + "/" + sessionID
+}
+
+func (h *eventHub) subscribe(watch string) (<-chan event, func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	id := h.nextID
 	h.nextID++
 	channel := make(chan event, eventBuffer)
-	h.subscribers[id] = channel
+	h.subscribers[id] = subscriber{channel: channel, watch: watch}
 	return channel, func() { h.drop(id) }
 }
 
 func (h *eventHub) drop(id int) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if channel, ok := h.subscribers[id]; ok {
+	if next, ok := h.subscribers[id]; ok {
 		delete(h.subscribers, id)
-		close(channel)
+		close(next.channel)
 	}
 }
 
 func (h *eventHub) publish(e event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for id, channel := range h.subscribers {
+	for id, next := range h.subscribers {
+		if e.Type == changedEvent && next.watch != watchKey(e.Project, e.Session) {
+			continue
+		}
 		select {
-		case channel <- e:
+		case next.channel <- e:
 		default:
 			delete(h.subscribers, id)
-			close(channel)
+			close(next.channel)
 		}
 	}
 }
@@ -66,9 +80,9 @@ func (h *eventHub) publish(e event) {
 func (h *eventHub) closeAll() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for id, channel := range h.subscribers {
+	for id, next := range h.subscribers {
 		delete(h.subscribers, id)
-		close(channel)
+		close(next.channel)
 	}
 }
 
@@ -80,7 +94,12 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	events, cancel := s.events.subscribe()
+	watch := ""
+	if project, session, found := strings.Cut(req.URL.Query().Get("watch"), "/"); found && projectIDPattern.MatchString(project) && sessionIDPattern.MatchString(session) {
+		watch = watchKey(project, session)
+		defer s.watchSession(project, session)()
+	}
+	events, cancel := s.events.subscribe(watch)
 	defer cancel()
 
 	fmt.Fprint(w, ": connected\n\n")

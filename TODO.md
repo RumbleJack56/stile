@@ -6,19 +6,9 @@ Open work only. What exists is in `handoff.md` and `git log`; the spec is `Stile
 
 ## Next steps
 
-### 1. Live updates for the code (PRD R6.2, R9.1)
+### 1. Review loop, slices 2 and 3 (owner, 2026-12-20; PRD F10, 10.5 item 13)
 
-The SSE stream exists (`GET /api/events`) but carries only `activity`. Make a new commit, a worktree change and a new annotation appear on the open session page within about 2 seconds, with no reload, no scroll jump, and without touching an open comment box, the selected commit or step mode.
-
-**Decision for the owner first (check-libraries-first):** how to notice changes. Recommendation: poll git, no new dependency. While at least one page is subscribed to a session, the daemon checks every 2 s a fingerprint of that session (branch tip sha, plus a hash of `git status --porcelain=v2 -z` for the worktree) and publishes a `changed` event when it differs; nothing runs when no page is open. The alternative is fsnotify (instant, but a recursive watch with ignore rules for `.git` and `node_modules`, and inotify limits on big repos). Annotation, comment and review writes publish `changed` directly, so they need no polling.
-
-Plan: a `changed` event `{project, session}` on the existing hub; a subscriber count per session so the poller starts and stops with the pages; the web store calls `router.invalidate()` on it for the open session only (it already does this for `activity`); keep what the human is doing (scroll position, `?commit=`, `?hunk=&step=`, an open composer) and show a small "N new commits" cue instead of jumping when the human is viewing an older commit. The Refresh button stays as the fallback.
-
-*Done when:* the agent commits in a scratch worktree and the commit shows in the open page's list within a couple of seconds, an annotation shows on its hunk, and neither moves what the reader is looking at.
-
-### 2. Review loop, slices 2 and 3 (owner, 2026-12-20; PRD F10, 10.5 item 13)
-
-Slice 1 (comments, Submit for revision, `stile review`, `stile review done`) is built; each submit is pinned at `refs/stile/<sid>/review-<n>`. Do live updates (step 1) before or right after slice 2 so the agent's replies appear without Refresh. Ask before each slice.
+Slice 1 (comments, Submit for revision, `stile review`, `stile review done`) is built; each submit is pinned at `refs/stile/<sid>/review-<n>`. Live updates are built, so the agent's replies will appear without Refresh. Ask before each slice.
 
 - **Slice 2: the agent answers, you move through the stages.**
   - CLI: `stile review reply --comment <id> --status addressed|wont_do --text <text> [--commit <ref>] [--json]` (`--commit` defaults to HEAD; `stile review` then also prints earlier replies and resolved marks so a second round shows the history).
@@ -26,13 +16,13 @@ Slice 1 (comments, Submit for revision, `stile review`, `stile review done`) is 
   - Web: a stage strip (Now, Review n ... Review 1), a banner in a stage view ("The code as it was when you submitted Review 2", with "Changes since this review" and "Back to now"), `<` and `>` added to the key catalog, threads with the fix commit as a link, Reply, Resolve and Reopen, Reviews rows that open their stage.
   - *Done when:* the agent's reply shows under its comment, and you can step back to Review 1 and see the old uncommitted changes.
 - **Slice 3: accept hunks, whole-session view.** `accepted.json` keyed by hunk id (a reworked hunk gets a new id, so it is unaccepted by itself), `PUT .../accepted`, an Accept toggle and the `a` key, an `accepted` column in `stile hunks` and its JSON (plus one clause in the guide: leave accepted hunks alone unless a comment requires it), `range=whole` (base to tip) with "n of m accepted". Not included: hiding accepted hunks (it interacts with the position-based `?hunk=`), Apply, a per-commit rollup. *Done when:* an accepted hunk stays accepted over a reload and drops when the agent changes it.
-- Not yet done: the real-Claude check of slice 1 (a haiku run that reads a review, fixes forward and closes it) was only run in a scratch repo; do it in the real workflow test.
+- Real-workflow check (haiku in a scratch Vite and React todo app, 2026-12-21): the agent read the skill, reported work, committed twice, explained every hunk, then addressed a submitted review in three fix-forward commits and closed it. Frictions: a fresh worktree has no `node_modules` (the agent ran `pnpm install` itself; step 3 should do it), and the agent annotated its three fix commits in one batch at the end, not after each (`annotate`'s error named the right `--commit` flag and it recovered).
 
-### 3. Apply (PRD F15, R6.4)
+### 2. Apply (PRD F15, R6.4)
 
 A button that moves approved commits onto the human's branch, as commits (cherry-pick) or as a branch, only when the files touched are clean in the main checkout; the page says whether the real branch moved since `base_commit`; a conflict aborts cleanly and says what to do. Needs a decision on R15.4's `Stile-Subtask` trailer now that subtasks are gone. Readiness rule (F15): every hunk of the whole-session diff accepted. *Done when:* Apply lands an approved commit on a scratch repo's branch, and a conflicting one changes nothing and says why.
 
-### 4. Setup and checks (PRD F5)
+### 3. Setup and checks (PRD F5)
 
 `stile.toml` gains `[setup]` and `[[checks]]`. Config is code execution, so the page asks for approval pinned to the config's content hash before anything runs. Setup runs when the worktree is created; checks run after each new commit with a timeout; results show per commit and in `stile status`. *Done when:* a repo whose setup is `pnpm install` runs it after approval, and a failing check shows red on its commit.
 

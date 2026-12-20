@@ -39,6 +39,8 @@ type projectStore struct {
 	sessionMu sync.Mutex
 	dir       string
 	events    *eventHub
+	pollersMu sync.Mutex
+	pollers   map[string]*sessionPoller
 }
 
 type projectSummary struct {
