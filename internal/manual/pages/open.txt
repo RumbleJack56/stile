@@ -10,15 +10,21 @@ shadow branch and the worktree and shows the worktree path to start you in.
 --resume opens the project's earlier sessions instead, newest first, so the
 human can pick one up again.
 
+Outside a git repo it opens the Projects page instead: every registered project,
+most recently active first, with its folder, its sessions and any agent that is
+working.
+
 takes one flag, --resume, and no arguments.
 
 output:
   daemon:  started on 127.0.0.1:<port> (pid <pid>)   only if it had to start one
   project: <name> (<id>)
   url:     http://127.0.0.1:<port>/p/<id>   (with --resume: .../p/<id>/sessions)
+Outside a git repo the project line reads "project: none (not inside a git
+repo), showing every project" and the url is http://127.0.0.1:<port>/.
 If no browser can be opened it prints "could not open a browser" on stderr,
 shows the url, and still exits 0.
 
-exit codes: 0 ok, 1 failure (not inside a git repo; the daemon did not start
-within 3s, the message names the log file), 2 wrong usage (an argument, or a
+exit codes: 0 ok, 1 failure (the daemon did not start within 3s, the message
+names the log file), 2 wrong usage (an argument, or a
 flag other than --resume).

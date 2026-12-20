@@ -52,13 +52,16 @@ func Serve() error {
 		w.Header().Set(versionHeader, version)
 		fmt.Fprint(w, healthBody)
 	})
-	projects := &projectStore{dir: dir}
+	projects := &projectStore{dir: dir, events: newEventHub()}
+	mux.HandleFunc("GET /api/events", projects.handleEvents)
+	mux.HandleFunc("GET /api/projects", projects.handleListProjects)
 	mux.HandleFunc("POST /api/projects", projects.handleRegister)
 	mux.HandleFunc("GET /api/projects/{id}", projects.handleProject)
 	mux.HandleFunc("POST /api/projects/{id}/sessions", projects.handleCreateSession)
 	mux.HandleFunc("GET /api/projects/{id}/sessions", projects.handleListSessions)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}", projects.handleSession)
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/base", projects.handleSetBase)
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/activity", projects.handleActivity)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/hunks", projects.handleHunks)
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/annotations", projects.handleAnnotate)
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/comments", projects.handleAddComment)
@@ -75,6 +78,7 @@ func Serve() error {
 	}
 	mux.Handle("GET /", uiHandler(uiFiles))
 	server := &http.Server{Handler: mux}
+	server.RegisterOnShutdown(projects.events.closeAll)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

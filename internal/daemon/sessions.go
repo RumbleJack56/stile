@@ -69,6 +69,12 @@ type sessionDetail struct {
 	Unshown      []ledger.Unshown   `json:"unshown"`
 	Draft        Draft              `json:"draft"`
 	Reviews      []Review           `json:"reviews"`
+	Activity     Activity           `json:"activity"`
+}
+
+type sessionListItem struct {
+	Session
+	Activity Activity `json:"activity"`
 }
 
 type requestError struct {
@@ -303,7 +309,7 @@ func (s *projectStore) viewHunks(project Project, session Session, selection str
 }
 
 func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
-	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, Unshown: []ledger.Unshown{}}
+	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, Unshown: []ledger.Unshown{}, Activity: s.readActivity(project.ID, session.ID)}
 
 	var err error
 	if detail.Draft, detail.Reviews, err = s.readReviewState(project.ID, session.ID); err != nil {
@@ -369,6 +375,9 @@ func (s *projectStore) sessionFor(w http.ResponseWriter, req *http.Request, proj
 	session, err := s.getSession(project.ID, sessionID)
 	switch {
 	case err == nil:
+		if req.Header.Get(agentHeader) != "" {
+			s.touchActivity(project.ID, session.ID)
+		}
 		return session, true
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errInvalidSessionID):
 		http.NotFound(w, req)
@@ -438,8 +447,11 @@ func (s *projectStore) handleListSessions(w http.ResponseWriter, req *http.Reque
 		http.Error(w, "cannot list the sessions", http.StatusInternalServerError)
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(sessions)
+	items := make([]sessionListItem, len(sessions))
+	for index, session := range sessions {
+		items[index] = sessionListItem{Session: session, Activity: s.readActivity(project.ID, session.ID)}
+	}
+	writeJSON(w, items)
 }
 
 func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {

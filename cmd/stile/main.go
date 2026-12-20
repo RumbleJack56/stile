@@ -16,6 +16,7 @@ func main() {
 		Overview:       manual.Overview(),
 		Page:           manual.Page,
 		Commands: []cli.Command{
+			{Name: "work", Usage: commands.WorkUsage, Who: "agent", Summary: "tell the page you started or stopped working (every turn)", Run: commands.Work},
 			{Name: "status", Usage: commands.StatusUsage, Who: "agent", Summary: "project and session here (every turn)", Run: commands.Status},
 			{Name: "hunks", Usage: commands.HunksUsage, Who: "agent", Summary: "list a commit's hunks and their ids (after each commit)", Run: commands.Hunks},
 			{Name: "annotate", Usage: commands.AnnotateUsage, Who: "agent", Summary: "explain hunks: why, alternative, order (after each commit)", Run: commands.Annotate},

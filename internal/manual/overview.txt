@@ -10,6 +10,8 @@ needs it. internal = stile runs it.
 rules:
   - Start every turn with `stile status --json`. "session": null means this is
     the human's own checkout: do not work here, tell them to run `stile open`.
+  - Then run `stile work start --note <text>`, and finish every turn with
+    `stile work done`: the human's page shows you as working, then idle.
   - If status shows a pending review ("reviews_pending" is not empty), run
     `stile review` and address it before any other work. Check again after each
     commit and its explanations.

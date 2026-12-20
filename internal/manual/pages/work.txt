@@ -1,0 +1,48 @@
+Tells the human's review page whether you are working. The page shows the state
+live next to the session: "Agent working" while you run, "Agent idle" once you
+stop. Run it from inside the session worktree.
+
+how to use it:
+  - First thing in every turn, run `stile work start`. A short --note says what
+    you are about to do ("Addressing review 1", "Adding the rate limiter").
+  - Last thing in every turn, after your final commit, `stile hunks` and
+    `stile annotate`, run `stile work done`.
+  - Every other stile command you run while working counts as a sign of life. If
+    nothing is heard from you for 15 minutes the page says the agent may have
+    stopped, so run `stile work start` again when you pick the task back up.
+
+stile work start [--note <text>] [--json]
+  Marks the session as working.
+
+  flags:
+    --note <text>   what you are doing, at most 200 characters (optional)
+    --json          print the state as JSON
+
+stile work done [--json]
+  Marks the session as idle: you have stopped and the human can read the result.
+
+  flags:
+    --json          print the state as JSON
+
+  output, text:
+    state:   working | idle
+    note:    <the note>              (only when one was given)
+
+  output, --json:
+    {"state":"working"|"idle","note":"...","since":"<time>","last_seen":"<time>"}
+    "since" is when the state last changed.
+
+examples:
+  $ stile work start --note "Addressing review 1"
+  state:   working
+  note:    Addressing review 1
+  $ stile work done
+  state:   idle
+
+errors (exit 1, nothing changes):
+  invalid note: at most 200 characters
+  it also fails with the errors listed under `stile help status`.
+  Tell the human what it said and stop.
+
+exit codes: 0 ok, 1 failure, 2 wrong usage (no subcommand, an unknown flag, an
+extra argument, or --note on `done`).

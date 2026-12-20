@@ -147,6 +147,7 @@ func (i Info) sessionCall(method, projectID, sessionID, endpoint string, request
 	if err != nil {
 		return err
 	}
+	httpRequest.Header.Set(agentHeader, "1")
 	if request != nil {
 		httpRequest.Header.Set("Content-Type", "application/json")
 	}
@@ -193,6 +194,12 @@ func (i Info) Annotate(projectID, sessionID, ref string, annotations []Annotatio
 	return report, err
 }
 
+func (i Info) SetActivity(projectID, sessionID, state, note string) (Activity, error) {
+	var activity Activity
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/activity", map[string]string{"state": state, "note": note}, &activity)
+	return activity, err
+}
+
 func (i Info) Reviews(projectID, sessionID string) ([]Review, error) {
 	var reviews []Review
 	err := i.sessionCall(http.MethodGet, projectID, sessionID, "/reviews", nil, &reviews)
@@ -203,6 +210,10 @@ func (i Info) CloseReview(projectID, sessionID string, number int, summary strin
 	var review Review
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/reviews/"+strconv.Itoa(number)+"/done", map[string]string{"summary": summary}, &review)
 	return review, err
+}
+
+func (i Info) HomeURL() string {
+	return "http://" + i.Addr() + "/"
 }
 
 func (i Info) ProjectURL(id string) string {

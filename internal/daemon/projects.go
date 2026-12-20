@@ -11,7 +11,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -25,15 +28,25 @@ var (
 )
 
 type Project struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-	Path string `json:"path"`
+	ID       string    `json:"id"`
+	Name     string    `json:"name"`
+	Path     string    `json:"path"`
+	OpenedAt time.Time `json:"opened_at,omitzero"`
 }
 
 type projectStore struct {
 	mu        sync.Mutex
 	sessionMu sync.Mutex
 	dir       string
+	events    *eventHub
+}
+
+type projectSummary struct {
+	Project
+	Sessions   int       `json:"sessions"`
+	Working    int       `json:"working"`
+	LastActive time.Time `json:"last_active"`
+	Missing    bool      `json:"missing"`
 }
 
 func (s *projectStore) projectDir(id string) (string, error) {
@@ -118,6 +131,7 @@ func (s *projectStore) handleRegister(w http.ResponseWriter, req *http.Request) 
 		return
 	}
 
+	project.OpenedAt = time.Now().UTC()
 	if err := s.save(project); errors.Is(err, errInvalidProjectID) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -136,4 +150,74 @@ func (s *projectStore) handleProject(w http.ResponseWriter, req *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(project)
+}
+
+func (s *projectStore) summarize(project Project) projectSummary {
+	summary := projectSummary{Project: project, LastActive: project.OpenedAt}
+	if summary.LastActive.IsZero() {
+		if info, err := os.Stat(filepath.Join(s.dir, project.ID, projectFileName)); err == nil {
+			summary.LastActive = info.ModTime().UTC()
+		}
+	}
+	if _, err := os.Stat(project.Path); err != nil {
+		summary.Missing = true
+	}
+
+	sessions, err := s.listSessions(project.ID)
+	if err != nil {
+		log.Printf("listing the sessions of project %q: %v", project.ID, err)
+	}
+	summary.Sessions = len(sessions)
+	for _, session := range sessions {
+		activity := s.readActivity(project.ID, session.ID)
+		if activity.State == stateWorking {
+			summary.Working++
+		}
+		for _, moment := range []time.Time{session.CreatedAt, activity.Since, activity.LastSeen} {
+			if moment.After(summary.LastActive) {
+				summary.LastActive = moment
+			}
+		}
+	}
+	return summary
+}
+
+func (s *projectStore) listProjects() ([]projectSummary, error) {
+	entries, err := os.ReadDir(s.dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return []projectSummary{}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+
+	summaries := []projectSummary{}
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+		project, err := s.get(entry.Name())
+		if err != nil {
+			log.Printf("skipping project %q: %v", entry.Name(), err)
+			continue
+		}
+		summaries = append(summaries, s.summarize(project))
+	}
+	slices.SortFunc(summaries, func(a, b projectSummary) int {
+		if byRecency := b.LastActive.Compare(a.LastActive); byRecency != 0 {
+			return byRecency
+		}
+		return strings.Compare(a.Name, b.Name)
+	})
+	return summaries, nil
+}
+
+func (s *projectStore) handleListProjects(w http.ResponseWriter, req *http.Request) {
+	summaries, err := s.listProjects()
+	if err != nil {
+		log.Printf("listing projects: %v", err)
+		http.Error(w, "cannot list the projects", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, summaries)
 }

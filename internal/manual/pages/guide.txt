@@ -58,4 +58,4 @@ The human reads your commits and writes comments on the session page, then press
 4. Never `git push`, and never merge, cherry-pick or commit into the human's branch or checkout. Their branch changes only when they press Apply.
 5. Do not merge or rebase main into the shadow branch. If you need main's changes, tell the human.
 6. When you stop, everything is committed and every hunk of your commits has a why: no uncommitted or untracked files are left in the worktree.
-7. Finish with a message to the human: what changed (by file), why, what you ran to verify it and the result, and anything you left undone or want them to check. Then say it is ready for review: they run `stile open` and read it. Do not say it is approved, applied or merged: only the human can do that.
+7. Run `stile work done` so the human's page shows you as idle. Then finish with a message to the human: what changed (by file), why, what you ran to verify it and the result, and anything you left undone or want them to check. Then say it is ready for review: they run `stile open` and read it. Do not say it is approved, applied or merged: only the human can do that.
