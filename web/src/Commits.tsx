@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { RefObject } from "react";
-import { SessionDetail } from "./api";
+import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce } from "./Announcer";
 import { useShortcuts } from "./keys";
 import { useBindings } from "./keymap";
@@ -23,7 +23,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
   const { uncommitted, commits, selected } = session;
   const navigate = useNavigate();
   const binding = useBindings();
-  const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(uncommitted.error ? [] : ["uncommitted"])];
+  const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(uncommitted.error ? [] : [UNCOMMITTED])];
   const position = oldestFirst.indexOf(selected);
 
   function selectCommit(commit: string) {
@@ -42,7 +42,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
       const element = focusInList ? document.querySelector<HTMLElement>(".commits a[aria-current]") : document.getElementById("review-title");
       element?.focus({ preventScroll: true });
     });
-    const subject = target === "uncommitted" ? "Uncommitted changes" : `Commit ${target.slice(0, 7)}: ${commits.find((commit) => commit.id === target)?.subject}`;
+    const subject = target === UNCOMMITTED ? "Uncommitted changes" : `Commit ${target.slice(0, 7)}: ${commits.find((commit) => commit.id === target)?.subject}`;
     announce(`${subject}, ${next + 1} of ${oldestFirst.length}`);
   }
 
@@ -51,7 +51,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
     { id: "commit-next", run: () => showAt(position + 1, 1) },
     { id: "commit-first", run: () => showAt(0, -1) },
     { id: "commit-last", run: () => showAt(oldestFirst.length - 1, 1) },
-    ...(uncommitted.error ? [] : [{ id: "go-uncommitted" as const, run: () => selectCommit("uncommitted") }]),
+    ...(uncommitted.error ? [] : [{ id: "go-uncommitted" as const, run: () => selectCommit(UNCOMMITTED) }]),
   ]);
 
   usePaletteItems([
@@ -65,7 +65,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
             detail: uncommitted.files === 0 ? "nothing yet" : `${uncommitted.files} ${uncommitted.files === 1 ? "file" : "files"}`,
             keys: binding("go-uncommitted"),
             icon: "commit" as const,
-            run: () => selectCommit("uncommitted"),
+            run: () => selectCommit(UNCOMMITTED),
           },
         ]),
     ...commits.map((commit) => ({
@@ -82,7 +82,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
 export function Commits({ projectId, session, nav }: { projectId: string; session: SessionDetail; nav: RefObject<HTMLElement | null> }) {
   const { uncommitted, commits, selected } = session;
   const uncommittedClass = `commit ${uncommitted.large ? "large" : "normal"}${uncommitted.files === 0 ? " idle" : ""}`;
-  const showUncommitted = uncommitted.files > 0 || selected === "uncommitted";
+  const showUncommitted = uncommitted.files > 0 || selected === UNCOMMITTED;
 
   return (
     <nav className="commits" aria-label="Commits" ref={nav}>
@@ -101,11 +101,11 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
               <Link
                 to="/p/$projectId/s/$sessionId"
                 params={{ projectId, sessionId: session.id }}
-                search={{ commit: "uncommitted" }}
+                search={{ commit: UNCOMMITTED }}
                 resetScroll={false}
                 viewTransition={false}
                 className={uncommittedClass}
-                aria-current={selected === "uncommitted" ? "true" : undefined}
+                aria-current={selected === UNCOMMITTED ? "true" : undefined}
               >
                 <span className="commit-subject">Uncommitted changes</span>
                 <span className="commit-meta">
