@@ -126,10 +126,6 @@
   margin: 0 0 0.4em;
 }
 
-.subtask-card-goal p:last-child {
-  margin: 0;
-}
-
 .subtask-status {
   display: flex;
   flex-wrap: wrap;
@@ -326,6 +322,7 @@
 .process-link {
   display: block;
   color: inherit;
+  text-decoration: none;
 }
 
 .process-link code {

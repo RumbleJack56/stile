@@ -124,6 +124,7 @@ function SubtaskCard({ commit, number, total, session, projectId, held }: { comm
   const accept = useAcceptHunks(projectId, session.id);
   const card = useRef<HTMLLIElement>(null);
   const unaccepted = commit.hunks.filter((hunk) => !hunk.accepted && !held.has(hunk.id)).map((hunk) => hunk.id);
+  const heldHere = commit.hunks.filter((hunk) => !hunk.accepted && held.has(hunk.id)).length;
 
   return (
     <li className="subtask-card" ref={card}>
@@ -155,7 +156,7 @@ function SubtaskCard({ commit, number, total, session, projectId, held }: { comm
             <button
               type="button"
               className="text-button"
-              onClick={() => accept(unaccepted, `Accepted ${plural(unaccepted.length, "hunk")} of subtask ${number}`, () => card.current?.querySelector("h3 a") ?? null)}
+              onClick={() => accept(unaccepted, `Accepted ${plural(unaccepted.length, "hunk")} of subtask ${number}${heldHere > 0 ? `; ${plural(heldHere, "hunk")} with open comments left as they were` : ""}`, () => card.current?.querySelector("h3 a") ?? null)}
             >
               Accept all {plural(unaccepted.length, "hunk")}
             </button>

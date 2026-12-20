@@ -33,7 +33,7 @@ export function Brief({ projectId, sessionId, brief = "", started, compact = fal
   useLayoutEffect(() => {
     const element = prose.current;
     if (element && !expanded) setCutOff(element.scrollHeight > element.clientHeight + 1);
-  }, [brief, compact, expanded]);
+  }, [brief, compact, expanded, editing]);
 
   function startEditing() {
     setText(brief);

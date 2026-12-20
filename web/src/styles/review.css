@@ -79,10 +79,6 @@
   margin: 0 0 0.5em;
 }
 
-.subtask-goal p:last-child {
-  margin: 0;
-}
-
 .review-actions {
   display: flex;
   flex-wrap: wrap;
@@ -495,6 +491,10 @@ button.hunk-open:hover .hunk-range {
   font-family: var(--mono);
   font-size: var(--text-xs);
   line-height: 1.5;
+}
+
+.brief p {
+  margin: 0 0 0.5em;
 }
 
 .subtask-goal > :last-child,

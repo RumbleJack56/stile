@@ -1,6 +1,6 @@
 import { ReactNode, RefObject } from "react";
 import { Hunk, SessionDetail } from "./api";
-import { Commits, SizeCounts } from "./Commits";
+import { Commits, showsUncommitted, SizeCounts } from "./Commits";
 import { ReviewsList } from "./Comments";
 import { capitalize, fileName, rangeLabel } from "./diffLines";
 import { Icon } from "./Icons";
@@ -67,7 +67,7 @@ export function Navigator({
         </div>
       )}
 
-      <PanelSection title="Subtasks" count={session.commits.length + (!session.uncommitted.error && (session.uncommitted.files > 0 || session.selected === "uncommitted") ? 1 : 0)}>
+      <PanelSection title="Subtasks" count={session.commits.length + (showsUncommitted(session) ? 1 : 0)}>
         <Commits projectId={projectId} session={session} nav={commitsNav} />
       </PanelSection>
 

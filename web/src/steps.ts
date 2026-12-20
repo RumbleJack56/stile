@@ -9,6 +9,7 @@ const mergeWithinContextLines = 2;
 const scrollEdgePx = 48;
 const topbarClearancePx = 64;
 const scrollStepOfWindow = 0.8;
+const hunkTopMaxOfWindow = 0.4;
 
 export type StepSearch = { hunk?: number; step?: number };
 
@@ -66,7 +67,7 @@ function bringIntoView(index: number) {
     if (!element) return;
     element.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true });
     const { top } = element.getBoundingClientRect();
-    if (top < topbarClearancePx || top > window.innerHeight * 0.4) element.scrollIntoView({ block: "start" });
+    if (top < topbarClearancePx || top > window.innerHeight * hunkTopMaxOfWindow) element.scrollIntoView({ block: "start" });
   });
 }
 
