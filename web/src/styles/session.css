@@ -96,6 +96,27 @@
   line-height: 1.55;
 }
 
+.brief-view {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+}
+
+.brief-view .icon-button {
+  flex: none;
+}
+
+.brief-form {
+  display: grid;
+  gap: 0.5rem;
+  max-inline-size: 70ch;
+}
+
+.brief-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .session-title .pop-trigger {
   flex: none;
 }

@@ -227,3 +227,7 @@ export async function submitReview(projectId: string, sessionId: string, overall
   await saveOverall(projectId, sessionId, overall);
   await write(`${sessionPath(projectId, sessionId)}/reviews`, "POST", {});
 }
+
+export function saveBrief(projectId: string, sessionId: string, brief: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/brief`, "POST", { brief });
+}

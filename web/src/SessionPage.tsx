@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useWatchedSession } from "./activity";
 import { ActivityStatus } from "./Activity";
+import { Brief } from "./Brief";
 import { Project, SessionDetail } from "./api";
 import { copyToClipboard } from "./CopyButton";
 import { GetStarted, StartAgentButton, useStartCommand } from "./GetStarted";
@@ -8,7 +9,6 @@ import { useShortcuts } from "./keys";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
 import { viewLabel } from "./diffLines";
 import { Popover } from "./Popover";
-import { Prose } from "./Prose";
 import { Review } from "./Review";
 import { Time } from "./Time";
 
@@ -74,7 +74,7 @@ export function SessionPage({ project, session, sessionId }: { project: Project;
             <SessionDetails session={session} />
             {started && <StartAgentButton worktree={session.worktree} />}
           </div>
-          {session.brief && <Prose text={session.brief} className="brief" />}
+          <Brief projectId={project.id} sessionId={session.id} brief={session.brief} started={started} />
           {started && <ActivityStatus projectId={project.id} session={session} />}
         </header>
         <Review session={session} projectId={project.id} empty={started ? undefined : <GetStarted worktree={session.worktree} />} />

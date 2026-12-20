@@ -56,6 +56,22 @@ button.secondary:hover:not(:disabled) {
   background: var(--hover);
 }
 
+button.text-button {
+  min-block-size: 0;
+  padding: 0.25rem 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+  background: transparent;
+  border: 0;
+}
+
+button.text-button:hover:not(:disabled) {
+  color: var(--text);
+  text-decoration: underline;
+  background: transparent;
+}
+
 .icon-button,
 .mark-button {
   display: inline-grid;
