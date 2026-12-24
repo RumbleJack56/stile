@@ -1,6 +1,6 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useRef, useState } from "react";
-import { addComment, Comment, deleteComment, Draft, editComment, Hunk, NewComment, ReviewRound, saveOverall, Side, submitReview } from "./api";
+import { addComment, Comment, deleteComment, Draft, editComment, Hunk, NewComment, ReviewRound, saveOverall, SessionDetail, Side, submitReview } from "./api";
 import { announce, toast } from "./Announcer";
 import { Time } from "./Time";
 
@@ -8,9 +8,11 @@ export type Placed = { comment: Comment; round: number | null; closed: boolean }
 
 export const isOpen = (placed: Placed) => !placed.closed;
 
-export function placeComments(draft: Draft, reviews: ReviewRound[]): Map<string, Placed[]> {
+export function placeComments({ commits, draft, reviews }: SessionDetail, selected: string): Map<string, Placed[]> {
+  const otherContexts = new Set(commits.filter((commit) => commit.id !== selected).map((commit) => `commit:${commit.id}`));
   const byHunk = new Map<string, Placed[]>();
   function add(placed: Placed) {
+    if (otherContexts.has(placed.comment.context)) return;
     const list = byHunk.get(placed.comment.hunk);
     if (list) list.push(placed);
     else byHunk.set(placed.comment.hunk, [placed]);

@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+
+	"stile/internal/gitdeps"
 )
 
 const acceptedFileName = "accepted.json"
@@ -13,62 +15,59 @@ const acceptedFileName = "accepted.json"
 var hunkIDPattern = regexp.MustCompile(`^[0-9a-z-]{1,80}$`)
 
 type acceptRequest struct {
-	Hunks    []string `json:"hunks"`
-	Accepted bool     `json:"accepted"`
+	Accepted bool                `json:"accepted"`
+	Changes  map[string][]string `json:"changes"`
 }
 
-type acceptedList struct {
-	Accepted []string `json:"accepted"`
-}
-
-func (s *projectStore) readAccepted(projectID, sessionID string) (map[string]bool, error) {
+func (s *projectStore) readAccepted(projectID, sessionID string) (map[string][]string, error) {
 	dir, err := s.sessionDir(projectID, sessionID)
 	if err != nil {
 		return nil, err
 	}
-	accepted := map[string]bool{}
+	accepted := map[string][]string{}
 	if _, err := readJSONFile(filepath.Join(dir, acceptedFileName), &accepted); err != nil {
 		return nil, err
 	}
 	return accepted, nil
 }
 
-func (s *projectStore) setAccepted(project Project, session Session, request acceptRequest) (acceptedList, error) {
+func (s *projectStore) setAccepted(project Project, session Session, request acceptRequest) error {
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()
 
-	if len(request.Hunks) == 0 {
-		return acceptedList{}, &requestError{http.StatusBadRequest, "name at least one hunk"}
+	if len(request.Changes) == 0 {
+		return &requestError{http.StatusBadRequest, "name at least one change"}
 	}
-	for _, id := range request.Hunks {
-		if !hunkIDPattern.MatchString(id) {
-			return acceptedList{}, &requestError{http.StatusBadRequest, fmt.Sprintf("%q is not a hunk id", id)}
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	if err != nil {
+		return err
+	}
+	for commitID, ids := range request.Changes {
+		if !slices.ContainsFunc(commits, func(commit gitdeps.BranchCommit) bool { return commit.ID == commitID }) {
+			return &requestError{http.StatusConflict, fmt.Sprintf("commit %.7s is no longer in this session, so nothing was saved: refresh the page and try again", commitID)}
+		}
+		for _, id := range ids {
+			if !hunkIDPattern.MatchString(id) {
+				return &requestError{http.StatusBadRequest, fmt.Sprintf("%q is not a hunk id", id)}
+			}
 		}
 	}
 	accepted, err := s.readAccepted(project.ID, session.ID)
 	if err != nil {
-		return acceptedList{}, err
+		return err
 	}
-	for _, id := range request.Hunks {
+	for commitID, ids := range request.Changes {
+		kept := slices.DeleteFunc(accepted[commitID], func(id string) bool { return slices.Contains(ids, id) })
 		if request.Accepted {
-			accepted[id] = true
-		} else {
-			delete(accepted, id)
+			kept = append(kept, ids...)
 		}
+		accepted[commitID] = kept
 	}
 	dir, err := s.sessionDir(project.ID, session.ID)
 	if err != nil {
-		return acceptedList{}, err
+		return err
 	}
-	if err := writeJSONFile(filepath.Join(dir, acceptedFileName), accepted); err != nil {
-		return acceptedList{}, err
-	}
-	list := acceptedList{Accepted: make([]string, 0, len(accepted))}
-	for id := range accepted {
-		list.Accepted = append(list.Accepted, id)
-	}
-	slices.Sort(list.Accepted)
-	return list, nil
+	return writeJSONFile(filepath.Join(dir, acceptedFileName), accepted)
 }
 
 func (s *projectStore) handleAccepted(w http.ResponseWriter, req *http.Request) {
@@ -80,10 +79,9 @@ func (s *projectStore) handleAccepted(w http.ResponseWriter, req *http.Request) 
 	if !readJSON(w, req, &request) {
 		return
 	}
-	list, err := s.setAccepted(project, session, request)
-	if err != nil {
+	if err := s.setAccepted(project, session, request); err != nil {
 		writeFailure(w, err, "save the accepted hunks")
 		return
 	}
-	writeJSON(w, list)
+	w.WriteHeader(http.StatusNoContent)
 }

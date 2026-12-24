@@ -1,5 +1,7 @@
 # Design notes: parallel sessions, Apply, review identity (2026-12-20)
 
+2026-12-24: since B2, accepts are kept per commit and comments are placed in their own commit, so a sync has to copy accepts to the new shas.
+
 Where this file cites PRD requirement ids, they are from an older version: `docs/PRD.md` wins.
 
 Three designs written by read-only agents after the real-workflow run (see TODO.md, "Findings" and "Plan of action"). They are inputs, not decisions: where they disagree, "Plan of action" at the end of this file says which way the plan goes. The current order and slice names are in `ROADMAP.md`; "TODO" below means the TODO of 2026-12-20. Nothing here is built. Verify every git command in a scratch repo before relying on it; none was run.

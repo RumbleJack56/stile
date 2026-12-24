@@ -45,7 +45,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
   const { walkRef, counts, current, mode, stepping, move, moveFile, jumpToHunk, switchMode } = useWalk(projectId, session.id, hunks, selected);
   const actions = useCommentActions(projectId, session.id);
   const binding = useBindings();
-  const placedByHunk = useMemo(() => placeComments(session.draft, session.reviews), [session.draft, session.reviews]);
+  const placedByHunk = useMemo(() => placeComments(session, selected), [session, selected]);
   const { composing, draftText, startComment, stopComment, saveComment } = useComposer(actions, selected, hunks);
   const [submitOpen, setSubmitOpen] = useState(false);
   const [showAll, setShowAll] = useState(false);
@@ -68,6 +68,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     setShowAll(false);
     if (previousSelected.current !== selected) {
       previousSelected.current = selected;
+      confirmAccept.current = null;
       const top = section.current?.getBoundingClientRect().top ?? 0;
       if (top < 0 || top > window.innerHeight * 0.6) section.current?.scrollIntoView({ block: "start" });
     }
@@ -123,7 +124,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
 
   async function saveAccepted({ id, accepted }: Reviewable, name: string) {
     try {
-      await setAccepted(projectId, session.id, [id], !accepted);
+      await setAccepted(projectId, session.id, { [selected]: [id] }, !accepted);
       await router.invalidate();
       announce(accepted ? `${name} is no longer accepted` : `${name} accepted`);
     } catch (failure) {
