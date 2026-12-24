@@ -15,6 +15,10 @@ export function useDocumentTitle(title: string) {
   }, [title]);
 }
 
+export const overviewTitle = () => document.getElementById("overview-title");
+
+export const focusOverview = () => requestAnimationFrame(() => overviewTitle()?.focus());
+
 export function PageHeading({ children }: { children: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null);
 

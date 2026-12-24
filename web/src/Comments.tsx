@@ -24,7 +24,7 @@ export function placeComments({ commits, draft, reviews }: SessionDetail, select
   return byHunk;
 }
 
-function failureText(failure: unknown): string {
+export function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
@@ -287,7 +287,7 @@ function excerpt(text: string): string {
   return flat.length > 90 ? `${flat.slice(0, 90)}…` : flat;
 }
 
-export function SubmitDialog({ draft, overall, setOverall, open, onClose, actions }: { draft: Draft; overall: string; setOverall: (text: string) => void; open: boolean; onClose: () => void; actions: CommentActions }) {
+export function SubmitDialog({ draft, overall, setOverall, open, onClose, actions, onSubmitted }: { draft: Draft; overall: string; setOverall: (text: string) => void; open: boolean; onClose: () => void; actions: CommentActions; onSubmitted: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const skipSave = useRef(false);
@@ -328,6 +328,7 @@ export function SubmitDialog({ draft, overall, setOverall, open, onClose, action
       skipSave.current = true;
       setOverall("");
       dialog.current?.close();
+      onSubmitted();
     } catch (failure) {
       setError(failureText(failure));
     }

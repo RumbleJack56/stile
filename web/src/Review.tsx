@@ -10,6 +10,7 @@ import { HunkFocus, HunkView } from "./HunkView";
 import { useShortcuts } from "./keys";
 import { KeyHint } from "./KeyHint";
 import { useBindings } from "./keymap";
+import { focusOverview } from "./Page";
 import { HunkRow, Navigator } from "./Navigator";
 import { Fraction } from "./Fraction";
 import { Prose } from "./Prose";
@@ -159,6 +160,11 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   }
 
   const goOverview = () => navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id } });
+
+  function leaveOnSubmit() {
+    if ([...(section.current?.querySelectorAll<HTMLTextAreaElement>(".composer textarea") ?? [])].some((field) => field.value.trim())) return;
+    goOverview().then(focusOverview);
+  }
 
   useShortcuts([
     { id: "file-previous", run: () => leaveFile(-1) },
@@ -338,7 +344,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
           </p>
         )}
 
-        <SubmitDialog draft={session.draft} overall={overall} setOverall={setOverall} open={submitOpen} onClose={() => setSubmitOpen(false)} actions={actions} />
+        <SubmitDialog draft={session.draft} overall={overall} setOverall={setOverall} open={submitOpen} onClose={() => setSubmitOpen(false)} actions={actions} onSubmitted={leaveOnSubmit} />
       </section>
     </>
   );

@@ -1,0 +1,109 @@
+.next-step {
+  display: grid;
+  justify-items: start;
+  gap: 0.75rem;
+  margin-block-end: 2rem;
+}
+
+.next-step p,
+.next-step ul {
+  max-inline-size: 70ch;
+  margin: 0;
+}
+
+.next-sentence {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: 1.4;
+}
+
+.next-sentence code {
+  font-size: inherit;
+}
+
+.next-sentence .icon {
+  vertical-align: -0.15em;
+}
+
+.next-sentence .icon-button {
+  margin-inline-start: 0.25rem;
+  vertical-align: middle;
+}
+
+.next-action kbd {
+  color: var(--on-accent);
+  background: transparent;
+  border-color: color-mix(in srgb, var(--on-accent) 50%, transparent);
+  box-shadow: none;
+}
+
+.next-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-self: stretch;
+  gap: 0.5rem 1rem;
+  font-size: var(--text-md);
+}
+
+.next-progress progress {
+  flex: 1 1 12rem;
+  block-size: 0.5rem;
+  overflow: clip;
+  appearance: none;
+  background: var(--line);
+  border: 0;
+  border-radius: var(--r-sm);
+}
+
+.next-progress progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.next-progress progress::-webkit-progress-value {
+  background: var(--leaf);
+}
+
+.next-progress progress::-moz-progress-bar {
+  background: var(--leaf);
+}
+
+.next-blockers {
+  display: grid;
+  gap: 0.3rem;
+  padding-inline-start: 1.1rem;
+  color: var(--warn-text);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+}
+
+.next-step summary {
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.next-step details[open] summary {
+  margin-block-end: 0.5rem;
+}
+
+.next-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.next-step .alert p {
+  margin: 0 0 0.5rem;
+}
+
+.git-said {
+  max-block-size: 16rem;
+  margin: 0.5rem 0 0;
+  overflow: auto;
+  font-family: var(--mono);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

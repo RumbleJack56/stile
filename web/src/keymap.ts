@@ -28,7 +28,7 @@ export const actions = {
   "step-leave": { group: "Steps", label: "Back to hunk mode", keys: "Escape", fixed: true },
   comment: { group: "Comments", label: "Comment on the current step, or on the current hunk", keys: "c" },
   "submit-review": { group: "Comments", label: "Submit your comments for revision", keys: "S" },
-  "start-review": { group: "Session", label: "Start the review at the first subtask", keys: "Enter", fixed: true },
+  "next-step": { group: "Session", label: "Take the next step on the session overview", keys: "Enter", fixed: true },
   refresh: { group: "Session", label: "Refresh the changes", keys: "r" },
   "copy-start": { group: "Session", label: "Copy the get-started command", keys: "y" },
   "toggle-rail": { group: "Layout", label: "Show or hide the sidebar", keys: "b" },

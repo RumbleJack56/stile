@@ -1,4 +1,4 @@
-import { CommitSummary, SessionDetail } from "./api";
+import { CommitSummary, OverviewCommit } from "./api";
 
 export function subtaskNumber(commits: Pick<CommitSummary, "id">[], id: string): { number: number; total: number } | null {
   const index = commits.findIndex((commit) => commit.id === id);
@@ -13,7 +13,16 @@ export function replacementFor(gone: string, before: CommitSummary[], after: Com
   return sameSubject.find((commit) => commit === samePlace) ?? sameSubject[0] ?? samePlace ?? after[0];
 }
 
-export function firstSubtask(session: Pick<SessionDetail, "commits" | "uncommitted">): string | null {
-  if (session.commits.length > 0) return session.commits[session.commits.length - 1].id;
-  return session.uncommitted.files > 0 ? "uncommitted" : null;
+export function nextUnaccepted(oldestFirst: OverviewCommit[]): { commit: string; hunk?: number } | undefined {
+  for (const { id, hunks } of oldestFirst) {
+    const index = hunks.findIndex((hunk) => !hunk.accepted);
+    if (index !== -1) return { commit: id, hunk: index + 1 };
+  }
+  const commit = oldestFirst.find(({ file_changes }) => file_changes.some((change) => !change.accepted));
+  return commit && { commit: commit.id };
+}
+
+export function commitsSince(oldestFirst: OverviewCommit[], tip: string, base: string): OverviewCommit[] {
+  const index = oldestFirst.findIndex(({ id }) => id === tip);
+  return index === -1 && tip !== base ? [] : oldestFirst.slice(index + 1);
 }

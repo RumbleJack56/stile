@@ -172,8 +172,8 @@ The agent drives Stile only through the `stile` command in its shell: no approva
 - R6.1 What you look at is in the URL. Pages: `/` (projects), `/p/<project>` (new session), and under it `/sessions`, `/settings`, `/s/<session>` (the overview) and `/s/<session>?commit=<sha|uncommitted>&hunk=&step=` (the review).
 - R6.2 New commits, worktree edits, explanations and reviews appear within about 2 seconds without a reload and without moving the reader's place.
 - R6.3 The diff is unified. **After v1:** split diff.
-- R6.4 The overview says whether your branch has moved since the base commit. **v1 (E1):** it also says whether the session applies cleanly, before the click.
-- R6.5 The overview shows the brief, the totals, one card per subtask with its description and hunks, and the Apply section. It can be copied as Markdown.
+- R6.4 The confirm step of Apply says whether your branch has moved since the base commit. **v1 (E1):** it also says whether the session applies cleanly, before the click.
+- R6.5 The overview shows the brief, the next step (one sentence and at most one filled button, from submitting a review to Apply) and one card per subtask with its description and hunks. It can be copied as Markdown.
 
 ### F7. Step mode
 

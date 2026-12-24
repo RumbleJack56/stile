@@ -92,7 +92,7 @@ flowchart LR
 
 1. **Start.** A session begins at your current `HEAD`, in a separate worktree. Nothing in your checkout changes.
 2. **Work.** The agent reports that it is working, writes a short brief (what you asked for and why), commits, and explains every hunk.
-3. **Read.** The session overview lists every subtask (commit) with its description, size and a process map of its hunks and their reasons; Copy as Markdown exports it. Press Enter to start the review: one subtask at a time, the current hunk in full with its neighbours muted, in hunk mode or step mode (one change at a time).
+3. **Read.** The session overview starts with your next step and lists every subtask (commit) with its description, size and a process map of its hunks and their reasons; Copy as Markdown (in the session details and the search) exports it. Press Enter to start the review: one subtask at a time, the current hunk in full with its neighbours muted, in hunk mode or step mode (one change at a time).
 4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history), answers each comment (addressed in a commit, or won't do and why) and closes the round. Its answer shows under your comment.
 5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch with `git cherry-pick -x`. Files the session touches must be clean in your checkout; a conflict aborts and changes nothing.
 
@@ -102,7 +102,7 @@ Lowercase acts on the smallest unit, the capital on the next larger one. Press `
 
 | Key | Does | Key | Does |
 |---|---|---|---|
-| `Enter` | start the review | `s` | hunk mode or step mode |
+| `Enter` | take the next step | `s` | hunk mode or step mode |
 | `j` `k` | next, previous hunk (change in step mode) | `a` | show every hunk |
 | `J` `K` | next, previous file | `c` | comment |
 | `h` `l` | previous, next subtask | `S` | submit the review |
