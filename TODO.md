@@ -1,159 +1,151 @@
 # Stile TODO
 
-Open work only. What exists is in `handoff.md` and `git log`; the spec is `Stile-PRD.md` (decisions in its section 10.5). Each step is one thin slice that runs when it is done; propose it and wait for a yes before building (handoff rule 2). The slice rules are at the end of this file.
+The build list for v1, in order. Why this order, and what comes after v1: `docs/ROADMAP.md`. Evidence: `docs/findings.md`. Older designs: `docs/design-parallel-sessions.md`.
 
-## Now
+Groups A to I are approved. Each slice is one pull request, stacked on the one before (`handoff.md`, "How to work with this owner"). Stop before J.
 
-**State (2026-12-20).** The real-workflow run is done (four sessions, four scenarios, Sonnet agents, reviewed and applied in Chrome); its 18 findings are below with a status each. The plan that came out of it is decided (all seven decisions accepted). Pushed to `origin/main` at `5bc4692`: Milestone 0 (git behaviour verified), the quick wins, `j`/`k` scrolling through a step taller than the window, and a Sonnet audit with its fixes. Nothing else is built.
+**Next: group A, housekeeping.**
 
-**Next milestone: Milestone 1, "the four-session scenario survives."** Its point: when several agents work in parallel, the human can see what collides, can bring a stale session up to date, and Apply stops failing with a wall of git output. It is five slices, in this order, each proposed and shown before the next:
+## A. Housekeeping
 
-1. **1.1 Apply prediction and a readable failure (M) is next.** Read-only, so it is the cheapest and safest start, and the sync slices reuse its prediction. On the overview, before any click: "Will apply cleanly: 3 commits, 2 already on main (skipped)" or a table of conflicting files with the session's commits and main's commits. The Apply button skips commits main already has; a failed Apply shows what happened in one sentence with git's output behind a disclosure. Files: `internal/daemon/apply.go`, new `predict.go`, `internal/gitdeps` (`MergeTree`, `Cherry`, `MergeBase`), `overview.go`, `Overview.tsx`. Fixes finding 1 in part. *Done when:* on the `shop` scratch repo the SKU session shows its conflict before Apply, and a session whose commits are already on main shows them as skipped.
-2. **1.2 Siblings (M):** "Shares files with" on the overview and `siblings` in `stile status`, plus the skill rule. Fixes 17.
-3. **1.3 Sync, no conflict (L):** "Bring up to date" card; Stile rebases at the human's click. Fixes 1.
-4. **1.4 Sync with a conflict (M):** the conflict is handed to the agent through the review channel; `stile sync --continue|--abort`. Fixes 1.
-5. **1.5 Live staleness (S):** main's HEAD in the poll, siblings told after an Apply, a separate lock so Apply does not block the heartbeat.
+- [x] Move the PRD to `docs/PRD.md`, write `docs/ROADMAP.md`, rewrite this file, move old findings and designs into `docs/`.
+- [x] Delete the merged `worktree-agent-*` branches and their worktrees. Ignore `.claude/worktrees/` and `web/.taste-skill/`.
+- [ ] **A1 (S). Trim the PRD.** Replace staleness, restack, revisions, threads, directives, the queue and the MCP-style capability table with one "Dropped" list. Replace its milestones with a link to the roadmap.
+- [ ] **A2 (S). Correct old statements.** `handoff.md` (Apply "not built", port `127.0.0.1:0`, breadcrumbs), `overview.txt` ("no apply command yet"), `status.txt` (no `brief` in the JSON).
+- [ ] **A3 (S). Remove code comments.** The rule is none, and there are about 30 comment lines. Rename where a comment carried the meaning.
 
-After Milestone 1, in order: Milestone 2 (Apply engine: squash default, second Apply, cancelled revert pairs), Milestone 3 (the undecided-hunk queue and round 2), Milestone 4 (identity across hand rewrites), Milestone 5 (review content). Full slice text and the acceptance test are in the plan below. Not scheduled: slices 2 and 3 of the review loop that are still open, and Setup and checks (see "Parked steps").
+Then run `make install`: the installed `stile` is older than the last fixes.
 
-**Known gaps left from the quick wins:** keys sent while a page loads are lost (3.1); no stronger step-mode chip; `k` into a tall previous step shows its first row; the scroll is silent for screen readers; `Prose` turns any line starting `- ` or `* ` into a list item and a 4-space-indented line into code, and a blank line inside indented code splits the block; `FilePath` (HunkView) and `splitPath` (Navigator) split a path separately; the folded brief's paragraph margin is overridden by `.brief p` (probably hidden by the clamp, not checked by eye).
+## B. Honest accept
 
+- [ ] **B1 (S). Accept what has no hunks.** Binary files, mode changes, empty files and `-diff` files become cards you accept.
+  - An id from the path, the reason, and the old and new mode and blob. `ledger.go` parses these from the patch header, so `DiffPatch` needs full blob ids.
+  - They count in "N of M accepted", in Accept all, and in what blocks Apply. A `-diff` text file is no longer called binary.
+  - Files: `ledger.go`, `annotations.go`, `apply.go`, `overview.go`, `Overview.tsx`, `Review.tsx`.
+  - *Done when:* a session with only a binary, only a `chmod` or only an empty file stays blocked until its card is accepted.
+- [ ] **B2 (S). Accept per commit.** `accepted.json` keeps the hunk id under its commit. The request names the commit. No migration: there is no real data.
+  - Files: `accepted.go`, `annotations.go`, `api.ts` and its callers.
+  - *Done when:* adding a line, reverting it and adding it again asks for three accepts.
 
-## Findings from the real-workflow run (2026-12-20, next iteration)
+## C. Stays up
 
-Run: HEAD build, a fresh Go repo (`shop`, about 1,000 lines), four sessions started from the UI, Sonnet agents via `claude -p` in each worktree, reviewed and applied in Chrome. Scenarios: large brownfield feature (multi-currency, 9 commits, 28 hunks), small feature with a bulky diff (SKUs: 40-line seed rewrite), small and small (`?customer=` filter), high-impact few-line change (`Round` truncation). Two review rounds on three sessions, three sessions applied. Not tested: narrow widths (the Chrome window stayed 635 px wide for the second tab), comments on uncommitted changes. None of these is fixed; propose each as a slice before building.
-**Status of the 18 findings (2026-12-20).** 1 open: Milestone 1.1 (prediction, readable error), 1.3 and 1.4 (sync). 2 open: Milestone 2.1 and 2.3. 3 open: Milestone 3.2. 4, 6, 7, 8 open: Milestone 5. 5 partly fixed: commit bodies keep lists and code (Q9); the per-commit "Verified" field is open (Milestone 5). 9 fixed (`L` skips an empty Uncommitted view). 10 mostly fixed (`J` says how many hunks it left unaccepted; the queue is 3.1). 11 fixed (`v` on a hunk with an open comment asks to be pressed again; showing it on the overview is open). 12 fixed (panel oldest first; numbers not added). 13 fixed (brief folds while reviewing). 14 partly fixed: Accept all for the session is built; the mode chip and keys lost while loading are open (3.1). 15 fixed. 16 fixed (one sentence in the skill and the guide). 17 open: Milestone 1.2. 18 keep.
+- [ ] **C1 (M). Locks, time limits and a clean stop.**
+  - One lock per session, one Apply lock per project, a separate one for the heartbeat.
+  - All git calls go through one helper with a time limit that kills git and its children. The error names the command and the limit.
+  - `Serve` waits for running requests before it returns, so a stop or an upgrade cannot cut an Apply short.
+  - Files: `git.go`, `projects.go`, `sessions.go`, `reviews.go`, `activity.go`, `apply.go`, `server.go`.
+  - *Done when:* with one Apply hung on a signing prompt, `stile status` in another session answers at once, and a normal stop mid-Apply leaves it finished and recorded.
+- [ ] **C2 (S). Many tabs.** A hidden tab closes its live stream. When shown again it refreshes and reconnects.
+  - Files: `activity.ts`.
+  - *Done when:* eight tabs all load in Firefox, and a tab you return to is current.
 
+## D. Crash recovery
 
-### Blocking (the review-to-Apply path breaks)
+- [ ] **D1 (S). Skill where agents look, and kept fresh.** Install it in `.agents/skills` and link it from `.claude/skills`. `stile init` says when a repo's copy is old and offers the update; it never overwrites an edited copy silently.
+  - First in this group, because the slices below change the skill, and today no change reaches a repo that is already set up.
+  - Files: `skills.go`, `init.go`, `init.txt`.
+- [ ] **D2 (M). Know whether the agent is alive.** `stile work start` records the agent's process id, its start time and the chat id.
+  - Claude Code gives commands `CLAUDE_PID` and `CLAUDE_CODE_SESSION_ID` (seen in 2.1.358). For others, walk up from the command to the first process that is not a shell. If nothing can be seen, keep the 15-minute rule.
+  - States: working, quiet (alive but silent), stopped (process gone). Stopped shows as a marker on the session wherever it is listed; later slices reuse that marker for other issues.
+  - A second agent is warned, not refused: it is told another agent is live here, that two agents in one session overwrite each other, and that a separate session is preferred. The skill has it stop and ask the human first. The page shows both.
+  - Files: `work.go`, `activity.go`, `activity.ts`, `Activity.tsx`, `SKILL.md`, `work.txt`.
+  - *Done when:* killing the agent shows "stopped" within seconds, and a second agent beside a live one asks before it edits.
+- [ ] **D3 (M). Hand over.** A new command (proposed name `stile handover`) prints what a new agent needs: brief, commits with their whys, open comments, unexplained hunks, uncommitted files, a leftover git lock or half-done git operation, the last note, and when the last agent was heard.
+  - `stile status` says when there is unfinished work, and points to it. The skill: finish leftovers first, save the plan at the start, and update a "now / next" note at every commit.
+  - Agent commands start the daemon when none is running. They never replace one of another build.
+  - When the agent has stopped, the page says so and shows two commands to copy: continue that exact chat, or start fresh from the handover. It says that continuing an old chat re-reads all of it and may cost more tokens. Stile never runs the agent.
+  - Files: new `handover.go`, `status.go`, `client.go`, `workspace.go`, `GetStarted.tsx`, `SKILL.md`, manual pages.
+  - *Done when:* an agent killed after a commit is replaced, and the new one explains the missing hunks and deals with leftover files unprompted.
+- [ ] **D4 (M). Crash context.** Nothing may depend on the dead agent's last words.
+  - The handover names the dead agent's chat log and says to read only its end. Stile never copies or parses it.
+  - Before a new agent takes over, uncommitted files are pinned under `refs/stile/<session>/`. The handover marks them as possibly half-written: read the diff and run the tests before building on it.
+  - Each `stile` call is logged with its time.
+  - Files: `handover.go`, `activity.go`, `reviews.go` (the pinning), `SKILL.md`.
+  - *Done when:* after `kill -9` mid-edit, with no note since the last commit, a fresh agent says what was being done, checks the half-written files and finishes the task.
 
-1. **A session cannot be brought up to date with a moved `main`.** Apply fails on a conflict with raw git output run into one paragraph (a stream of "[main abc] ..." lines, then the CONFLICT), and `applyCheck` (`internal/daemon/apply.go`) never predicts it although `status.Moved` is known. `base set` is refused once the branch has commits, the guide forbids merge and rebase, and a merge commit blocks Apply. When the owner overrode the guide and the agent rebased, every commit got a new sha: all annotations were lost (agent re-typed them), `base_commit` stayed stale so the overview then listed 19 subtasks including 7 already on `main`, replies cite dead shas, and Apply fails for good with "cherry-pick is now empty". Needs one supported path: a dry run (`git merge-tree --write-tree`) shown before Apply with the conflicting files; a "bring up to date" step (rebase or squash onto `main`) that carries annotations, accepts and replies by hunk id and moves the base; and a readable Apply error (which commit, which file, what to do next).
-2. **Forward-only history makes "drop this" expensive and pollutes the real branch.** "Drop this commit" became a revert commit that left tests red on its own; "undo the renumbering" gave an 80-line change plus its 80-line revert, both to be reviewed and accepted, both now in `main`'s history. A conflict hit a commit that a later revert cancels. Options: a net whole-session diff (`range=whole`, already open above) as the thing you accept; Apply as one squashed commit per session or per subtask; let a revert pair be shown as cancelled and skipped. The guide's "never amend" rule is right for the agent mid-review; Apply is where the history should be cleaned.
-3. **Round 2 has no orientation.** After a submit the overview is the same page: no marker for which commits are new since the review or which answer which comment (the replies exist, but only inside the review view, on the old hunk). The Reviews row in the panel is not clickable. A superseded commit (the reverted one) stays in the list as something to accept. This is slice 2's stage strip and "changes since this review", plus hiding superseded and accepted work.
+## E. Safe Apply
 
-### Review content (the agent's reasoning and the tests do not shine yet)
+- [ ] **E1 (M). See it before the click.** The overview says "applies cleanly: 3 commits, 2 already on main" or lists the conflicting files with the commits on each side.
+  - A failed Apply is one sentence with the real cause, and git's output behind a disclosure. A signing failure is not called a conflict.
+  - Read-only: `merge-tree --write-tree`, `git cherry`, `merge-base`. Cache by the two tips.
+  - Files: new `predict.go`, `git.go`, `apply.go`, `overview.go`, `Overview.tsx`.
+- [ ] **E2 (L). Apply in one step.** Build the result off the checkout with `merge-tree` and `commit-tree`, then `git merge --ff-only`.
+  - Squash by default, Replay as a toggle. The request carries the tips the human saw; if either moved, ask to refresh.
+  - Record the intent before the last step, and settle it when the daemon starts.
+  - `doctor` asks for git 2.40.
+  - *Done when:* `kill -9` at any point leaves `main` either untouched or fully applied and recorded.
 
-4. **A changed test expectation is not flagged.** The most important signal in the `Round` session was `19.12 -> 19.13` in `orders_test.go`, a one-line hunk that looks like noise. Flag hunks that edit an existing assertion or expected value, and show them with the why up front.
-5. **Verification has no place.** Nothing records what the agent ran, what it showed, or whether a new test fails on the old code. The agent put the failing output in a commit body (good) but `Prose.tsx` joins every line of a paragraph with a space, so bullet lists and `--- FAIL` output become one blob. Render commit bodies with line breaks, lists and code blocks kept; consider a per-commit "Verified" field the agent fills (`stile annotate` or a new command) shown beside the why.
-6. **A wrong why cannot be corrected where it is read.** The `Round` agent found its own root-cause claim was wrong; the correction went into a later commit body while hunk 1 of commit 1 still says the wrong thing in the overview and the review. Allow re-annotating an existing hunk and show "corrected in <commit>" or replace the text.
-7. **No impact summary for few-line changes.** `Round` has six callers and moves money everywhere; the overview shows three small hunks. A "touches / callers" line (agent-written, or from `git grep`) would let the review start from the blast radius.
-8. **Bulky mechanical diffs cannot be verified by eye.** The 40-line SKU rewrite is 40 red lines then 40 green lines, tagged `oversized`, with no changed-word highlight, so "only the SKU changed" is unverifiable. Intra-line (word) highlighting, interleaved pairs, or a "mechanical change" view that lists only what differs.
+## F. Better hunks
 
-### Navigation and keys
+- [ ] **F1 (M). Split where a reader would.** A block over 40 lines is cut at a blank line before an unindented line, else at any blank line. A group is also cut where that boundary falls between two changes. Show git's function heading. No language parsing.
+  - *Done when:* a new file with ten functions gives about ten hunks, and an import edit no longer merges with the function below it.
+- [ ] **F2 (M). Generated files.** `linguist-generated` in `.gitattributes`, plus a short list of known lockfiles, folds a file into one card with its size. One accept per file, no why needed. Read the attributes from the session's base commit, so an agent cannot hide its own code.
+- [ ] **F3 (S). Renames.** A rename shows as a rename plus its real edits.
+- [ ] **F4 (S). Limits.** Larger or paged input for `annotate` and output for `hunks`, a clear error past them, and a cap on untracked files.
+- [ ] **F5 (M). Speed and disk.** Keep derived hunks per commit in memory and in a cache folder that can be deleted and rebuilt, keyed by commit id and splitter version. Viewing stops writing objects into the real repo.
+  - *Done when:* the overview of 40 commits runs a handful of git processes instead of 133, and deleting the cache changes nothing but the first load.
 
-9. `L` (Latest changes) goes to the Uncommitted view even when it is empty ("Nothing uncommitted") instead of the newest commit (`Commits.tsx:53`). Skip the empty view.
-10. `J` (next file) skips every other hunk of the same file, so an `J`/`v` run silently left a hunk unaccepted. Either say how many hunks remain unaccepted in the commit, or step by hunk in the accept flow.
-11. A hunk with an open comment can be accepted with `v` with no warning. Warn, or block, or show accepted-with-open-comment on the overview.
-12. The review panel lists subtasks newest first while the overview numbers oldest first (`1/9` is at the bottom). Match one order.
-13. The brief, title and subtask description take half the screen above every hunk, so the code starts at mid-page. Collapse the brief while reviewing.
-14. No "Accept all" for the whole session (14 clicks on a 14-subtask session). The Hunks/Steps mode is a persisted toggle on `s`, so one stray `s` changes what `j` does. Keys sent while a page is still loading are lost (Enter on the overview did nothing, then `L` moved the wrong thing).
-15. Rail link accessible name is the project path, not the project name.
+## G. Damaged and finished sessions
 
-### Agent behaviour (skill and guide)
+- [ ] **G1 (M). Damaged sessions stay visible.** A missing worktree or branch, or an unreadable file, shows a card that says what is wrong, with Repair or Remove. A damaged `accepted.json` is set aside and counts as nothing accepted. Files are synced to disk before the rename.
+- [ ] **G2 (S). Archive.** After Apply, offer to remove the worktree and branch. The review history and pins stay. Never automatic.
+- [ ] **G3 (S). Check the Host and Origin headers,** so a web page cannot reach the daemon. Read from the code, so try the attack first.
 
-16. **Scope.** The large-feature agent fixed `Round` unasked (and it conflicted with the dedicated session); the SKU agent found SKUs already existed and renumbered all 40 without asking. The skill should say: if the request looks already done, or the fix touches shared behaviour outside the ask, stop and ask in chat. Review comments caught both, but they should not have needed to.
-17. **Cross-session overlap is invisible.** Two sessions touching `Round`, `orders.go`, `invoice.go` only collide at Apply. Show, on a session, other sessions' changed files that overlap (`apply.go` already knows the files a session touches).
-18. **Good, keep:** agents annotate every hunk with a why and a rejected alternative, close reviews with replies, report what they could not verify, and said plainly when a revert commit leaves tests red. The "main moved" notice on the Apply panel was accurate.
+## H. Several sessions at once
 
-## Plan of action (2026-12-20, from ten navigation ideators, six parallel-flow ideators, three design agents and one deliberation pass)
+Designs: `docs/design-parallel-sessions.md` ("Plan of action"). That file calls these 1.2, 1.5, 1.3, 1.4 and 2.2.
 
-Status: decided. Milestone 0 and the quick wins are done; Milestones 1 to 5 are not built. Details of the three designs are in `docs/design-parallel-sessions.md`. Propose each slice and wait for a yes (handoff rule 2). Parallel and multi-agent work is the normal case, so Milestone 1 comes first.
+Rules that hold for the whole group (owner, 2026-12-24):
 
-**Diagnosis (six root causes).** (1) Review data is keyed by commit sha and shas die on any rewrite; hunk ids are content-keyed and survive, which is why accepts survived the hand rebase. (2) `base_commit` is a fixed fact nothing moves. (3) Apply replays every commit blindly: no prediction, no skip of what main has (`--allow-empty` does not help; a commit that becomes empty still fails), one-shot (`applied.json` is one object, so a second Apply is blocked). (4) Sessions cannot see each other or main moving (the poll fingerprint ignores main's HEAD). (5) Forward-only is enforced at the wrong layer: the shape of history belongs to Apply, not to the agent's commits. (6) Review state is not tied to rounds and navigation has no single "what is left". Mapping: 1 to 3 = findings 1, 2, 3; 4 = 16, 17; 5 = 2; 6 = 3, 9 to 14; review content = 4 to 8; 15 is a one-liner; 18 is "keep".
+- A session that is behind `main` but still applies cleanly can be applied as it is, with a note. A rebase is needed only for a conflict, or when the human wants one.
+- Only Stile starts a rebase, only at the human's click, one session at a time. Applying one session never changes another.
+- "Bring up to date" works only when the agent is done: no turn running, nothing uncommitted. Otherwise the button is off and says why. Nothing is queued.
+- Drafts and an open review also block it, because they point at commits that are about to change.
 
-**Checked in code while planning:** `sessionMu` is one mutex for the whole `projectStore` (projects.go:37), held by every writer including the agent heartbeat and by Apply for its whole cherry-pick, so Apply blocks heartbeats (the multi-agent ideator wrongly said "per session"); `CherryPick` passes `-x --allow-empty` (git.go:409); `keymap.ts` `isKey` rejects Space and multi-character keys; Overview hunk rows are plain cells; `annotate --commit` already overwrites an existing why; the skill is 4.7 KB against its 3 KB target; no code calls `merge-tree` yet.
+- [ ] **H1 (M). Siblings.** Which other sessions touch the same files, and which would conflict, on the overview and in `stile status`. The skill has the agent ask before editing a shared file. The page says that two changes can merge cleanly and still be wrong together.
+- [ ] **H2 (M). Sessions say when they need a sync.** When `main` moves, by an Apply or by hand, every session is checked again and says where it stands, without a refresh.
+  - *Needs sync:* it would conflict. Shown as a marker with words, not colour alone, on the rail, the home and Sessions tiles, the overview and while reviewing. It names the clashing files and links to "Bring up to date".
+  - *Behind, applies cleanly:* a quiet line on the overview only. It is not an issue, so it gets no marker.
+  - *Syncing:* waiting on the agent to resolve files. *Not re-tested:* updated, but not checked by the agent yet.
+  - The agent says it too: `stile status` carries `sync: needed` with the files. The agent mentions it when it ends its turn, and never rebases by itself.
+  - One marker per session, showing the most urgent issue: damaged, agent stopped, needs sync, syncing, not re-tested, review waiting. D2 builds the marker for "agent stopped"; G1 and this slice add to it.
+  - The check is the E1 prediction, cached by the two tips, so it runs only when one of them moves. Two Applies at once run one after the other, and the second is predicted again first.
+  - *Done when:* applying one of four sessions marks exactly the sessions that now conflict, on every open page, within a few seconds.
+- [ ] **H3 (L). Bring up to date, no conflict.**
+  - Pin the old tip at `refs/stile/<session>/pre-sync-<n>`, then rebase in the session's worktree with hooks, autostash and signing off. After an earlier Apply, use `--onto` from the last applied tip. Commits already on `main` drop out.
+  - Match old and new commits by author date, author and subject. Move the base. Copy explanations by hunk id. An accept carries only when the hunk and its context are unchanged; the rest show "changed by update".
+  - Comments and pinned reviews are not rewritten. Old commit ids are looked up through the saved map.
+  - The agent's chat still remembers the old files. Its next `stile status` says the branch was updated and which files `main` changed: read them again, run the tests, then report (proposed: `stile sync done --summary`). Until then Apply warns "not re-tested since the update" but still works.
+  - *Done when:* a session behind by three commits, one of them its own, updates in one click, keeps its explanations and clean accepts, and its agent re-checks it unprompted.
+- [ ] **H4 (M). Bring up to date, with a conflict.**
+  - The page names the files and both sides' commits before the click. After it, the worktree is left mid-rebase and the branch stays at the old tip until the end.
+  - `stile status` tells the agent. It edits the files, runs `git add`, then `stile sync --continue`, which may stop at the next commit. A conflict is not an error exit. If both sides changed the same behaviour, the agent asks the human first.
+  - Cancel puts everything back. Every hunk from a conflicted commit needs a new accept.
+  - If the agent dies halfway, the handover (D3) says a rebase is in progress, and Cancel still works.
+  - *Done when:* the `Round` clash from the acceptance test is resolved by the agent, and a second run is cancelled with the branch unchanged.
+- [ ] **H5 (M). Apply again.** Only the commits added since the last Apply.
 
-**Decisions the plan recommends** (alternatives rejected in brackets):
-- **Bring a stale session up to date: Stile rebases it on the human's click**, in the session worktree, old tip pinned at `refs/stile/<sid>/pre-sync-<n>`, hooks/autostash/signing off by `-c`, `sessionMu` held only for short state writes. Plain `git rebase <HEAD>` when never applied (git drops patch-equivalent commits, including `-x` copies); `git rebase --onto <HEAD> <last applied tip>` after an Apply. The agent still never amends or rebases; only Stile does, once, at the human's request. [Merge main into the branch: Apply refuses merges, the list is first-parent, a conflict resolution lives only in the merge. Fresh-branch reseat: splits rounds and replies across two sessions.]
-- **Conflict during sync:** the worktree is left mid-rebase, the shadow ref stays at the old tip, `stile status --json` gains `sync: {state, files}`, the agent resolves, `git add`, `stile sync --continue` (or `--abort`). A conflict exits 0 (exit 1 triggers the skill's "report and stop"). Starting a sync is human-only (the page). A prediction card shows the conflicting files and both sides' commits before any click.
-- **One carry-over mechanism**, used by the sync settle step and by repair of a hand rewrite: match old and new commits by author date, author email and subject (rebase keeps all three), check by hunk-id sets, copy annotations to `annotations/<new>.json`, move `base_commit`, write `sync.json`. No match = "new", needs a fresh why. Comments, replies and review pins are never rewritten; a reader resolves a dead sha through the map. Drafts and an open round block a sync. [Fuzzy hunk matching and exact/carried/look marks: wrong matches are worse than none.]
-- **Accepts are strict after a sync:** an accept survives only if the hunk's full text, context included, is identical and its commit did not conflict; anything else drops out of `accepted.json` and shows "changed by update". Apply stays blocked on any unaccepted hunk, so a wrong carry-over cannot send unreviewed code to main.
-- **Apply v2: built off the checkout.** Pin `tip` and `head`, `merge-tree --write-tree` for the result, `commit-tree` keeping the original author, one `git merge --ff-only` as the only step that touches the checkout (atomic, refuses if HEAD moved or overlapping files are dirty). The POST carries `{tip, head, strategy}`; a change returns 409 "refresh". **Squash is the default** (net diff, one commit per session, body = brief plus one line per commit, a `Stile-Session` trailer; reverts vanish); **Replay stays as a toggle** (today's `-x` behaviour). A per-project `applyMu` for Apply and sync; `sessionMu` only for short writes. `applied.json` becomes a list of applications so a second Apply lands only later commits. Dry-run verdict on every overview, cached by (HEAD, tip), with a "git said" disclosure instead of raw text. [Hide cancelled pairs but still cherry-pick both: does not stop 80 lines plus their 80-line revert landing in main.]
-- **Sibling awareness, computed not stored:** tier 1 the changed files of every unapplied sibling (including uncommitted); tier 2 `merge-tree --write-tree tipA tipB` for pairs that share files, cached by the pair of tips. Shown as "Shares files with" on the overview and as `siblings` in `stile status`/`--json`. Skill rule: if a listed file is one you are about to change, or the fix reaches shared behaviour outside the ask, stop and ask in chat. The page says plainly that meaning clashes (two sessions changing `Round` in ways that merge cleanly) are not detected.
-- **Multi-agent: the human's "needs you" view**, one derived state per session (waiting on you, waiting on the agent, working, quiet 15 min, blocked: stale or predicted conflict, ready), plus a suggested apply order (ready first, fewest overlaps, smallest net diff), recomputed after each Apply; after Apply publish `changed` to sibling sessions and add main's HEAD to the poll fingerprint. Not built: `--as` author names, a baton, soft locks (add only if a real run shows two agents in one session).
-- **Navigation: one idea, the queue of undecided hunks** (not accepted, not part of a cancelled pair, not already applied), walked in commit order. `n`/`N` next/previous undecided hunk (new, changes nothing existing). `v` accepts and advances, `u` undoes (the one key retraining; if refused ship `V` as the advancing accept). `v` on a hunk with an open or draft comment refuses and says so; pressing `v` again within about 4 s accepts anyway. One sticky line: "Commit 3/9 · hunk 2/4 · 14/37 accepted · 2 drafts", brief and description folded to one line while reviewing, the "N left" count is a link doing what `n` does, panel and overview both oldest first with the same numbers, overview process-map rows link to their hunk. Space and arrows are not used (focused buttons, scrolling). Round 2 needs no baseline machinery to start: after the agent's fixes the undecided hunks are exactly the new or changed ones; the round card and `d` lens are computed lazily from `refs/stile/<sid>/review-<n>`.
-- **Cancelled pairs:** a hunk whose exact inverse (same file, add/remove swapped) is in a later commit shows as cancelled, skipped in the walk and exempt from the accept gate, only under Squash (under Replay both land, so both must be accepted).
+## I. Review flow and skill
 
+- [ ] **I1 (M). The undecided queue.** `n` and `N` move between undecided hunks, `v` accepts and advances, `u` undoes. Review rows open their round. Keys pressed while a page loads are kept.
+- [ ] **I2 (M). Tune the skill.** Trim it back to about 5 KB, then compare Sonnet and Opus on the same tasks. Watch: explaining after each commit, stopping when the ask is unclear, closing reviews.
 
-**Quick wins: done.** Q1 to Q5, Q7 to Q11 and the session-level Accept all from Q6 are built, audited and pushed (`41b83c2` to `5bc4692`). Not done from Q6: keys lost while a page loads, and a stronger step-mode chip.
+## J. v1 check
 
-
-**Milestone 0 result (2026-12-20, git 2.56.1, scratch repos, script `m0.sh`).** Verified: plain `rebase main` drops a commit already on main as a `cherry-pick -x` copy and keeps the rest with author, email and author date intact; `rebase --onto main <last applied tip>` after a squash replays only the later commits; `merge-tree --write-tree` exits 0 clean and 1 on conflict (prints the tree, then conflicted file names with `--name-only`), accepts `--merge-base` and synthetic `commit-tree` commits; `merge --ff-only` refuses on an overlapping dirty file and on a moved HEAD (exit 128), and keeps an unrelated dirty file; `commit-tree` keeps the agent as author with the human as committer; in a linked worktree a conflicted rebase leaves the shadow ref at the old tip until `--continue`, `--abort` restores it, a commit mid-conflict fails safe ("unmerged files", exit 128); `core.hooksPath=/dev/null` stops hooks (they do run otherwise); `git range-diff old.. new..` pairs the surviving commits and shows `<` for the dropped one; `git cherry` marks the copied commit `-`. Caught: a plain rebase after a squash Apply with no `--onto` replays the already-applied commits and conflicts, so slice 2.2 must always use `--onto <last applied tip>`. Not run: git 2.38 (only 2.56 installed), so `merge-tree --merge-base` on 2.40 is untested on the minimum version.
-
-**Milestone 1: the four-session scenario survives.**
-- 1.1 Apply prediction and readable failure (M): read-only dry run on the overview, "will apply cleanly: 3 commits, 2 already on main (skipped)" or a conflict table (file, session commits, main commits), skip list so cherry-pick stops failing on commits main has, failure card with git output behind a disclosure. Files: `apply.go`, new `predict.go`, `gitdeps` (`MergeTree`, `Cherry`, `MergeBase`), `overview.go`, `Overview.tsx`. Fixes 1 (part).
-- 1.2 Siblings (M): "Shares files with" block, `siblings` in `stile status`, the skill rule. Files: new `overlap.go`, `status.go`, `SKILL.md`, `pages/status.txt`, `terms.txt`. Fixes 16, 17.
-- 1.3 Sync, no conflict (L): "Bring up to date" card and button, pin, rebase, settle with the commit map, annotation copy, strict accepts, base move, "changed by update" chips; refuses on a predicted conflict. Files: new `sync.go`, `gitdeps` (`Rebase`, `IsAncestor`, `UnmergedFiles`), `sessions.go` (the `base set` refusal says "use the page"), `server.go`, new `SyncPanel.tsx`. Fixes 1.
-- 1.4 Sync with a conflict (M): conflict state, `stile sync [--continue|--abort]`, `status.sync`, skill row, waiting card with a copyable "tell the agent" line and Cancel, guide exception for the rebase rule. Fixes 1.
-- 1.5 Live staleness (S): main's HEAD in the poll fingerprint, `changed` to siblings after Apply, a small separate lock for the heartbeat so Apply does not block it.
-
-**Milestone 2: Apply that fits real work.** 2.1 engine: `merge-tree`, `commit-tree`, `ff-only`, `applyMu`, the `{tip, head, strategy}` check, Replay and Squash, `doctor` minimum git 2.40 (L; fixes 2, 1). 2.2 second Apply: `applied.json` as a list, "apply the rest", sync `--onto` the last applied tip (M). 2.3 cancelled pairs: `ledger` `InverseID`, hidden in lists, skipped in the walk, exempt under Squash (M; fixes 2, 3).
-
-**Milestone 3: moving through a review and round 2.** 3.1 the undecided queue: `n`/`N`, the "N left" link, sticky position line, accept-and-advance with `u`, warnings (M; fixes 10, 11, 14). 3.2 round card and lens: `since` computed from the pinned ref, new/changed/changed-by-update chips, folded unchanged hunks, `d`, clickable Reviews rows, "fixed in <commit>" links (M/L; fixes 3). 3.3 needs-you view and apply order (M).
-
-**Milestone 4: identity across hand rewrites.** 4.1 reconcile on read and repair `base_commit` with the 1.3 matcher (M). 4.2 dead-sha resolver for comments, replies and pins (S).
-
-**Milestone 5: review content (findings 4, 6, 7, 8).** Flag a changed test expectation; "corrected in <commit>" display; callers line; word diff and pattern step for mechanical hunks. Each its own later slice.
-
-**Acceptance test (re-run the same scenario).** Four sessions from one base with Sonnet agents (multi-currency, SKU renumber, orders filter, `Round` fix), reviewed and applied in the browser. (1) Before any Apply each overview lists siblings sharing files and `stile status` shows the same. (2) Four rows with a state and a suggested order. (3) Apply the filter session; heartbeats keep flowing; the other three show "main moved" without a refresh. (4) Stale case: the SKU session predicts clean or names the conflict; "Bring up to date" keeps annotations and clean accepts; hunks main touched nearby show "changed by update" and are unaccepted; commits already on main are gone from the list. (5) Conflict: the `Round` clash names files and both sides' commits; the agent's `stile status` shows `sync`; it resolves and continues; resolution hunks show for review; Cancel leaves the branch where it was. (6) Round 2: round card, `n` visits only undecided hunks, the revert pair is skipped, `v` on a commented hunk warns, the Reviews row opens. (7) Agent adds a commit after the first Apply; "Apply the rest" lands only that commit. (8) Apply with an unaccepted hunk stays blocked; after a sync no hunk whose context changed is accepted.
-
-**Not building yet:** merge-sync; fresh-branch reseat; fuzzy hunk matching; `--as` identities and a baton; a persisted apply queue; an integration branch that runs project code; review by concern, narrative tours, claim checklists, agent tournaments; read-only past-stage view; applying to another branch; per-step accept state; progress minimap, filter chips, a "viewed" third state, typed comments.
-
-**The seven decisions (all accepted by the owner, 2026-12-20).** 1. Stile, not the agent, rebases a session onto main at the human's click; the sync UI always shows when a rebase is needed, offers it as one click, and hands conflicts or concerns (hunks whose context changed, annotations that no longer match) to the agent through the same channel as review comments; the agent never starts a rebase. 2. Squash by default at Apply, Replay as a toggle. 3. `v` becomes accept-and-advance with `u` to undo (blocks 3.1; else `V` advances). 4. Panel oldest first like the overview (done, no key change). 5. Strict accept carry after a sync: any context change drops the accept. 6. Minimum git 2.40 in the replay-engine slice. 7. Skill size: allow about 5 KB and move older text into the guide (it is 4.95 KB now). Build order: Milestone 0 (done), quick wins (done), Milestone 1.
-
-
-**Risks.** Each git behaviour above needs the Milestone 0 script before its slice is shown. Wrong carry-over of an accept must fail safe (identical full hunk text only, never for a conflicted commit). Bare hunk ids are shared across commits, so an identical hunk re-added later counts as accepted (existing weakness, revisit with the net-diff gate). Squash lands main's code and any conflict resolution nobody reviewed as such: show the prediction tree as what will land and keep the `{tip, head}` check. Guards that call `CurrentBranch` (`base set`, the poll) must treat a sync in flight as normal. Cache the prediction by (HEAD, tip) before adding `merge-tree` to every poll; sibling prediction is O(n squared), limit it to pairs sharing files. The no-tests rule is a real risk for the sync engine: each slice ships with its scratch-repo script run and its output shown.
-
-## Parked steps (older plan; not scheduled)
-
-These came before the real-workflow run. Slice 1 of the review loop (comments, Submit for revision, `stile review`, `stile review done`, pins at `refs/stile/<sid>/review-<n>`), agent replies (`stile review reply`), live updates, accepting hunks and Apply in commits mode are built; what is still open is listed here. Ask before each.
-
-### Review loop, what is still open
-
-- **Slice 2: the agent answers, you move through the stages.** Agent replies are built; the stage strip, past stages and Resolve are not.
-  - CLI: `stile review reply --comment <id> --status addressed|wont_do --text <text> [--commit <ref>] [--json]` (`--commit` defaults to HEAD; `stile review` then also prints earlier replies and resolved marks so a second round shows the history).
-  - Daemon: a comment gains `Resolved` and `Thread []Reply{Author, Status, Text, Commit, At}`; a human reply is a new comment in the next round with `InReplyTo` set to the root; `POST .../comments/{c}/replies` (agent, only on submitted rounds) and `PUT .../comments/{c}/resolved` (human). `describeSession` becomes a view: `live`, `review=<n>` (commits up to that round's tip, plus its uncommitted snapshot as the last entry) and `range=since-<n>` (one diff from that round's pinned code to the live end, each hunk's why looked up by id). Past stages are read-only (comments refused).
-  - Web: a stage strip (Now, Review n ... Review 1), a banner in a stage view ("The code as it was when you submitted Review 2", with "Changes since this review" and "Back to now"), `<` and `>` added to the key catalog, threads with the fix commit as a link, Reply, Resolve and Reopen, Reviews rows that open their stage.
-  - *Done when:* the agent's reply shows under its comment, and you can step back to Review 1 and see the old uncommitted changes.
-- **Slice 3: accept hunks.** Built (2026-12-20): `accepted.json`, `PUT .../accepted`, Accept toggle on `v`, Accept all per subtask, accepted counts on the overview, an `accepted` column in `stile hunks`, the guide clause. Still open: `range=whole` (one base-to-tip diff) and hiding accepted hunks.
-- Real-workflow check (haiku in a scratch Vite and React todo app, 2026-12-21): the agent read the skill, reported work, committed twice, explained every hunk, then addressed a submitted review in three fix-forward commits and closed it. Frictions: a fresh worktree has no `node_modules` (the agent ran `pnpm install` itself; step 3 should do it), and the agent annotated its three fix commits in one batch at the end, not after each (`annotate`'s error named the right `--commit` flag and it recovered).
-
-### Apply (PRD F15, R6.4): built in commits mode; Milestones 1 and 2 supersede its open items
-
-Built: the overview's Apply section lists every blocker, says whether the branch moved since `base_commit`, and cherry-picks (`-x`) oldest first; a conflict aborts and changes nothing (checked on a scratch repo, with a clashing session too). Agent replies (`stile review reply`) are built from slice 2. Still open below: branch mode, applying commits added after an Apply, and the stage strip of slice 2.
-
-Original plan:
-
-A button that moves approved commits onto the human's branch, as commits (cherry-pick) or as a branch, only when the files touched are clean in the main checkout; the page says whether the real branch moved since `base_commit`; a conflict aborts cleanly and says what to do. Needs a decision on R15.4's `Stile-Subtask` trailer now that subtasks are gone. Readiness rule (F15): every hunk of the whole-session diff accepted. *Done when:* Apply lands an approved commit on a scratch repo's branch, and a conflicting one changes nothing and says why.
-
-### Setup and checks (PRD F5)
-
-`stile.toml` gains `[setup]` and `[[checks]]`. Config is code execution, so the page asks for approval pinned to the config's content hash before anything runs. Setup runs when the worktree is created; checks run after each new commit with a timeout; results show per commit and in `stile status`. *Done when:* a repo whose setup is `pnpm install` runs it after approval, and a failing check shows red on its commit.
-
-**Later (not steps yet, expand when they come up):** suggestions and direct edits (F10; CodeMirror 6, present the library choice first), event log, tags and categories (F17), rules gate and feed, stats and retro (F18, F19), archive, purge and retention (F21), worktree lock (R2.2), Host and Origin check (10.3), split diff and container-query tiers (F9), moved-repo confirmation, headless driver (F16, opt-in).
-
-## Queued (decided, not steps yet; say which should move up)
-
-- **Free ranges and "not yet on main".** From and To pickers (session start or any commit, up to the latest or the uncommitted changes) and presets "Uncommitted", "Newest commit", "Not yet on main" (merge base with the human's HEAD to the tip, GitHub's PR rule, so code others merged is left out without a marker). Commits already on main are greyed. Sessions do not store their starting branch, so "main" is the HEAD of the human's checkout at view time.
-- **Plan and subtasks (PRD 10.5 item 8).** The agent adds them with `stile` commands; Stile only stores and shows them, includes them in `stile status` and has a command to read them. The skill must not mention them before they exist. Trim PRD F3, F14, F16 when built.
-- **Design review leftovers** (UI critique of 2026-12-21; the rest was applied): a sticky bottom "Send review" bar when drafts exist; the Sessions page showing commit count, size and drafts on its tiles; auto-collapse the rail below 1280 px and the panel below 1100 px; one line-number column on the diff below 600 px; 44 px touch targets on coarse pointers; a per-hunk "viewed" mark with a progress count; palette default row and match highlighting; the shortcuts overlay in columns.
-- **Project switcher** in the rail (today: the wordmark, `g p` or the palette).
-
-## Open decisions
-
-- Default session view (uncommitted changes if any, else the newest commit) is my reading of the owner's words; built that way.
-- Project id is a random 16-hex id in git config, not the root commit hash (my call; changing it touches `gitdeps.LoadOrCreateProjectID` and PRD R1.2, 7.1, 10.6).
-- PRD open questions 2 to 5 (section 10.5).
-- The gitignored skills (`modern-web-guidance`, `design-taste-frontend` with its inert Stop hook and about 120 MB, `taste-copywriting`, `.taste-skill/`, `skills-lock.json`): decide whether to commit, trim or remove any.
-- Whether the hand-built search palette should become `cmdk` (it works and passes axe).
+- [ ] The four-session acceptance test (`docs/design-parallel-sessions.md`).
+- [ ] The failure probes (`docs/findings.md`), run by one subagent.
+- [ ] A couple of complex tasks from the owner.
+- [ ] A couple of days of real use on one project.
 
 ## Known gaps (fix when they bite)
 
-- Diff view: `\ No newline at end of file` markers are dropped; a diff is read whole into memory with no size cap; a rename shows as delete plus add; a merge commit's size counts everything it brought in.
-- Annotations are per commit sha, so a rewritten commit loses its explanations; the uncommitted changes cannot be explained; an edited hunk loses its explanation (new id, on purpose).
-- `stile status` could say whether the worktree is on its shadow branch. The `commit:` notice overstates its reason for the skill (Claude Code reads it from the main checkout) but stays by owner decision; consider rewording.
-- A skill already copied into a repo goes stale when the binary changes (`init` never overwrites); if that bites, have `init` compare or add `init --refresh-skill`.
+- `\ No newline at end of file` is dropped. A merge commit's size counts everything it brought in.
+- Uncommitted changes cannot be explained. An edited hunk loses its explanation, on purpose.
+- `Prose` turns any line starting `- ` or `* ` into a list item, and a blank line splits an indented code block.
+- `FilePath` (HunkView) and `splitPath` (Navigator) split a path separately.
+- Scrolling inside a tall step is silent for screen readers.
+- Leftovers from the design review: a sticky "Send review" bar, tile details on the Sessions page, automatic collapse at mid widths, larger touch targets.
 
 ## Every slice
 
-Update the docs with the code: the command's page in `internal/manual/pages/`, its `Usage` and `Who` in `cmd/stile/main.go`, one row in the skill's command table (the skill stays lean, about 3 KB), `terms.txt`, `handoff.md` (standing facts only, no history), this file, and the PRD only when a decision changed. Run `stile help <command>` as the agent would read it.
+Update the docs with the code: the command's page in `internal/manual/pages/`, its `Usage` and `Who` in `cmd/stile/main.go`, one row in the skill's command table, `terms.txt`, `handoff.md` (standing facts only), this file, and the PRD only when a decision changed. Run `stile help <command>` as the agent would read it. The gate is `gofmt`, `go vet`, `tsc`, `make build` and running it; no tests. Split `reviews.go` and `git.go` when a slice next touches them.

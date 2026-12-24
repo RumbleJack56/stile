@@ -12,3 +12,5 @@
 /.agents/skills/modern-web-guidance/
 /.taste-skill/
 /skills-lock.json
+/.claude/worktrees/
+/web/.taste-skill/

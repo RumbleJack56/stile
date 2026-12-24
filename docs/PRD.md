@@ -4,7 +4,7 @@
 
 Status: **Revised** · Version 1.1 · 2026-12-20 · Owner: Ujjwal (v1.0 was locked on 2026-12-13)
 
-**Changes in 1.1.** The owner made these decisions while building. They override the v1.0 wording, and the text below has been updated to match. `TODO.md` lists the next slices and `handoff.md` records what is built; this document stays the destination, not a task list.
+**Changes in 1.1.** The owner made these decisions while building. They override the v1.0 wording, and the text below has been updated to match. `docs/ROADMAP.md` lists the next slices and `handoff.md` records what is built; this document stays the destination, not a task list.
 
 - No objective and no tier: a session has a title (typed by the human) and a brief (one to three sentences the agent writes with `stile brief`: what was asked and why). There is no traceability check; the brief is context for the reader, and each commit body carries the why of its step (owner, 2026-12-20).
 - No MCP server: the agent uses the `stile` CLI, taught by the `stile-protocol` skill.
@@ -721,7 +721,7 @@ Build notes
 | M5 Learning | Tags and categories, rules feed and gate, stats, retro skill | One weekly retro run produces a reviewable proposal from real logs |
 | M6 Polish | Purge and retention, `doctor`, release builds | Daily-drivable on two projects for a week |
 
-Status: the daemon, project registry, `init`, `open`, `status`, `doctor`, title-only session creation with its worktree and shadow branch, `stile base set`, finding the session from the current directory, the daemon version in `/health`, the help system and the `stile-protocol` skill are built (part of M0). `TODO.md` has the next slices.
+Status: the daemon, project registry, `init`, `open`, `status`, `doctor`, title-only session creation with its worktree and shadow branch, `stile base set`, finding the session from the current directory, the daemon version in `/health`, the help system and the `stile-protocol` skill are built (part of M0). `docs/ROADMAP.md` has the next slices.
 
 ### 10.2 Tests
 
@@ -771,6 +771,17 @@ Bind to `127.0.0.1`. There is no authentication and no token (owner decision, 20
 
 13. Resolved by the owner (2026-12-20): the review loop is simple and forward only. The human comments in the web page (a hunk or one line, plus an overall note) and presses Submit for revision. Every comment applies to the whole diff, with no anchors or scopes, and the agent asks its questions in its own session. Work is fix-forward commits only, and each submit pins the code reviewed as a git ref so the human can see the state at each stage and move through the stages. The human can mark hunks accepted. This supersedes the threads, scopes, directives, verdicts, `needs_input`, rewrite, restack and staleness text in F10 to F13, R11.1 and section 3, which are trimmed as the slices are built. Slice 1 (comment, submit, `stile review`, `stile review done`) is built; replies and stage viewing (slice 2) and accepted hunks (slice 3) are planned.
 14. Resolved by the owner (2026-12-21): the web UI shows whether the agent is working. The agent reports it with `stile work start [--note]` and `stile work done`; the daemon keeps one state per session (working or idle, with a note and times), pushes changes to open pages over server-sent events, and treats other agent commands as a sign of life. A working agent that stays silent for 15 minutes is shown as quiet, never flipped by the daemon. Opening the web UI with no project shows every registered project, most recently active first, with its directory, session count and any working agents. Both are built; automating `work start` and `work done` through agent hooks is not.
+15. Resolved by the owner (2026-12-24), for v1; none of it is built yet, and `docs/ROADMAP.md` has the order:
+    - A stable v1 comes first. Pull request review, more agents, direct edits and checks are ordered only after it.
+    - v1 has to work with Claude Code. The skill is also installed where other agents look, but testing them comes later.
+    - Agent commands may start the daemon when none is running. They never replace one of another build. This changes R1.4 once built.
+    - Stile never starts an agent. When one has died, the page says so, gives commands to copy, and warns that continuing an old chat may cost more tokens than starting fresh.
+    - A new agent may be pointed to the dead agent's chat log. Stile never copies or parses it.
+    - A second agent in a session is warned, then allowed. Separate sessions are preferred.
+    - A generated file or lockfile takes one accept per file.
+    - Archiving after Apply is offered, never automatic.
+    - A session behind `main` that still applies cleanly may be applied without a rebase. A rebase is one click per session, never automatic, and only when the agent is done working.
+    - After a rebase the agent re-checks its work. Until it has, Apply warns but is not blocked.
 
 ### 10.6 Key decisions
 
