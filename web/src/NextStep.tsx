@@ -3,7 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { changesOf, heldNote, toAccept, useAcceptChanges } from "./accept";
 import { useSessionActivity } from "./Activity";
 import { toast } from "./Announcer";
-import { ApplyConflict, applySession, Commit, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
+import { ApplyConflict, ApplyPrediction, applySession, ApplyStrategy, Commit, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
 import { SubmitDialog, useCommentActions } from "./Comments";
 import { copyToClipboard } from "./CopyButton";
 import { plural } from "./diffLines";
@@ -12,6 +12,8 @@ import { KeyHint } from "./KeyHint";
 import { useShortcuts } from "./keys";
 import { usePaletteItems } from "./palette";
 import { focusOverview, overviewTitle } from "./Page";
+import { applyStrategyKey, usePref } from "./prefs";
+import { Switch } from "./Segmented";
 import { commitsSince, nextUnaccepted } from "./subtasks";
 import { Time } from "./Time";
 
@@ -35,6 +37,10 @@ function Blockers({ blockers }: { blockers: string[] }) {
 
 const CONFLICTS_SHOWN = 5;
 const COMMITS_SHOWN = 3;
+
+function applicable(outcome?: ApplyPrediction): boolean {
+  return !!outcome && !outcome.conflicted && outcome.commits > 0;
+}
 
 function Side({ label, commits, show }: { label: string; commits: Commit[]; show: (commit: Commit) => ReactNode }) {
   if (commits.length === 0) return null;
@@ -86,10 +92,21 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Error>();
   const button = useRef<HTMLButtonElement>(null);
+  const [preferred, setPreferred] = usePref<ApplyStrategy>(applyStrategyKey, "squash");
 
   const { apply } = overview;
-  const { prediction } = apply;
-  const conflicts = apply.ready && prediction?.conflicted ? prediction.conflicts : undefined;
+  const predicted = apply.ready ? apply.prediction : undefined;
+  const otherThan = (one: ApplyStrategy): ApplyStrategy => (one === "squash" ? "replay" : "squash");
+  const skipped = predicted && !predicted.replay.conflicted ? predicted.replay.skipped : 0;
+  const count = predicted && !predicted.replay.conflicted ? predicted.replay.commits : apply.commits;
+  let strategy: ApplyStrategy = apply.commits === 1 || (count < 2 && applicable(predicted?.replay)) ? "replay" : preferred;
+  const addsNothing = predicted && !predicted[strategy].conflicted && predicted[strategy].commits === 0;
+  if (addsNothing && applicable(predicted[otherThan(strategy)])) strategy = otherThan(strategy);
+  const outcome = predicted?.[strategy];
+  const conflicts = outcome?.conflicted ? outcome.conflicts : undefined;
+  const choosable = count > 1 && (!predicted || (applicable(predicted.squash) && applicable(predicted.replay)));
+  const commits = plural(count, "commit");
+  const asOne = strategy === "squash" && count > 1 ? " as one commit" : "";
   const oldestFirst = [...overview.commits].reverse();
   const changes = oldestFirst.flatMap(changesOf);
   const accepted = changes.filter((change) => change.accepted).length;
@@ -99,7 +116,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const toSession = { to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id } } as const;
 
   const tip = oldestFirst.at(-1)?.id;
-  useEffect(() => setConfirming(false), [tip, apply.ready, apply.branch]);
+  useEffect(() => setConfirming(false), [tip, apply.ready, apply.branch, apply.head]);
 
   const step = decide();
   const action = step?.action;
@@ -111,7 +128,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
       return {
         sentence: (
           <p className="status-done">
-            <Icon name="check" size={18} /> Applied to <code>{apply.applied.branch}</code>, {plural(apply.applied.commits.length, "commit")}, <Time iso={apply.applied.at} />
+            <Icon name="check" size={18} /> Applied to <code>{apply.applied.branch}</code> as {apply.applied.commits.length === 1 ? "one commit" : plural(apply.applied.commits.length, "commit")}, <Time iso={apply.applied.at} />
           </p>
         ),
         extra: (
@@ -175,52 +192,64 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
 
     if (!apply.ready) return { sentence: <Blockers blockers={apply.blockers} />, hidesBlockers: true };
 
-    const there = prediction?.already_on_branch ?? 0;
-    if (there === apply.commits) {
+    if (outcome && !outcome.conflicted && outcome.commits === 0) {
+      return {
+        sentence: <p>Nothing left to apply: {apply.branch} already has these changes</p>,
+      };
+    }
+
+    if (conflicts) {
+      const other = otherThan(strategy);
+      const at = outcome?.stopped_at && ` at “${outcome.stopped_at.subject}”`;
       return {
         sentence: (
-          <p>
-            {there === 1 ? "The commit is" : `All ${there} commits are`} already on {apply.branch}
+          <p className="status-warn">
+            {conflicts.length > 0 ? `${plural(conflicts.length, "file")} ${conflicts.length === 1 ? "conflicts" : "conflict"}` : "This session conflicts"} with {apply.branch}
+            {at}, so Apply is not possible yet
           </p>
+        ),
+        extra: applicable(predicted?.[other]) && (
+          <button type="button" className="secondary" onClick={() => setPreferred(other)}>
+            Apply as {other === "squash" ? "one commit" : plural(predicted!.replay.commits, "commit")} instead
+          </button>
         ),
       };
     }
-    const commits = plural(apply.commits - there, "commit");
+
     if (!confirming) {
-      return conflicts
-        ? {
-            sentence: (
-              <p className="status-warn">
-                {conflicts.length > 0 ? `${plural(conflicts.length, "file")} ${conflicts.length === 1 ? "conflicts" : "conflict"}` : "This session conflicts"} with {apply.branch}, so Apply may stop
-              </p>
-            ),
-            extra: (
-              <button type="button" className="secondary" ref={button} onClick={() => setConfirming(true)}>
-                Apply anyway
-              </button>
-            ),
-          }
-        : {
-            sentence: (
-              <p>
-                Copies {commits} onto {apply.branch}
-                {there > 0 ? `, ${there} ${there === 1 ? "is" : "are"} already there` : prediction && " cleanly"}. Nothing has reached {apply.branch} yet
-              </p>
-            ),
-            action: { label: `Apply to ${apply.branch}`, run: () => setConfirming(true) },
-          };
+      return {
+        sentence: (
+          <p>
+            Copies {commits} onto {apply.branch}
+            {asOne}
+            {skipped > 0 && ` and skips ${skipped} that ${skipped === 1 ? "changes" : "change"} nothing there`}. Nothing has reached {apply.branch} yet
+          </p>
+        ),
+        action: { label: `Apply to ${apply.branch}`, run: () => setConfirming(true) },
+      };
     }
     return {
       sentence: (
-        <p className={conflicts && "status-warn"}>
-          {conflicts ? "Apply may stop: copy" : "Copy"} {commits} onto {apply.branch}?
+        <p>
+          Copy {commits} onto {apply.branch}
+          {asOne}?
         </p>
       ),
       extra: (
         <>
-          <p className="muted">
-            Oldest first, with <code>git cherry-pick -x</code>.{apply.moved && ` ${apply.branch} has new commits since this session started; these go on top.`}
-          </p>
+          {choosable && (
+            <Switch
+              label="How to copy"
+              value={strategy}
+              options={[
+                { value: "squash", label: "One commit" },
+                { value: "replay", label: commits },
+              ]}
+              onChange={setPreferred}
+            />
+          )}
+          {apply.commits === 1 && <p className="muted">{oldestFirst[0]?.subject}</p>}
+          {apply.moved && <p className="muted">{apply.branch} has new commits since this session started.</p>}
           <div className="next-buttons">
             <button type="button" onClick={(event) => event.detail < 2 && runApply()} disabled={busy}>
               {busy ? "Applying…" : "Apply"}
@@ -238,12 +267,13 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
     setBusy(true);
     setFailure(undefined);
     try {
-      await applySession(projectId, session.id);
+      await applySession(projectId, session.id, { strategy, tip: apply.tip, branch: apply.branch, head: apply.head });
       await router.invalidate();
       toast(`Applied to ${apply.branch}`);
       focusOverview();
     } catch (caught) {
       setFailure(caught as Error);
+      await router.invalidate();
     }
     setBusy(false);
   }

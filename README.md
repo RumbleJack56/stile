@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://go.dev"><img alt="Go 1.26+" src="https://img.shields.io/badge/Go-1.26%2B-00ADD8?logo=go&logoColor=white"></a>
-  <a href="https://git-scm.com"><img alt="git 2.38+" src="https://img.shields.io/badge/git-2.38%2B-F05032?logo=git&logoColor=white"></a>
+  <a href="https://git-scm.com"><img alt="git 2.40+" src="https://img.shields.io/badge/git-2.40%2B-F05032?logo=git&logoColor=white"></a>
   <img alt="Platform: Linux" src="https://img.shields.io/badge/platform-linux-8a5a36">
   <img alt="Runs locally, no account" src="https://img.shields.io/badge/runs-locally-4c7a3a">
   <img alt="Status: early" src="https://img.shields.io/badge/status-early-d2a475">
@@ -49,7 +49,7 @@ Stile is not an agent, a harness or a chat UI. It works with the agent you alrea
 
 ## Quick start
 
-You need Go 1.26+, git 2.38+, and Node with [pnpm](https://pnpm.io) (only to build the web UI).
+You need Go 1.26+, git 2.40+, and Node with [pnpm](https://pnpm.io) (only to build the web UI).
 
 **1. Install**
 
@@ -94,7 +94,7 @@ flowchart LR
 2. **Work.** The agent reports that it is working, writes a short brief (what you asked for and why), commits, and explains every hunk.
 3. **Read.** The session overview starts with your next step and lists every subtask (commit) with its description, size and a process map of its hunks and their reasons; Copy as Markdown (in the session details and the search) exports it. Press Enter to start the review: one subtask at a time, the current hunk in full with its neighbours muted, in hunk mode or step mode (one change at a time).
 4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history), answers each comment (addressed in a commit, or won't do and why) and closes the round. Its answer shows under your comment.
-5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch with `git cherry-pick -x`. Files the session touches must be clean in your checkout; a conflict aborts and changes nothing.
+5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch, as one commit or one by one. Files the session touches must be clean in your checkout; a conflict is shown before you click, and nothing changes.
 
 ## Keyboard
 
@@ -178,7 +178,7 @@ more:
 <details>
 <summary><b>Does it change my branch or my working tree?</b></summary>
 
-Not until you press Apply. The agent commits to `stile/<session>` in a separate worktree. Apply copies the session's commits onto the branch your checkout is on, with `git cherry-pick -x`, only once every hunk is accepted and the files it touches are clean. It never force-pushes or rewrites history, and a conflict aborts so nothing changes.
+Not until you press Apply. The agent commits to `stile/<session>` in a separate worktree. Apply copies the session's commits onto the branch your checkout is on, as one commit or one by one, only once every hunk is accepted and the files it touches are clean. The result is built off your checkout and lands with one `git merge --ff-only`, so your branch is either untouched or fully applied. It never force-pushes or rewrites history.
 </details>
 
 <details>

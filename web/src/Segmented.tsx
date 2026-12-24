@@ -28,3 +28,15 @@ export function Segmented<Value extends string>({
     </fieldset>
   );
 }
+
+export function Switch<Value extends string>({ label, title, value, options, onChange }: { label: string; title?: string; value: Value; options: SegmentedOption<Value>[]; onChange: (value: Value) => void }) {
+  return (
+    <div className="mode-switch" role="group" aria-label={label} title={title}>
+      {options.map((option) => (
+        <button key={option.value} type="button" aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
+          {option.label}
+        </button>
+      ))}
+    </div>
+  );
+}

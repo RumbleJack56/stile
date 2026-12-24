@@ -1,5 +1,6 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Switch } from "./Segmented";
 import { Reviewable, SessionDetail, UNCOMMITTED, setAccepted } from "./api";
 import { announce, toast } from "./Announcer";
 import { isOpen, placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
@@ -26,13 +27,16 @@ const afterMoveAnnouncementMs = 400;
 function ModeSwitch({ mode, onChange }: { mode: ReviewMode; onChange: (mode: ReviewMode) => void }) {
   const binding = useBindings()("step");
   return (
-    <div className="mode-switch" role="group" aria-label={`Review mode (${binding} switches)`} title={`Press ${binding} to switch`}>
-      {(["hunks", "steps"] as const).map((choice) => (
-        <button key={choice} type="button" aria-pressed={mode === choice} onClick={() => onChange(choice)}>
-          {choice === "hunks" ? "Hunks" : "Steps"}
-        </button>
-      ))}
-    </div>
+    <Switch
+      label={`Review mode (${binding} switches)`}
+      title={`Press ${binding} to switch`}
+      value={mode}
+      options={[
+        { value: "hunks", label: "Hunks" },
+        { value: "steps", label: "Steps" },
+      ]}
+      onChange={onChange}
+    />
   );
 }
 

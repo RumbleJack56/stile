@@ -83,7 +83,7 @@ Details, and what must not get lost: `docs/design-page.md`.
   - A failed Apply is one sentence with the real cause, and git's output behind a disclosure. A signing failure is not called a conflict.
   - Read-only: `merge-tree --write-tree`, `git cherry`, `merge-base`. Cache by the two tips.
   - Files: new `predict.go`, `git.go`, `apply.go`, `overview.go`, `Overview.tsx`.
-- [ ] **E2 (L). Apply in one step.** Build the result off the checkout with `merge-tree` and `commit-tree`, then `git merge --ff-only`.
+- [x] **E2 (L). Apply in one step.** Build the result off the checkout with `merge-tree` and `commit-tree`, then `git merge --ff-only`.
   - Squash by default, Replay as a toggle. The request carries the tips the human saw; if either moved, ask to refresh.
   - Record the intent before the last step, and settle it when the daemon starts.
   - After any failure or time-out too, not only at daemon start, Stile checks whether the branch already is at the target and records it as applied (a hanging post-merge hook proved this).

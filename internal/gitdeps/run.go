@@ -23,9 +23,10 @@ type gitCommand struct {
 	options []string
 	env     []string
 	input   string
+	output  *os.File
 }
 
-var errTooSlow = errors.New("did not finish")
+var ErrTooSlow = errors.New("did not finish")
 
 var (
 	quick    = gitCommand{limit: quickLimit}
@@ -43,13 +44,20 @@ func (g gitCommand) run(dir, name string, args ...string) (string, error) {
 	command.Cancel = func() error { return syscall.Kill(-command.Process.Pid, syscall.SIGTERM) }
 	command.WaitDelay = stopGrace
 
-	output, err := command.Output()
+	var output []byte
+	var err error
+	if g.output == nil {
+		output, err = command.Output()
+	} else {
+		command.Stdout, command.Stderr = g.output, g.output
+		err = command.Run()
+	}
 	if err == nil || errors.Is(err, exec.ErrWaitDelay) {
 		return string(output), nil
 	}
 	if ctx.Err() != nil {
 		syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-		return "", fmt.Errorf("git %s %w within %.0f seconds and was stopped", name, errTooSlow, g.limit.Seconds())
+		return "", fmt.Errorf("git %s %w within %.0f seconds and was stopped", name, ErrTooSlow, g.limit.Seconds())
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && len(exit.Stderr) > 0 {

@@ -68,7 +68,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
-	overview.Apply.Prediction = s.predictApply(project, session, commits, overview.Apply)
+	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
 	return overview, nil
 }
 

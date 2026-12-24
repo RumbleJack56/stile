@@ -168,19 +168,25 @@ export type Applied = {
   commits: string[];
 };
 
+export type ApplyStrategy = "squash" | "replay";
+
 export type ApplyStatus = {
   branch: string;
+  tip: string;
+  head: string;
   moved: boolean;
   commits: number;
   ready: boolean;
   blockers: string[];
   applied: Applied | null;
-  prediction?: ApplyPrediction;
+  prediction?: Record<ApplyStrategy, ApplyPrediction>;
 };
 
 export type ApplyPrediction = {
-  already_on_branch: number;
+  commits: number;
+  skipped: number;
   conflicted: boolean;
+  stopped_at?: Commit;
   conflicts: ApplyConflict[];
 };
 
@@ -192,7 +198,7 @@ export type ApplyConflict = {
 
 type ApplyFailure = {
   error: string;
-  git_output: string;
+  git_output?: string;
 };
 
 export type SessionOverview = {
@@ -328,6 +334,6 @@ export function removeSession(projectId: string, sessionId: string): Promise<voi
   return write(`${sessionPath(projectId, sessionId)}/remove`, "POST", {});
 }
 
-export function applySession(projectId: string, sessionId: string): Promise<void> {
-  return write(`${sessionPath(projectId, sessionId)}/apply`, "POST", {});
+export function applySession(projectId: string, sessionId: string, seen: { strategy: ApplyStrategy; tip: string; branch: string; head: string }): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/apply`, "POST", seen);
 }

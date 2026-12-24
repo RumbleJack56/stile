@@ -8,7 +8,7 @@ import (
 
 const (
 	minGitMajor = 2
-	minGitMinor = 38
+	minGitMinor = 40
 )
 
 const DoctorUsage = "doctor"
@@ -24,7 +24,7 @@ func Doctor(args []string) int {
 	}
 
 	exitCode := 0
-	gitRequirement := fmt.Sprintf("need %d.%d+ for merge-tree --write-tree", minGitMajor, minGitMinor)
+	gitRequirement := fmt.Sprintf("need %d.%d+ for merge-tree --merge-base", minGitMajor, minGitMinor)
 	if installedGit.AtLeast(minGitMajor, minGitMinor) {
 		printCheck("ok", "%s (%s)", installedGit.Text, gitRequirement)
 	} else {
