@@ -2,6 +2,9 @@ Tells the human's review page whether you are working. The page shows the state
 live next to the session: "Agent working" while you run, "Agent idle" once you
 stop. Run it from inside the session worktree.
 
+`work start` also records which agent you are: your process and your chat. If
+that process ends before `work done`, the state is "stopped".
+
 how to use it:
   - First thing in every turn, run `stile work start`. A short --note says what
     you are about to do ("Addressing review 1", "Adding the rate limiter").
@@ -10,6 +13,9 @@ how to use it:
   - Every other stile command you run while working counts as a sign of life. If
     nothing is heard from you for 15 minutes the page says "Agent quiet for a
     while", so run `stile work start` again when you pick the task back up.
+  - If it prints a warning, another agent is live in this session. Do not edit:
+    run `stile work done`, tell the human and ask. A separate session for each
+    agent is better. Go on only if the human agrees to two agents here.
 
 stile work start [--note <text>] [--json]
   Marks the session as working.
@@ -20,17 +26,23 @@ stile work start [--note <text>] [--json]
 
 stile work done [--json]
   Marks the session as idle: you have stopped and the human can read the result.
+  If another agent has not finished here, the session keeps that agent's state.
 
   flags:
     --json          print the state as JSON
 
   output, text:
-    state:   working | idle
-    note:    <the note>              (only when one was given)
+    state:   working | idle | stopped
+    note:    <the note>                  (only when one was given)
+    warning: another agent is live ...   (only from `work start`)
 
   output, --json:
-    {"state":"working"|"idle","note":"...","since":"<time>","last_seen":"<time>"}
-    "since" is when the state last changed.
+    {"state":"working"|"idle"|"stopped","note":"...","since":"<time>",
+    "last_seen":"<time>","agents":[{"pid","started","chat","since","note"}],
+    "warning":"another agent is live ..."}
+    "since" is when the state last changed, "last_seen" when an agent was last
+    heard. "agents" lists who is working, or who stopped. It is absent when idle
+    or when the agent's process could not be found.
 
 examples:
   $ stile work start --note "Addressing review 1"

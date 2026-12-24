@@ -130,8 +130,8 @@ func (i Info) Project(id string) (Project, error) {
 	return project, nil
 }
 
-func (i Info) Sessions(projectID string) ([]Session, error) {
-	var sessions []Session
+func (i Info) Sessions(projectID string) ([]SessionListItem, error) {
+	var sessions []SessionListItem
 	err := i.call(http.MethodGet, "/api/projects/"+url.PathEscape(projectID)+"/sessions", nil, &sessions, false)
 	return sessions, err
 }
@@ -208,9 +208,9 @@ func (i Info) SetBrief(projectID, sessionID, brief string) (Session, error) {
 	return session, err
 }
 
-func (i Info) SetActivity(projectID, sessionID, state, note string) (Activity, error) {
+func (i Info) SetActivity(projectID, sessionID, state, note string, agent Agent) (Activity, error) {
 	var activity Activity
-	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/activity", map[string]string{"state": state, "note": note}, &activity)
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/activity", activityRequest{State: state, Note: note, Agent: agent}, &activity)
 	return activity, err
 }
 

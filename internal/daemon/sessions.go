@@ -73,17 +73,22 @@ type sessionDetail struct {
 	Activity     Activity            `json:"activity"`
 }
 
-type sessionListItem struct {
+type SessionListItem struct {
 	Session
 	Activity   Activity  `json:"activity"`
 	LastActive time.Time `json:"last_active"`
 }
 
-func (s *projectStore) listItems(projectID string, sessions []Session) []sessionListItem {
-	items := make([]sessionListItem, len(sessions))
+func (s *projectStore) listItems(projectID string, sessions []Session) []SessionListItem {
+	activities := make([]Activity, len(sessions))
 	for index, session := range sessions {
-		activity := s.readActivity(projectID, session.ID)
-		item := sessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt}
+		activities[index] = s.readActivity(projectID, session.ID)
+	}
+	activities, _ = currentActivities(activities...)
+	items := make([]SessionListItem, len(sessions))
+	for index, session := range sessions {
+		activity := activities[index]
+		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt}
 		for _, moment := range []time.Time{activity.Since, activity.LastSeen} {
 			if moment.After(item.LastActive) {
 				item.LastActive = moment
@@ -314,7 +319,7 @@ func (s *projectStore) viewHunks(project Project, session Session, selection str
 }
 
 func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
-	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, FileChanges: []ledger.FileChange{}, Activity: s.readActivity(project.ID, session.ID)}
+	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, FileChanges: []ledger.FileChange{}, Activity: s.readActivity(project.ID, session.ID).current()}
 
 	var err error
 	if detail.Draft, detail.Reviews, err = s.readReviewState(project.ID, session.ID); err != nil {

@@ -12,11 +12,20 @@ export type ProjectSummary = Project & {
   recent: Session[];
 };
 
+export type Agent = {
+  pid: number;
+  started: string;
+  chat?: string;
+  since: string;
+  note?: string;
+};
+
 export type Activity = {
-  state: "idle" | "working";
+  state: "idle" | "working" | "stopped";
   note?: string;
   since?: string;
   last_seen?: string;
+  agents?: Agent[];
 };
 
 export type Session = {

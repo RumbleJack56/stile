@@ -46,10 +46,10 @@ func openWorkspace() (*workspace, error) {
 	return &workspace{info: info, project: project, repoRoot: repoRoot}, nil
 }
 
-func (w *workspace) session() (daemon.Session, bool, error) {
+func (w *workspace) session() (daemon.SessionListItem, bool, error) {
 	sessions, err := w.info.Sessions(w.project.ID)
 	if err != nil {
-		return daemon.Session{}, false, err
+		return daemon.SessionListItem{}, false, err
 	}
 	here := resolvedPath(w.repoRoot)
 	for _, session := range sessions {
@@ -57,7 +57,7 @@ func (w *workspace) session() (daemon.Session, bool, error) {
 			return session, true, nil
 		}
 	}
-	return daemon.Session{}, false, nil
+	return daemon.SessionListItem{}, false, nil
 }
 
 func (w *workspace) sessionHere() (daemon.Session, error) {
@@ -65,7 +65,7 @@ func (w *workspace) sessionHere() (daemon.Session, error) {
 	if err == nil && !inSession {
 		err = errors.New("this directory is not a stile session worktree: run it from the worktree path the web UI shows")
 	}
-	return session, err
+	return session.Session, err
 }
 
 func resolvedPath(path string) string {

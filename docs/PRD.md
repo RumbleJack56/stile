@@ -85,7 +85,7 @@ The agent reads the same words in `stile help terms`.
 | Reply | The agent's answer to one comment: `addressed` (with a commit) or `wont_do`. |
 | Accept | The human marks a hunk accepted. Apply needs every hunk accepted. |
 | Apply | Copying the session's commits from the shadow branch onto your real branch. |
-| Working, idle, quiet | What the page says about the agent. Quiet means working but silent for 15 minutes. **v1 (D2)** adds stopped: its process is gone. |
+| Working, idle, quiet, stopped | The state of the agent. Quiet means working but silent for 15 minutes. Stopped means its process ended before it said it was done. |
 | Handover | **v1 (D3).** What a new agent needs to continue a session whose agent has died. |
 | Needs sync, bring up to date | **v1 (H2 to H4).** A session that would conflict with the moved `main`, and the rebase that fixes it, done by Stile at the human's click. |
 | Archive | **v1 (G2).** Removing a session's worktree and branch after Apply. The review history and pins stay. |
@@ -133,7 +133,7 @@ One daemon per machine serves all projects and sessions.
 ### F2. Sessions and worktrees
 
 - R2.1 A session is created by typing a title on the page. It gets the id `<title-slug>-<6 hex>`, a shadow branch from HEAD of the main checkout, and a worktree under `~/.local/share/stile/projects/<project>/worktrees/<session>/`. `stile base set <ref>` moves the base, and refuses once the branch has commits of its own, when the worktree has uncommitted changes, or when it is not on the shadow branch.
-- R2.2 Nothing locks a worktree. **v1 (D2):** a second agent in a session is warned, then allowed.
+- R2.2 Nothing locks a worktree. A second agent in a session is warned, told to ask the human, and then allowed.
 - R2.3 **v1 (G2).** After Apply, Stile offers to archive the session. Never automatic.
 - R2.4 Several sessions can be open in several tabs. **v1 (C2):** a hidden tab closes its live stream, because browsers limit open connections.
 - R2.5 **v1 (G1).** A session with a missing worktree, a missing branch or an unreadable file stays visible and says what is wrong.
@@ -296,7 +296,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
 | Session files | Titles, explanations, reviews, accepts | JSON files (7.1) | A corrupt file gives an error or hides the session (**v1**, G1) |
 | Git layer | Worktrees, diffs, pins, Apply | Repo objects and refs | git's message is passed on. There is no time limit yet (**v1**, C1) |
 | CLI | Calls the daemon over HTTP | None | No daemon: exit 1, and it says to run `stile open` (**v1**, D3) |
-| Agent and skill | All reasoning | The agent's own chat | The page shows it as quiet (**v1**, D2 to D4) |
+| Agent and skill | All reasoning | The agent's own chat | Its state becomes stopped within seconds; if its process is unknown, the page shows it as quiet (**v1**, D3 and D4) |
 | Page | Shows and collects input | Settings in the browser, drafts in the daemon | A refresh is safe |
 
 ---
@@ -314,7 +314,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
     accepted.json               commit sha → accepted hunk and file change ids
     reviews/draft.json          unsent comments and overall note
     reviews/<n>.json            a submitted review, its replies and closing summary
-    activity.json               working or idle, note, times
+    activity.json               working or idle, note, times, the agents at work
     applied.json                branch, its commit before, the new commits
   worktrees/<session>/          the git worktree
 ~/.local/state/stile/
@@ -346,7 +346,7 @@ After v1, the event log (F17) adds one append-only file per session. Whether it 
 | Command | For |
 |---|---|
 | `stile status` | the project, the session, its brief and pending reviews |
-| `stile work start`, `stile work done` | telling the page the agent is working or idle |
+| `stile work start`, `stile work done` | telling the page the agent is working or idle, and learning of another live agent |
 | `stile brief` | what the human asked for and why |
 | `stile hunks`, `stile annotate` | a commit's hunks and their explanations |
 | `stile review`, `stile review reply`, `stile review done` | reading, answering and closing a review |
