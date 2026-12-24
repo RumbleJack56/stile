@@ -44,7 +44,6 @@ export function modifierName(): string {
   return /Mac|iPhone|iPad/.test(navigator.userAgent) ? "⌘" : "Ctrl";
 }
 
-// The caps to draw for a binding: "g p" is two presses, "Mod+k" is one chord (Ctrl or ⌘ with K).
 export function keyCaps(binding: string): string[][] {
   return binding.split(" ").map((key) => {
     if (key.startsWith("Mod+")) return [modifierName(), key.slice(4).toUpperCase()];

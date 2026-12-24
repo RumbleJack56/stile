@@ -23,8 +23,6 @@ const (
 	portEnv         = "STILE_PORT"
 )
 
-// listen binds the daemon's port: $STILE_PORT when it is set (an error if that port is taken),
-// else 4747, else any free port, so the page keeps one address and its saved settings.
 func listen() (net.Listener, error) {
 	if value := os.Getenv(portEnv); value != "" {
 		port, err := strconv.Atoi(value)

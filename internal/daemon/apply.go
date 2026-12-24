@@ -15,7 +15,6 @@ const (
 	dirtyFilesListed = 5
 )
 
-// Applied records an Apply: the branch, its commit before, and the new commits on it, oldest first.
 type Applied struct {
 	At      time.Time `json:"at"`
 	Branch  string    `json:"branch"`
@@ -45,8 +44,6 @@ func (s *projectStore) readApplied(projectID, sessionID string) (*Applied, error
 	return &applied, nil
 }
 
-// applyCheck says whether the session's commits can be applied to the main checkout's branch. It lists every blocker, so the page shows them all at once.
-// The commits it returns are newest first, as gitdeps.BranchCommits gives them.
 func (s *projectStore) applyCheck(project Project, session Session) (applyStatus, []gitdeps.BranchCommit, error) {
 	status := applyStatus{Blockers: []string{}}
 	block := func(format string, values ...any) {

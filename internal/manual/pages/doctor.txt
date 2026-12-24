@@ -2,7 +2,7 @@ Checks that this machine can run stile. Read-only: it needs no repo and no
 daemon, and takes no arguments or flags.
 
 output, one line per check, level first:
-  ok    git 2.43.0 (need 2.38+ for merge-tree --write-tree)
+  ok    git version 2.43.0 (need 2.38+ for merge-tree --write-tree)
   ok    inside git repo /home/me/myapp
   info  not inside a git repo (stile init needs one; stile open then shows every project)
   FAIL  git: <why>        (git is missing, unreadable, or older than 2.38)

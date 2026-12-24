@@ -50,7 +50,6 @@
   margin-inline-start: auto;
 }
 
-/* Once Apply is ready Start review steps down to secondary, and its key cap follows the plain button colours. */
 .start-review.secondary kbd {
   color: var(--muted);
   border-color: var(--line-strong);
@@ -152,7 +151,6 @@
   color: var(--muted);
 }
 
-/* The process map: each hunk of the subtask, in the agent's order, with what it does. */
 .process {
   inline-size: 100%;
   table-layout: fixed;
@@ -274,7 +272,6 @@
   }
 }
 
-/* Apply: the last step, set apart from the subtasks; its blockers are a plain list, its button the one filled action once ready. */
 .apply {
   display: grid;
   gap: 0.6rem;

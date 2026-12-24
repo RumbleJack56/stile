@@ -19,8 +19,7 @@ import { useRefresh } from "./useRefresh";
 
 const nearHunks = 2;
 const confirmAcceptMs = 4000;
-// The move announces the new hunk in the same frame, so the warning has to follow it.
-const warnAfterMoveMs = 400;
+const afterMoveAnnouncementMs = 400;
 
 function ModeSwitch({ mode, onChange }: { mode: ReviewMode; onChange: (mode: ReviewMode) => void }) {
   const binding = useBindings()("step");
@@ -98,7 +97,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
     moveFile(direction);
     if (!hunk || selected === UNCOMMITTED || walkRef.current?.hunk === before) return;
     const left = hunks.filter((other) => other.file === hunk.file && !other.accepted).length;
-    if (left > 0) setTimeout(() => toast(`${plural(left, "hunk")} in ${fileName(hunk.file)} not accepted yet`), warnAfterMoveMs);
+    if (left > 0) setTimeout(() => toast(`${plural(left, "hunk")} in ${fileName(hunk.file)} not accepted yet`), afterMoveAnnouncementMs);
   }
 
   async function toggleAccepted(index: number) {

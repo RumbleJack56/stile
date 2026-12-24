@@ -35,6 +35,7 @@ stile review [--json] [--review <n>]
       c<id>  <file>:<line>  <where>  hunk <hunk id>
           <+, - or space> <the line the comment is about>
         <the comment>
+      answer each comment: stile review reply --comment <id> ...
       when you are done: stile review done --review <n> --summary "..."
     <file>:<line> is "<file> (whole hunk)" for a comment on a whole hunk and
     "<file>:<line> (before the change)" for a comment on a removed line.
@@ -104,6 +105,7 @@ examples:
       - line 3
     Use a named constant here.
 
+  answer each comment: stile review reply --comment <id> --status addressed|wont_do --text "<what you did, or why not>"
   when you are done: stile review done --review 1 --summary "<what you changed and why>"
   $ stile review done --summary "Replaced the literals with named constants in a.txt and b.txt"
   review:  1

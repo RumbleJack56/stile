@@ -38,12 +38,12 @@
 
 Agents write code faster than you can read it. Big diffs get skimmed, steering an agent mid-task is costly, and the corrections you make are lost. Stile makes the review the easy part.
 
-- **Small pieces.** Every commit is cut into small hunks, split at 40 lines. You read one at a time, or step through a hunk change by change.
+- **Small pieces.** Every commit is cut into small hunks, and one over 40 lines is split between its changes. You read one at a time, or step through a hunk change by change.
 - **Explained.** The agent says why each hunk exists and which alternative it rejected, and puts the hunks in the order that is easiest to follow.
 - **Safe.** The agent works in its own git worktree on a shadow branch, `stile/<session>`. Your checkout and your branch are never touched.
 - **Like a pull request.** Comment on a hunk or a line, send one review, and the agent fixes forward in new commits. Stile pins the exact code you reviewed.
 - **Live.** The page updates as the agent commits or edits. Uncommitted changes are readable too.
-- **Local and keyboard-first.** One Go binary with the UI inside. No account, no cloud. Light and dark, every key rebindable.
+- **Local and keyboard-first.** One Go binary with the UI inside. No account, no cloud. Light and dark, rebindable keys.
 
 Stile is not an agent, a harness or a chat UI. It works with the agent you already use, through a small CLI and a skill.
 
@@ -98,7 +98,7 @@ flowchart LR
 
 ## Keyboard
 
-Lowercase acts on the smallest unit, the capital on the next larger one. Press `Ctrl` `/` in the app for the full list, and rebind any key in Settings.
+Lowercase acts on the smallest unit, the capital on the next larger one. Press `Ctrl` `/` in the app for the full list, and rebind any key in Settings except `Enter`, `Esc` and the `Ctrl` chords.
 
 | Key | Does | Key | Does |
 |---|---|---|---|
@@ -152,7 +152,8 @@ rules:
     `stile review` and address it before any other work. Check again after each
     commit and its explanations.
   - Edit and commit only inside the session's "worktree", on its "branch", with
-    plain git. Stile has no commit, plan or apply command yet.
+    plain git. There is no commit or plan command, and Apply is the human's
+    button on the page, not a command.
   - After each commit, explain it: `stile hunks` lists its hunks and ids, then
     `stile annotate` gives every hunk a why.
   - Never switch, reset, rebase or delete the shadow branch, never push, never
@@ -183,7 +184,7 @@ Not until you press Apply. The agent commits to `stile/<session>` in a separate 
 <details>
 <summary><b>What does it put in my repo, and where does it keep its data?</b></summary>
 
-In the repo: `stile.toml`, the skill at `.claude/skills/stile-protocol`, and a random project id in `.git/config`. Everything else lives outside it, in `$XDG_DATA_HOME/stile` (sessions, worktrees, comments) and `$XDG_STATE_HOME/stile` (the daemon's pid and log). Review rounds are pinned as refs under `refs/stile/` so the code you reviewed is never lost.
+In the repo: `stile.toml`, the skill at `.claude/skills/stile-protocol`, a random project id in `.git/config`, and each session's shadow branch and review rounds, pinned as refs under `refs/stile/` so the code you reviewed is never lost. Everything else lives outside it, in `$XDG_DATA_HOME/stile` (sessions, worktrees, comments) and `$XDG_STATE_HOME/stile` (the daemon's pid and log).
 </details>
 
 <details>

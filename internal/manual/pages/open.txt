@@ -5,10 +5,10 @@ HUMAN ONLY. It launches a browser on the human's machine, so an agent must
 never run it. When the human needs it, tell them to run `stile open` themselves.
 
 On the page the human creates a session by typing a title. Stile makes the
-shadow branch and the worktree and shows the worktree path to start you in.
+shadow branch and the worktree and shows the command that starts you in it.
 
---resume opens the project's earlier sessions instead, newest first, so the
-human can pick one up again.
+--resume opens the project's earlier sessions instead, most recently active
+first, so the human can pick one up again.
 
 Outside a git repo it opens the Projects page instead: every registered project,
 most recently active first, with its folder, its sessions and any agent that is

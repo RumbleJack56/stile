@@ -81,7 +81,6 @@ function greeting(hour: number): string {
   return "Good evening.";
 }
 
-// One of these is picked each time the page opens: one greets by the time of day, the rest are warm, two are for fun.
 const welcomes: (() => string)[] = [
   () => greeting(new Date().getHours()),
   () => "Welcome back. Good to see you.",

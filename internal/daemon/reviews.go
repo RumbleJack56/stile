@@ -48,7 +48,6 @@ type Comment struct {
 	Reply     *Reply    `json:"reply,omitempty"`
 }
 
-// Reply is the agent's answer to one comment of a submitted review.
 type Reply struct {
 	Status string    `json:"status"`
 	Text   string    `json:"text"`
@@ -394,7 +393,6 @@ func (s *projectStore) submitReview(project Project, session Session) (Review, e
 	return review, nil
 }
 
-// replyToComment saves the agent's answer to a comment of a submitted, still open review. An addressed reply without a commit names the branch's newest commit.
 func (s *projectStore) replyToComment(project Project, session Session, id string, request replyRequest) (Comment, error) {
 	s.sessionMu.Lock()
 	defer s.sessionMu.Unlock()

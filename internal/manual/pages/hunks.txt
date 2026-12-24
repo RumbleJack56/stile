@@ -19,12 +19,13 @@ output, text:
     change             +<added> -<removed>
     why                yes or no
     order              the order number you gave it, or - when none
+    accepted           yes or no: whether the human accepted it
     first changed line the first added line (or removed line), cut at 60 chars
 
 output, --json:
   {"commit":{"id","subject"},"hunks":[{"id","file","old_start","old_count",
   "new_start","new_count","added","removed","size","oversized","preview",
-  "why","alt_rejected","order"}]}
+  "accepted","why","alt_rejected","order"}]}
   Hunks come in display order: by order number, then the rest in git's order.
   "why" and "alt_rejected" are "" and "order" is 0 when not set. "oversized"
   means one unbroken change over 40 lines.
@@ -38,9 +39,9 @@ example:
   commit:  cf42549 Change alpha and beta in several places
   hunks:   2, 2 without a why
 
-  id        where             change  why  order  first changed line
-  3fa9c1d2  src/alpha.txt:3   +1 -1   no   -      alpha line 3 changed
-  b81e07a4  src/beta.txt:5    +1 -1   no   -      beta line 5 changed
+  id        where            change  why  order  accepted  first changed line
+  3fa9c1d2  src/alpha.txt:3  +1 -1   no   -      no        alpha line 3 changed
+  b81e07a4  src/beta.txt:5   +1 -1   no   -      no        beta line 5 changed
 
 It exits 1 and prints one line on stderr when:
   - the commit is not a commit of this session's branch since its base. This is
