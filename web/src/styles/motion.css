@@ -2,12 +2,6 @@
   animation-duration: 0.16s;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  html {
-    scroll-behavior: smooth;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),
@@ -21,10 +15,6 @@
     transition: none !important;
     animation: none !important;
   }
-}
-
-:root[data-motion="reduced"] {
-  scroll-behavior: auto;
 }
 
 :root[data-motion="reduced"] *,

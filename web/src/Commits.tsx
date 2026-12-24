@@ -1,10 +1,11 @@
-import { Link, useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { RefObject } from "react";
 import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce } from "./Announcer";
 import { useShortcuts } from "./keys";
 import { useBindings } from "./keymap";
 import { usePaletteItems } from "./palette";
+import { commitIn } from "./steps";
 
 export function SizeCounts({ added, removed }: { added: number; removed: number }) {
   return (
@@ -26,16 +27,21 @@ export function showsUncommitted({ uncommitted, selected }: SessionDetail): bool
 export function useCommitMoves(projectId: string, session: SessionDetail, nav: RefObject<HTMLElement | null>) {
   const { uncommitted, commits, selected } = session;
   const navigate = useNavigate();
+  const router = useRouter();
   const binding = useBindings();
   const oldestFirst = [...commits.map((commit) => commit.id).reverse(), ...(showsUncommitted(session) ? [UNCOMMITTED] : [])];
-  const position = oldestFirst.indexOf(selected);
 
   function selectCommit(commit: string) {
     return navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id }, search: { commit }, resetScroll: false, viewTransition: false });
   }
 
+  function requestedPosition(): number {
+    const commit = commitIn(router.state.location);
+    return oldestFirst.indexOf(commit && oldestFirst.includes(commit) ? commit : selected);
+  }
+
   async function showAt(next: number, direction: 1 | -1) {
-    if (next < 0 || next >= oldestFirst.length || next === position) {
+    if (next < 0 || next >= oldestFirst.length || next === requestedPosition()) {
       announce(direction > 0 ? "Already at the latest changes" : "Already at the oldest commit");
       return;
     }
@@ -51,8 +57,8 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
   }
 
   useShortcuts([
-    { id: "commit-previous", run: () => showAt(position - 1, -1) },
-    { id: "commit-next", run: () => showAt(position + 1, 1) },
+    { id: "commit-previous", run: () => showAt(requestedPosition() - 1, -1) },
+    { id: "commit-next", run: () => showAt(requestedPosition() + 1, 1) },
     { id: "commit-first", run: () => showAt(0, -1) },
     { id: "commit-last", run: () => showAt(oldestFirst.length - 1, 1) },
     ...(uncommitted.error ? [] : [{ id: "go-uncommitted" as const, run: () => selectCommit(UNCOMMITTED) }]),
