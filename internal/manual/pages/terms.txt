@@ -6,20 +6,22 @@ Available now:
 - **Session**: one task, with a title the human types in the web UI. It has one worktree and one shadow branch.
 - **Brief**: what the human asked for in this session and why, one to three sentences in your words, saved with `stile brief`. The page shows it under the session title. Each commit's body carries the why of that one step; the brief ties the commits together.
 - **Shadow branch**: `stile/<session id>`, the branch you commit on. The human's real branch changes only on Apply.
+- **Subtask**: what the page calls one of your commits on the shadow branch, numbered from the oldest.
 - **Worktree**: a separate checkout of the shadow branch. It is the only place you edit.
 - **Base commit** (`base_commit`): the commit the shadow branch started from, which is HEAD of the human's checkout when the session was created. `stile base set` moves it.
 - **Git hunk**: one hunk of raw `git diff` output.
-- **Hunk**: one reviewable unit of change in one file, built by Stile from a commit on the shadow branch (or from the uncommitted changes), never written by you, and shown to the human on the session page. Git hunks in the same file within 8 lines are grouped, a group over 40 lines is split, and a single git hunk over the limit is flagged **oversized**. A commit over about 250 changed lines is flagged **large**. Each hunk has an id (8 hex characters made from the file and the changed lines), listed by `stile hunks`.
+- **Hunk**: one reviewable unit of change in one file, built by Stile from a commit on the shadow branch (or from the uncommitted changes), never written by you, and shown to the human on the session page. Git hunks in the same file within 8 lines are grouped, a group over 40 lines is split, and one unbroken change over the limit is flagged **oversized**. A commit over about 250 changed lines is flagged **large**. Each hunk has an id (8 hex characters made from the file and the changed lines), listed by `stile hunks`.
 - **Why, alternative rejected (`alt_rejected`), order**: your explanation of a hunk (the reason for the change, not a description of the code), the real alternative you rejected where one existed, and a number that says in which order the human should read the hunks. You save them with `stile annotate`. The page shows them next to the hunk and flags hunks without a why.
 - **Comment**: a direction from the human, written on the session page on a whole hunk or on one line. Every comment applies to the whole diff, not only where it was written. A draft comment is the human's own until they submit.
 - **Review** (also **round**): the human's drafted comments and optional overall note, submitted once with "Submit for revision" and numbered 1, 2, 3 per session. A review is pending until you close it with `stile review done`. At each submit Stile pins the code the human saw, including any uncommitted changes, as a git ref, so the human can come back to it later. Work forward only: a review never asks you to rewrite earlier commits.
-- **Working, idle**: the state of the agent in a session, shown live on the human's page. `stile work start` sets working, `stile work done` sets idle. A session that is working but has been silent for 15 minutes is shown as possibly stopped.
+- **Reply**: your answer to one comment, `addressed` or `wont_do`, saved with `stile review reply` while its review is open. The human reads it under the comment.
+- **Accept**: the human marks a hunk accepted, and `stile hunks` shows it. A hunk you change is a new hunk and needs accepting again. You cannot accept hunks.
+- **Apply**: copying the session's commits onto the branch the human's checkout is on, once every hunk is accepted. Only the human does this, with a button on the session page.
+- **Working, idle**: the state of the agent in a session, shown live on the human's page. `stile work start` sets working, `stile work done` sets idle. A session that is working but has been silent for 15 minutes is shown as quiet.
 - **Step**: the smallest change block inside a hunk (a run of added or removed lines, runs at most 2 lines apart merged). The human moves through steps forward and backward with `j` and `k` (after pressing `s`), and the page shows the code with the steps so far applied. You have no command for steps.
 
 Not available yet. If the human asks for one of these, say Stile cannot do it yet. Never invent a command for it:
 
-- **Plan, subtask**: the plan is a tree of subtasks. Each subtask is one commit on the shadow branch.
-- **Reply, resolve, accept**: answering a comment, marking it resolved, and marking a hunk accepted. You cannot do any of them yet. Say what you changed in the `stile review done` summary instead.
-- **Turn, queue**: a turn is one agent invocation. The queue is the ordered list of actions Stile returns for it, and you end your turn when it is empty or says `await_human`.
-- **Check**: a command from `stile.toml` run in the worktree after each subtask commit.
-- **Apply**: moving approved subtasks from the shadow branch onto the human's real branch. Only the human does this, with a button in the web UI.
+- **Plan**: a list of the steps you intend, stored and shown by Stile.
+- **Check**: a command from `stile.toml` run by Stile in the worktree after each commit.
+- **Resolve**: the human answering your reply or marking a comment resolved.

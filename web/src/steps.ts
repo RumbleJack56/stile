@@ -71,8 +71,6 @@ function bringIntoView(index: number) {
   });
 }
 
-// The review always has a current hunk. In hunk mode j and k move a hunk at a time; in step mode they walk the
-// change groups inside the hunk (rowInStep) and cross into the next hunk at its end.
 export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], selected: string) {
   const router = useRouter();
   const navigate = useNavigate();
@@ -126,8 +124,6 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     else moveHunk(direction);
   }
 
-  // A step or hunk taller than the window is read by scrolling it first; only when its far edge is on screen
-  // does j go on to the next one, and k to the previous. Returns true when it scrolled instead of moving.
   function scrollIfUnread(direction: 1 | -1): boolean {
     const at = walkRef.current;
     const element = at ? hunkElement(at.hunk) : null;

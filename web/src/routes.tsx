@@ -64,7 +64,6 @@ const sessionRoute = createRoute({
     ...parseStepSearch(search),
   }),
   loaderDeps: ({ search }) => ({ commit: search.commit }),
-  // Without a commit the page is the session overview, which also needs every subtask's hunks; with one it is the review.
   loader: async ({ params, deps }) => {
     const [session, overview] = await Promise.all([
       fetchSession(params.projectId, params.sessionId, deps.commit),

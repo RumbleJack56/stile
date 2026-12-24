@@ -8,8 +8,8 @@ how to use it:
   - Last thing in every turn, after your final commit, `stile hunks` and
     `stile annotate`, run `stile work done`.
   - Every other stile command you run while working counts as a sign of life. If
-    nothing is heard from you for 15 minutes the page says the agent may have
-    stopped, so run `stile work start` again when you pick the task back up.
+    nothing is heard from you for 15 minutes the page says "Agent quiet for a
+    while", so run `stile work start` again when you pick the task back up.
 
 stile work start [--note <text>] [--json]
   Marks the session as working.

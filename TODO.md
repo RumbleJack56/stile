@@ -10,9 +10,9 @@ Groups A to I are approved. Each slice is one pull request, stacked on the one b
 
 - [x] Move the PRD to `docs/PRD.md`, write `docs/ROADMAP.md`, rewrite this file, move old findings and designs into `docs/`.
 - [x] Delete the merged `worktree-agent-*` branches and their worktrees. Ignore `.claude/worktrees/` and `web/.taste-skill/`.
-- [ ] **A1 (S). Trim the PRD.** Replace staleness, restack, revisions, threads, directives, the queue and the MCP-style capability table with one "Dropped" list. Replace its milestones with a link to the roadmap.
-- [ ] **A2 (S). Correct old statements.** `handoff.md` (Apply "not built", port `127.0.0.1:0`, breadcrumbs), `overview.txt` ("no apply command yet"), `status.txt` (no `brief` in the JSON).
-- [ ] **A3 (S). Remove code comments.** The rule is none, and there are about 30 comment lines. Rename where a comment carried the meaning.
+- [x] **A1 (S). Trim the PRD.** Replace staleness, restack, revisions, threads, directives, the queue and the MCP-style capability table with one "Dropped" list. Replace its milestones with a link to the roadmap.
+- [x] **A2 (S). Correct old statements.** `handoff.md` (Apply "not built", port `127.0.0.1:0`, breadcrumbs), `overview.txt` ("no apply command yet"), `status.txt` (no `brief` in the JSON).
+- [x] **A3 (S). Remove code comments.** The rule is none, and there are about 30 comment lines. Rename where a comment carried the meaning.
 
 Then run `make install`: the installed `stile` is older than the last fixes.
 

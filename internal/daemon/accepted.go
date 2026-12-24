@@ -21,7 +21,6 @@ type acceptedList struct {
 	Accepted []string `json:"accepted"`
 }
 
-// readAccepted returns the ids of the hunks the human accepted. A reworked hunk gets a new id, so it drops out by itself.
 func (s *projectStore) readAccepted(projectID, sessionID string) (map[string]bool, error) {
 	dir, err := s.sessionDir(projectID, sessionID)
 	if err != nil {

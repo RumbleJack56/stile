@@ -104,7 +104,6 @@ function ProcessMap({ hunks, projectId, sessionId, commitId }: { hunks: Overview
   );
 }
 
-// Accepts hunks, then puts focus on a stable element: the button that was pressed disappears once nothing is left to accept.
 function useAcceptHunks(projectId: string, sessionId: string) {
   const router = useRouter();
   return async (ids: string[], done: string, focusAfter: () => HTMLElement | null) => {
@@ -190,7 +189,6 @@ function ApplyError({ message }: { message: string }) {
   );
 }
 
-// The last step of a session: copy its commits onto the human's branch, once nothing blocks it.
 function ApplySection({ apply, projectId, sessionId }: { apply: ApplyStatus; projectId: string; sessionId: string }) {
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
@@ -266,7 +264,6 @@ function ApplySection({ apply, projectId, sessionId }: { apply: ApplyStatus; pro
   );
 }
 
-// The whole session as Markdown: the objective, then each subtask with its description and its hunks in the agent's order.
 export function processMarkdown(session: SessionDetail, overview: SessionOverview): string {
   const oldestFirst = [...overview.commits].reverse();
   const lines = [`# ${session.title}`, ""];

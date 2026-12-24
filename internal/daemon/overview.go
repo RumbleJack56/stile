@@ -7,7 +7,6 @@ import (
 	"stile/internal/ledger"
 )
 
-// overviewHunk is a hunk without its lines: enough to list it on the session overview.
 type overviewHunk struct {
 	ID        string `json:"id"`
 	File      string `json:"file"`
