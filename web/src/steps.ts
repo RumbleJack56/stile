@@ -71,32 +71,47 @@ function bringIntoView(index: number) {
   });
 }
 
-export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], selected: string) {
+export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], selected: string, replaced?: string) {
   const router = useRouter();
   const navigate = useNavigate();
   const counts = useMemo(() => hunks.map((hunk) => deriveSteps(hunk.lines).count), [hunks]);
   const [mode, setMode] = usePref<ReviewMode>(reviewModeKey, "hunks");
   const [walk, setWalk] = useState<Walk | null>(() => restoreWalk(router.state.location.search as StepSearch, counts));
   const walkRef = useRef(walk);
+  const unseen = useRef<string | undefined>(undefined);
   const current = clampWalk(walk, counts);
 
   useEffect(() => {
+    if (replaced) return;
     const restored = restoreWalk(router.state.location.search as StepSearch, counts);
     walkRef.current = restored;
     setWalk(restored);
   }, [selected]);
 
-  function goTo(next: Walk, inMode: ReviewMode = mode) {
+  function place(next: Walk, inMode: ReviewMode = mode) {
     walkRef.current = next;
     setWalk(next);
     navigate({
       to: "/p/$projectId/s/$sessionId",
       params: { projectId, sessionId },
-      search: (previous) => ({ ...previous, hunk: next.hunk + 1, step: inMode === "steps" ? next.step : undefined }),
+      search: (previous) => ({ ...previous, ...(replaced && { commit: selected }), hunk: next.hunk + 1, step: inMode === "steps" ? next.step : undefined }),
       replace: true,
       resetScroll: false,
       viewTransition: false,
     });
+  }
+
+  function follow(before: Hunk[], commented?: string) {
+    const read = before[walkRef.current?.hunk ?? 0];
+    const same = hunks.findIndex((hunk) => hunk.id === read?.id);
+    const box = hunks.findIndex((hunk) => hunk.id === commented);
+    const hunk = [same, box, hunks.findIndex(({ file }) => file === read?.file), 0].find((index) => index !== -1)!;
+    unseen.current = same === -1 || (commented && box === -1) ? hunks[hunk]?.id : undefined;
+    place({ hunk, step: same === -1 ? 1 : (walkRef.current?.step ?? 1) });
+  }
+
+  function goTo(next: Walk, inMode: ReviewMode = mode) {
+    place(next, inMode);
     bringIntoView(next.hunk);
     announce(inMode === "steps" ? `Step ${next.step} of ${counts[next.hunk]}, hunk ${next.hunk + 1} of ${hunks.length}` : `Hunk ${next.hunk + 1} of ${hunks.length}`);
   }
@@ -183,5 +198,5 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     announce(next === "steps" ? "Step mode: j and k walk each change inside a hunk" : "Hunk mode: j and k move a hunk at a time");
   }
 
-  return { walkRef, counts, current, mode, stepping: mode === "steps", move, moveFile, jumpToHunk, switchMode };
+  return { walkRef, unseen, follow, counts, current, mode, stepping: mode === "steps", move, moveFile, jumpToHunk, switchMode };
 }

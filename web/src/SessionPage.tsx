@@ -47,11 +47,13 @@ export function SessionPage({
   project,
   session,
   overview,
+  replaced,
   sessionId,
 }: {
   project: Project;
   session: SessionDetail | null;
   overview: SessionOverview | null;
+  replaced?: string;
   sessionId: string;
 }) {
   useWatchedSession(project.id, session?.id);
@@ -88,12 +90,12 @@ export function SessionPage({
           </div>
           <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} compact={started && !overview} />
         </header>
-        {!started ? (
+        {!started && overview ? (
           <GetStarted worktree={session.worktree} />
         ) : overview ? (
           <Overview session={session} overview={overview} projectId={project.id} />
         ) : (
-          <Review session={session} projectId={project.id} />
+          <Review key={session.id} session={session} projectId={project.id} replaced={replaced} />
         )}
       </section>
     </Page>

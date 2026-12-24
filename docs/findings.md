@@ -60,3 +60,11 @@ Run: HEAD build, a fresh Go repo (`shop`, about 1,000 lines), four sessions star
 16. **Scope.** The large-feature agent fixed `Round` unasked (and it conflicted with the dedicated session); the SKU agent found SKUs already existed and renumbered all 40 without asking. The skill should say: if the request looks already done, or the fix touches shared behaviour outside the ask, stop and ask in chat. Review comments caught both, but they should not have needed to.
 17. **Cross-session overlap is invisible.** Two sessions touching `Round`, `orders.go`, `invoice.go` only collide at Apply. Show, on a session, other sessions' changed files that overlap (`apply.go` already knows the files a session touches).
 18. **Good, keep:** agents annotate every hunk with a why and a rejected alternative, close reviews with replies, report what they could not verify, and said plainly when a revert commit leaves tests red. The "main moved" notice on the Apply panel was accurate.
+
+## Mock test, 2026-12-25
+
+One agent session (Haiku) built four features in a scratch project, one browser session (Sonnet) reviewed them as a first-time user, on version C2. The whole loop worked: 15 changes reviewed, 3 comments, all fixed, 9 commits applied. The agent was never told about Stile and followed the skill both times.
+
+- The page does not say what comes next after a review, what is new after the answer, or where Apply is: U1 and U2.
+- `j` can scroll instead of moving, fast presses get lost, and a fourth or fifth hunk can be hidden without a notice: C4.
+- `stile annotate --stdin` with a heredoc was refused by Claude Code's own command check, so the agent used one call per hunk. `stile annotate` also failed twice for want of `--commit` after a newer commit. One reply named the wrong commit: I2.

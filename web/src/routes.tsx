@@ -1,5 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
-import { fetchOverview, fetchProject, fetchProjects, fetchSession, fetchSessions } from "./api";
+import { fetchOverview, fetchProject, fetchProjects, fetchSession, fetchSessions, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
 import { ErrorView, NotFound, Pending } from "./Fallbacks";
 import { Home } from "./Home";
 import { NewSession } from "./NewSession";
@@ -9,6 +9,7 @@ import { Sessions } from "./Sessions";
 import { Settings } from "./Settings";
 import { parseStepSearch, StepSearch } from "./steps";
 import { ProjectLayout, Shell } from "./Shell";
+import { replacementFor } from "./subtasks";
 
 const rootRoute = createRootRoute({ component: Shell });
 
@@ -56,6 +57,21 @@ const settingsRoute = createRoute({
   },
 });
 
+type Reviewed = { session: SessionDetail | null; replaced?: string };
+
+async function fetchReviewed(projectId: string, sessionId: string, commit?: string, shown?: Reviewed): Promise<Reviewed> {
+  if (shown?.replaced && shown.session?.selected === commit) return { session: shown.session };
+  try {
+    return { session: await fetchSession(projectId, sessionId, commit) };
+  } catch (failure) {
+    if (!commit || !shown?.session?.commits.some(({ id }) => id === commit)) throw failure;
+    const session = await fetchSession(projectId, sessionId);
+    if (!session || session.commits.some(({ id }) => id === commit)) throw failure;
+    const next = replacementFor(commit, shown.session.commits, session.commits);
+    return { ...(await fetchReviewed(projectId, sessionId, next?.id ?? UNCOMMITTED, { session })), replaced: commit };
+  }
+}
+
 const sessionRoute = createRoute({
   getParentRoute: () => projectRoute,
   path: "s/$sessionId",
@@ -64,17 +80,18 @@ const sessionRoute = createRoute({
     ...parseStepSearch(search),
   }),
   loaderDeps: ({ search }) => ({ commit: search.commit }),
-  loader: async ({ params, deps }) => {
-    const [session, overview] = await Promise.all([
-      fetchSession(params.projectId, params.sessionId, deps.commit),
-      deps.commit ? null : fetchOverview(params.projectId, params.sessionId),
+  loader: async ({ params: { projectId, sessionId }, deps }): Promise<Reviewed & { overview: SessionOverview | null }> => {
+    const shown = router.state.matches.find((match) => match.routeId === sessionRoute.id && match.params.projectId === projectId && match.params.sessionId === sessionId);
+    const [reviewed, overview] = await Promise.all([
+      fetchReviewed(projectId, sessionId, deps.commit, shown?.loaderData as Reviewed | undefined),
+      deps.commit ? null : fetchOverview(projectId, sessionId),
     ]);
-    return { session, overview };
+    return { ...reviewed, overview };
   },
   component: function SessionView() {
     const { sessionId } = sessionRoute.useParams();
-    const { session, overview } = sessionRoute.useLoaderData();
-    return <SessionPage project={projectRoute.useLoaderData().project} session={session} overview={overview} sessionId={sessionId} />;
+    const { session, overview, replaced } = sessionRoute.useLoaderData();
+    return <SessionPage project={projectRoute.useLoaderData().project} session={session} overview={overview} replaced={replaced} sessionId={sessionId} />;
   },
 });
 
