@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 )
 
 const (
@@ -244,6 +245,20 @@ func LinguistGenerated(repoRoot, commit string, paths []string) (map[string]stri
 		values[fields[index]] = fields[index+2]
 	}
 	return values, nil
+}
+
+func RefExists(repoRoot, ref string) bool {
+	_, err := quick.run(repoRoot, "show-ref", "--verify", "--quiet", ref)
+	return err == nil
+}
+
+func CommitTime(repoRoot, ref string) (time.Time, error) {
+	output, err := quick.run(repoRoot, "show", "--no-patch", "--no-show-signature", "--format=%ct", ref)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("reading the time of %s: %w", ref, err)
+	}
+	seconds, err := strconv.ParseInt(strings.TrimSpace(output), 10, 64)
+	return time.Unix(seconds, 0), err
 }
 
 func TreeID(repoRoot, rev string) (string, error) {

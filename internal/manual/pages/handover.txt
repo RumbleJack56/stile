@@ -1,6 +1,6 @@
 Prints what the agent before you left in this session, and what to do first. It
-changes nothing. Run it when `stile status` shows "unfinished", before
-`stile work start`, which replaces the last note with yours.
+changes nothing in the worktree. Run it when `stile status` shows "unfinished",
+before `stile work start`, which replaces the last note with yours.
 
 flags:
   --json   print JSON instead of text
@@ -9,16 +9,21 @@ output, text (a part with nothing in it is left out):
   title, brief, branch, worktree, base
   agent:    idle, working or stopped, and when it was last heard
   note:     the last note, usually "now: ...; next: ..."
+  chat log: the stopped Claude Code chat's file, when it is found. Stile never
+            reads it
+  last stile calls: the last 5 in this session, without status and handover
   commits, oldest first: <short sha> <subject>, the body, and its hunks
             without a why: <id> <place>
   open reviews: the number, and how many comments have no answer
-  uncommitted files, with the two status letters of `git status --porcelain`
+  uncommitted files, with the two status letters of `git status --porcelain`,
+            and the ref that keeps a stopped agent's files as you found them
   leftover git lock: <path of index.lock>
   half done in git: a merge, rebase, cherry-pick, revert, am or bisect
   do this first: a numbered list, made from what was found
 
 output, --json:
-  {"session":{...},"activity":{...},
+  {"session":{...},"activity":{...},"chat_log":"<path>",
+  "calls":["<time> work start"],"snapshot":"refs/stile/<session>/crash",
   "commits":[{"id","subject","body","unexplained":[<hunk>]}],
   "reviews":[{"number","unanswered"}],"uncommitted":["?? new.txt"],
   "index_lock":"<path>","operation":"a rebase","do_first":["..."]}

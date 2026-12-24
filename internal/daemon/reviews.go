@@ -360,17 +360,8 @@ func (s *projectStore) submitReview(project Project, session Session) (Review, e
 	if err != nil {
 		return Review{}, &requestError{http.StatusConflict, "cannot save the code you reviewed: " + err.Error()}
 	}
-	tipTree, err := gitdeps.TreeID(project.Path, tip)
+	stage, err := pinTree(project.Path, sessionRef(session.ID, fmt.Sprintf("review-%d", number)), tip, snapshot, fmt.Sprintf("Stile review %d: uncommitted changes", number))
 	if err != nil {
-		return Review{}, err
-	}
-	stage := tip
-	if snapshot != tipTree {
-		if stage, err = gitdeps.CommitTree(project.Path, snapshot, tip, fmt.Sprintf("Stile review %d: uncommitted changes", number)); err != nil {
-			return Review{}, err
-		}
-	}
-	if err := gitdeps.UpdateRef(project.Path, fmt.Sprintf("refs/stile/%s/review-%d", session.ID, number), stage); err != nil {
 		return Review{}, err
 	}
 

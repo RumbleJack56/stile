@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"stile/internal/daemon"
+	"stile/internal/gitdeps"
 )
 
 const WorkUsage = "work start [--note <text>] [--json] | work done [--json]"
@@ -17,10 +19,16 @@ const (
 	workDone  = "done"
 )
 
+type stoppedAgent struct {
+	Note     string `json:"note,omitempty"`
+	ChatLog  string `json:"chat_log,omitempty"`
+	Snapshot string `json:"snapshot,omitempty"`
+}
+
 type workReport struct {
 	daemon.Activity
-	Warning     string `json:"warning,omitempty"`
-	StoppedNote string `json:"stopped_note,omitempty"`
+	Warning string        `json:"warning,omitempty"`
+	Stopped *stoppedAgent `json:"stopped,omitempty"`
 }
 
 func Work(args []string) int {
@@ -67,7 +75,10 @@ func Work(args []string) int {
 	if state == daemon.StateWorking {
 		report.Warning = otherAgentWarning(activity, agent)
 		if session.Activity.LeftByAnother(agent) {
-			report.StoppedNote = session.Activity.Note
+			report.Stopped = &stoppedAgent{Note: session.Activity.Note, ChatLog: stoppedChatLog(session.Activity)}
+			if ref := daemon.CrashRef(session.ID); gitdeps.RefExists(ws.repoRoot, ref) {
+				report.Stopped.Snapshot = ref
+			}
 		}
 	}
 	return report.print(state, *asJSON)
@@ -95,8 +106,14 @@ func (r workReport) print(requested string, asJSON bool) int {
 	if r.Warning != "" {
 		fmt.Printf("warning: %s\n", r.Warning)
 	}
-	if r.StoppedNote != "" {
-		fmt.Printf("stopped: the agent before you left this note: %s (run stile handover)\n", r.StoppedNote)
+	if r.Stopped != nil {
+		fmt.Printf("stopped: an agent ended here before you, run stile handover. Its note: %s\n", cmp.Or(r.Stopped.Note, "none"))
+		if r.Stopped.ChatLog != "" {
+			printChatLog(r.Stopped.ChatLog)
+		}
+		if r.Stopped.Snapshot != "" {
+			printSnapshot(r.Stopped.Snapshot)
+		}
 	}
 	return 0
 }

@@ -1,14 +1,45 @@
 package commands
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"io/fs"
 	"os"
+	"path/filepath"
+	"regexp"
 
 	"stile/internal/daemon"
 )
 
 const HandoverUsage = "handover [--json]"
+
+var chatIDPattern = regexp.MustCompile(`^[A-Za-z0-9][\w-]*$`)
+
+func stoppedChatLog(activity daemon.Activity) string {
+	if activity.State != daemon.StateStopped {
+		return ""
+	}
+	chat := activity.Agents[len(activity.Agents)-1].Chat
+	if !chatIDPattern.MatchString(chat) {
+		return ""
+	}
+	home, _ := os.UserHomeDir()
+	projects := filepath.Join(cmp.Or(os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(home, ".claude")), "projects")
+	logs, _ := fs.Glob(os.DirFS(projects), "*/"+chat+".jsonl")
+	if len(logs) != 1 {
+		return ""
+	}
+	return filepath.Join(projects, logs[0])
+}
+
+func printChatLog(path string) {
+	fmt.Printf("chat log: large, read only its end: tail -c 20000 '%s'\n", path)
+}
+
+func printSnapshot(ref string) {
+	fmt.Printf("snapshot: git diff HEAD %s\n", ref)
+}
 
 func Handover(args []string) int {
 	flags := newFlags("handover")
@@ -32,6 +63,7 @@ func Handover(args []string) int {
 	if err != nil {
 		return failure("handover", err)
 	}
+	handover.ChatLog = stoppedChatLog(handover.Activity)
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(handover); err != nil {
 			return failure("handover", err)
@@ -53,6 +85,15 @@ func printHandover(handover daemon.Handover) {
 	printAgentState(handover.Activity)
 	if handover.Activity.Note != "" {
 		fmt.Printf("note:     %s\n", handover.Activity.Note)
+	}
+	if handover.ChatLog != "" {
+		printChatLog(handover.ChatLog)
+	}
+	if len(handover.Calls) > 0 {
+		fmt.Println("\nlast stile calls:")
+	}
+	for _, call := range handover.Calls {
+		fmt.Printf("  %s\n", call)
 	}
 
 	if len(handover.Commits) > 0 {
@@ -83,6 +124,9 @@ func printHandover(handover daemon.Handover) {
 	}
 	for _, file := range handover.Uncommitted {
 		fmt.Printf("  %s\n", file)
+	}
+	if handover.Snapshot != "" {
+		printSnapshot(handover.Snapshot)
 	}
 
 	if handover.IndexLock != "" {

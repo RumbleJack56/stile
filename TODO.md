@@ -61,7 +61,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
   - When the agent has stopped, the page says so and shows two commands to copy: continue that exact chat, or start fresh from the handover. It says that continuing an old chat re-reads all of it and may cost more tokens. Stile never runs the agent.
   - Files: new `handover.go`, `status.go`, `client.go`, `workspace.go`, `GetStarted.tsx`, `SKILL.md`, manual pages.
   - *Done when:* an agent killed after a commit is replaced, and the new one explains the missing hunks and deals with leftover files unprompted.
-- [ ] **D4 (M). Crash context.** Nothing may depend on the dead agent's last words.
+- [x] **D4 (M). Crash context.** Nothing may depend on the dead agent's last words.
   - The handover names the dead agent's chat log and says to read only its end. Stile never copies or parses it.
   - Before a new agent takes over, uncommitted files are pinned under `refs/stile/<session>/`. The handover marks them as possibly half-written: read the diff and run the tests before building on it.
   - Each `stile` call is logged with its time.
