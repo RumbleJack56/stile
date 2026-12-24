@@ -402,7 +402,7 @@ Installing and the first run are in the [README](../README.md).
 
 ### 10.3 Security
 
-The daemon binds `127.0.0.1` and has no authentication, so any program on the machine can call it. Requests with a body must be `application/json`, which stops a web page from posting with a simple cross-origin request. Project and session ids are checked before they become paths. **v1 (G3):** the Host and Origin headers are checked too. After v1, setup and check commands run only after you approve them (R5.3).
+The daemon binds `127.0.0.1` and has no authentication, so any program on the machine can call it. Requests with a body must be `application/json`, which stops a web page from posting with a simple cross-origin request. Project and session ids are checked before they become paths. Every request must name `127.0.0.1` or `localhost` as its Host, which stops DNS rebinding, and a request that another site's page makes (`Sec-Fetch-Site`) is refused unless it opens Stile as a page of its own, which stops framing. After v1, setup and check commands run only after you approve them (R5.3).
 
 ### 10.4 Risks
 
