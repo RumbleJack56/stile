@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"path/filepath"
@@ -23,12 +25,13 @@ type Applied struct {
 }
 
 type applyStatus struct {
-	Branch   string   `json:"branch"`
-	Moved    bool     `json:"moved"`
-	Commits  int      `json:"commits"`
-	Ready    bool     `json:"ready"`
-	Blockers []string `json:"blockers"`
-	Applied  *Applied `json:"applied"`
+	Branch     string           `json:"branch"`
+	Moved      bool             `json:"moved"`
+	Commits    int              `json:"commits"`
+	Ready      bool             `json:"ready"`
+	Blockers   []string         `json:"blockers"`
+	Applied    *Applied         `json:"applied"`
+	Prediction *mergePrediction `json:"prediction,omitempty"`
 }
 
 func (s *projectStore) readApplied(projectID, sessionID string) (*Applied, error) {
@@ -188,7 +191,7 @@ func (s *projectStore) apply(project Project, session Session) (Applied, error) 
 		oldestFirst[len(commits)-1-index] = commit.ID
 	}
 	if err := gitdeps.CherryPick(project.Path, before, oldestFirst); err != nil {
-		return Applied{}, &requestError{http.StatusConflict, fmt.Sprintf("the commits could not be applied to %s: %v", status.Branch, err)}
+		return Applied{}, err
 	}
 	created, err := gitdeps.RevList(project.Path, before, "HEAD")
 	if err != nil {
@@ -215,6 +218,13 @@ func (s *projectStore) handleApply(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	applied, err := s.apply(project, session)
+	var failure *gitdeps.PickFailure
+	if errors.As(err, &failure) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(failure)
+		return
+	}
 	if err != nil {
 		writeFailure(w, err, "apply the session")
 		return

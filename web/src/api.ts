@@ -175,6 +175,24 @@ export type ApplyStatus = {
   ready: boolean;
   blockers: string[];
   applied: Applied | null;
+  prediction?: ApplyPrediction;
+};
+
+export type ApplyPrediction = {
+  already_on_branch: number;
+  conflicted: boolean;
+  conflicts: ApplyConflict[];
+};
+
+export type ApplyConflict = {
+  file: string;
+  session: Commit[];
+  branch: Commit[];
+};
+
+type ApplyFailure = {
+  error: string;
+  git_output: string;
 };
 
 export type SessionOverview = {
@@ -265,6 +283,10 @@ function sessionPath(projectId: string, sessionId: string): string {
 async function write(path: string, method: string, body?: unknown): Promise<void> {
   const response = await daemon(path, { method, headers: { "Content-Type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
   if (!response.ok) {
+    if (response.headers.get("Content-Type") === "application/json") {
+      const failure: ApplyFailure = await response.json();
+      throw new Error(failure.error, { cause: failure.git_output });
+    }
     throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);
   }
 }

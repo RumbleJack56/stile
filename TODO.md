@@ -79,7 +79,7 @@ Details, and what must not get lost: `docs/design-page.md`.
 
 ## E. Safe Apply
 
-- [ ] **E1 (M). See it before the click.** The overview says "applies cleanly: 3 commits, 2 already on main" or lists the conflicting files with the commits on each side.
+- [x] **E1 (M). See it before the click.** The overview says "applies cleanly: 3 commits, 2 already on main" or lists the conflicting files with the commits on each side.
   - A failed Apply is one sentence with the real cause, and git's output behind a disclosure. A signing failure is not called a conflict.
   - Read-only: `merge-tree --write-tree`, `git cherry`, `merge-base`. Cache by the two tips.
   - Files: new `predict.go`, `git.go`, `apply.go`, `overview.go`, `Overview.tsx`.

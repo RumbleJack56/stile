@@ -3,8 +3,8 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { changesOf, heldNote, toAccept, useAcceptChanges } from "./accept";
 import { useSessionActivity } from "./Activity";
 import { toast } from "./Announcer";
-import { applySession, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
-import { failureText, SubmitDialog, useCommentActions } from "./Comments";
+import { ApplyConflict, applySession, Commit, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
+import { SubmitDialog, useCommentActions } from "./Comments";
 import { copyToClipboard } from "./CopyButton";
 import { plural } from "./diffLines";
 import { Icon } from "./Icons";
@@ -33,24 +33,44 @@ function Blockers({ blockers }: { blockers: string[] }) {
   );
 }
 
-function ApplyError({ message }: { message: string }) {
-  const marker = "git said:";
-  const cut = message.indexOf(marker);
-  if (cut === -1) {
-    return (
-      <p className="alert" role="alert">
-        {message}
-      </p>
-    );
-  }
+const CONFLICTS_SHOWN = 5;
+const COMMITS_SHOWN = 3;
+
+function Side({ label, commits, show }: { label: string; commits: Commit[]; show: (commit: Commit) => ReactNode }) {
+  if (commits.length === 0) return null;
   return (
-    <div className="alert" role="alert">
-      <p>{message.slice(0, cut).trim()}</p>
-      <details>
-        <summary>What git said</summary>
-        <pre className="git-said">{message.slice(cut + marker.length).trim()}</pre>
-      </details>
-    </div>
+    <>
+      <dt>{label}</dt>
+      {commits.slice(0, COMMITS_SHOWN).map((commit) => (
+        <dd key={commit.id}>{show(commit)}</dd>
+      ))}
+      {commits.length > COMMITS_SHOWN && <dd className="muted">and {commits.length - COMMITS_SHOWN} more</dd>}
+    </>
+  );
+}
+
+function Conflicts({ conflicts, branch, projectId, sessionId }: { conflicts: ApplyConflict[]; branch: string; projectId: string; sessionId: string }) {
+  return (
+    <ul className="next-conflicts" aria-label="Files that conflict">
+      {conflicts.slice(0, CONFLICTS_SHOWN).map((conflict) => (
+        <li key={conflict.file}>
+          <code>{conflict.file}</code>
+          <dl>
+            <Side
+              label="This session"
+              commits={conflict.session}
+              show={(commit) => (
+                <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId }} search={{ commit: commit.id }}>
+                  {commit.subject}
+                </Link>
+              )}
+            />
+            <Side label={`On ${branch}`} commits={conflict.branch} show={(commit) => commit.subject} />
+          </dl>
+        </li>
+      ))}
+      {conflicts.length > CONFLICTS_SHOWN && <li className="muted">and {conflicts.length - CONFLICTS_SHOWN} more</li>}
+    </ul>
   );
 }
 
@@ -64,10 +84,12 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const [overall, setOverall] = useState(session.draft.overall);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<Error>();
   const button = useRef<HTMLButtonElement>(null);
 
   const { apply } = overview;
+  const { prediction } = apply;
+  const conflicts = apply.ready && prediction?.conflicted ? prediction.conflicts : undefined;
   const oldestFirst = [...overview.commits].reverse();
   const changes = oldestFirst.flatMap(changesOf);
   const accepted = changes.filter((change) => change.accepted).length;
@@ -153,21 +175,45 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
 
     if (!apply.ready) return { sentence: <Blockers blockers={apply.blockers} />, hidesBlockers: true };
 
-    const commits = plural(apply.commits, "commit");
-    if (!confirming) {
+    const there = prediction?.already_on_branch ?? 0;
+    if (there === apply.commits) {
       return {
         sentence: (
           <p>
-            Copies {commits} onto {apply.branch}. Nothing has reached {apply.branch} yet
+            {there === 1 ? "The commit is" : `All ${there} commits are`} already on {apply.branch}
           </p>
         ),
-        action: { label: `Apply to ${apply.branch}`, run: () => setConfirming(true) },
       };
+    }
+    const commits = plural(apply.commits - there, "commit");
+    if (!confirming) {
+      return conflicts
+        ? {
+            sentence: (
+              <p className="status-warn">
+                {conflicts.length > 0 ? `${plural(conflicts.length, "file")} ${conflicts.length === 1 ? "conflicts" : "conflict"}` : "This session conflicts"} with {apply.branch}, so Apply may stop
+              </p>
+            ),
+            extra: (
+              <button type="button" className="secondary" ref={button} onClick={() => setConfirming(true)}>
+                Apply anyway
+              </button>
+            ),
+          }
+        : {
+            sentence: (
+              <p>
+                Copies {commits} onto {apply.branch}
+                {there > 0 ? `, ${there} ${there === 1 ? "is" : "are"} already there` : prediction && " cleanly"}. Nothing has reached {apply.branch} yet
+              </p>
+            ),
+            action: { label: `Apply to ${apply.branch}`, run: () => setConfirming(true) },
+          };
     }
     return {
       sentence: (
-        <p>
-          Copy {commits} onto {apply.branch}?
+        <p className={conflicts && "status-warn"}>
+          {conflicts ? "Apply may stop: copy" : "Copy"} {commits} onto {apply.branch}?
         </p>
       ),
       extra: (
@@ -190,14 +236,14 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
 
   async function runApply() {
     setBusy(true);
-    setError("");
+    setFailure(undefined);
     try {
       await applySession(projectId, session.id);
       await router.invalidate();
       toast(`Applied to ${apply.branch}`);
       focusOverview();
-    } catch (failure) {
-      setError(failureText(failure));
+    } catch (caught) {
+      setFailure(caught as Error);
     }
     setBusy(false);
   }
@@ -216,6 +262,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   return (
     <div className="next-step">
       {step.sentence && <div className="next-sentence">{step.sentence}</div>}
+      {conflicts && conflicts.length > 0 && <Conflicts conflicts={conflicts} branch={apply.branch} projectId={projectId} sessionId={session.id} />}
       {step.progress && (
         <div className="next-progress">
           <progress max={changes.length} value={accepted} aria-labelledby="next-count" />
@@ -237,7 +284,17 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
         </div>
       )}
       {step.extra}
-      {error && !apply.applied && <ApplyError message={error} />}
+      {failure && !apply.applied && (
+        <div className="alert" role="alert">
+          <p>{failure.message}</p>
+          {typeof failure.cause === "string" && (
+            <details>
+              <summary>What git said</summary>
+              <pre className="git-said">{failure.cause}</pre>
+            </details>
+          )}
+        </div>
+      )}
       {!step.hidesBlockers && apply.blockers.length > 0 && (
         <details>
           <summary>What Apply still needs</summary>
