@@ -28,7 +28,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 | `stile status --json` | the start of every turn |
 | `stile work start [--note <text>]` / `stile work done` | the start and the very end of every turn: the page shows you working, then idle |
 | `stile brief "<text>"` | the session has no brief yet, or the human changed the task: one to three sentences, what and why |
-| `stile hunks [--json]` | right after every commit: lists its hunks and their ids |
+| `stile hunks [--json]` | right after every commit: lists its hunks and their ids, and file changes (binary, mode, empty): tell the human about those, they take no why |
 | `stile annotate --hunk <id> --why <text> [--order <n>]` | after `stile hunks`, once per hunk (chain with `&&`): a why, an optional `--alt` rejected alternative and an order |
 | `stile review [--json]` | `status` shows a pending review: prints the human's comments. Answer each: `stile review reply`. When done: `stile review done --summary <text>` |
 | `stile base set [--json] <ref>` | the human asks to start the session from another commit |

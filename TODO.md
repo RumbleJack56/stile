@@ -4,7 +4,7 @@ The build list for v1, in order. Why this order, and what comes after v1: `docs/
 
 Groups A to I are approved. Each slice is one pull request, stacked on the one before (`handoff.md`, "How to work with this owner"). Stop before J.
 
-**Next: group A, housekeeping.**
+**Next: group B, honest accept.**
 
 ## A. Housekeeping
 
@@ -18,7 +18,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 
 ## B. Honest accept
 
-- [ ] **B1 (S). Accept what has no hunks.** Binary files, mode changes, empty files and `-diff` files become cards you accept.
+- [x] **B1 (S). Accept what has no hunks.** Binary files, mode changes, empty files and `-diff` files become cards you accept.
   - An id from the path, the reason, and the old and new mode and blob. `ledger.go` parses these from the patch header, so `DiffPatch` needs full blob ids.
   - They count in "N of M accepted", in Accept all, and in what blocks Apply. A `-diff` text file is no longer called binary.
   - Files: `ledger.go`, `annotations.go`, `apply.go`, `overview.go`, `Overview.tsx`, `Review.tsx`.

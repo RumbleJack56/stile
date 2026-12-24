@@ -61,16 +61,16 @@ type uncommittedSummary struct {
 
 type sessionDetail struct {
 	Session
-	CommitsAhead int                `json:"commits_ahead"`
-	Commits      []commitSummary    `json:"commits"`
-	Uncommitted  uncommittedSummary `json:"uncommitted"`
-	Selected     string             `json:"selected"`
-	Commit       *gitdeps.Commit    `json:"commit"`
-	Hunks        []reviewHunk       `json:"hunks"`
-	Unshown      []ledger.Unshown   `json:"unshown"`
-	Draft        Draft              `json:"draft"`
-	Reviews      []Review           `json:"reviews"`
-	Activity     Activity           `json:"activity"`
+	CommitsAhead int                 `json:"commits_ahead"`
+	Commits      []commitSummary     `json:"commits"`
+	Uncommitted  uncommittedSummary  `json:"uncommitted"`
+	Selected     string              `json:"selected"`
+	Commit       *gitdeps.Commit     `json:"commit"`
+	Hunks        []reviewHunk        `json:"hunks"`
+	FileChanges  []ledger.FileChange `json:"file_changes"`
+	Draft        Draft               `json:"draft"`
+	Reviews      []Review            `json:"reviews"`
+	Activity     Activity            `json:"activity"`
 }
 
 type sessionListItem struct {
@@ -285,7 +285,7 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 	return session, nil
 }
 
-func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.Unshown, error) {
+func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.FileChange, error) {
 	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
 	if err != nil {
 		return nil, nil, err
@@ -294,7 +294,7 @@ func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading the uncommitted changes: %w", err)
 	}
-	return withAnnotations(derived.Hunks, nil), derived.Unshown, nil
+	return withAnnotations(derived.Hunks, nil), derived.FileChanges, nil
 }
 
 func (s *projectStore) viewHunks(project Project, session Session, selection string) ([]reviewHunk, error) {
@@ -311,7 +311,7 @@ func (s *projectStore) viewHunks(project Project, session Session, selection str
 }
 
 func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
-	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, Unshown: []ledger.Unshown{}, Activity: s.readActivity(project.ID, session.ID)}
+	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, FileChanges: []ledger.FileChange{}, Activity: s.readActivity(project.ID, session.ID)}
 
 	var err error
 	if detail.Draft, detail.Reviews, err = s.readReviewState(project.ID, session.ID); err != nil {
@@ -364,11 +364,11 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 			return sessionDetail{}, err
 		}
 		detail.Commit = &commit
-		detail.Hunks, detail.Unshown, err = s.commitHunks(project, session, detail.Selected)
+		detail.Hunks, detail.FileChanges, err = s.commitHunks(project, session, detail.Selected)
 		return detail, err
 	}
 
-	detail.Hunks, detail.Unshown, err = uncommittedHunks(session, snapshot)
+	detail.Hunks, detail.FileChanges, err = uncommittedHunks(session, snapshot)
 	return detail, err
 }
 

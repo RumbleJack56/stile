@@ -23,6 +23,13 @@ func hunkWhere(hunk daemon.HunkInfo) string {
 	return fmt.Sprintf("%s:%d-%d%s", hunk.File, start, start+count-1, suffix)
 }
 
+func yesOrNo(value bool) string {
+	if value {
+		return "yes"
+	}
+	return "no"
+}
+
 func printReport(report daemon.HunkReport, asJSON bool) error {
 	if asJSON {
 		return json.NewEncoder(os.Stdout).Encode(report)
@@ -30,30 +37,38 @@ func printReport(report daemon.HunkReport, asJSON bool) error {
 	fmt.Printf("commit:  %s %s\n", report.Commit.ID[:7], report.Commit.Subject)
 	if len(report.Hunks) == 0 {
 		fmt.Println("hunks:   none (this commit changes no lines that can be shown as hunks)")
+	} else if err := printHunks(report.Hunks); err != nil {
+		return err
+	}
+	if len(report.FileChanges) == 0 {
 		return nil
 	}
+	fmt.Printf("\nfile changes: %d (they take no why)\n\n", len(report.FileChanges))
+	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(table, "file\taccepted\treason")
+	for _, change := range report.FileChanges {
+		fmt.Fprintf(table, "%s\t%s\t%s\n", change.File, yesOrNo(change.Accepted), change.Reason)
+	}
+	return table.Flush()
+}
+
+func printHunks(hunks []daemon.HunkInfo) error {
 	missing := 0
-	for _, hunk := range report.Hunks {
+	for _, hunk := range hunks {
 		if hunk.Why == "" {
 			missing++
 		}
 	}
-	fmt.Printf("hunks:   %d, %d without a why\n\n", len(report.Hunks), missing)
+	fmt.Printf("hunks:   %d, %d without a why\n\n", len(hunks), missing)
 
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	fmt.Fprintln(table, "id\twhere\tchange\twhy\torder\taccepted\tfirst changed line")
-	for _, hunk := range report.Hunks {
-		why, order, accepted := "no", "-", "no"
-		if hunk.Why != "" {
-			why = "yes"
-		}
-		if hunk.Accepted {
-			accepted = "yes"
-		}
+	for _, hunk := range hunks {
+		order := "-"
 		if hunk.Order > 0 {
 			order = strconv.Itoa(hunk.Order)
 		}
-		fmt.Fprintf(table, "%s\t%s\t+%d -%d\t%s\t%s\t%s\t%s\n", hunk.ID, hunkWhere(hunk), hunk.Added, hunk.Removed, why, order, accepted, hunk.Preview)
+		fmt.Fprintf(table, "%s\t%s\t+%d -%d\t%s\t%s\t%s\t%s\n", hunk.ID, hunkWhere(hunk), hunk.Added, hunk.Removed, yesOrNo(hunk.Why != ""), order, yesOrNo(hunk.Accepted), hunk.Preview)
 	}
 	return table.Flush()
 }

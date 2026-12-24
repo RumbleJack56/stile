@@ -1,7 +1,9 @@
 Lists the hunks Stile built from one of your commits, each with the id that
 `stile annotate` needs, and says which still have no why. Read-only. Run it
 after every commit, from inside the session worktree. Never write ids yourself:
-copy them from this output.
+copy them from this output. It also lists the commit's file changes, which
+have no lines to show (a binary file, a mode, an empty file). The human has to
+accept them too, so mention them when you report.
 
 flags:
   --commit <ref>  the commit to list: a sha, a short sha or an expression such
@@ -21,14 +23,19 @@ output, text:
     order              the order number you gave it, or - when none
     accepted           yes or no: whether the human accepted it
     first changed line the first added line (or removed line), cut at 60 chars
+  then, only when there are any:
+  file changes: <n> (they take no why)
+  and a table of file, accepted (yes or no) and reason
 
 output, --json:
   {"commit":{"id","subject"},"hunks":[{"id","file","old_start","old_count",
   "new_start","new_count","added","removed","size","oversized","preview",
-  "accepted","why","alt_rejected","order"}]}
+  "accepted","why","alt_rejected","order"}],
+  "file_changes":[{"id","file","reason","accepted"}]}
   Hunks come in display order: by order number, then the rest in git's order.
   "why" and "alt_rejected" are "" and "order" is 0 when not set. "oversized"
-  means one unbroken change over 40 lines.
+  means one unbroken change over 40 lines. "file_changes" is []
+  when there are none.
 
 ids: made from the file and the changed lines, not the line numbers, so an id
 survives the hunk moving. Two hunks with identical changed lines in one commit

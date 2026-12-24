@@ -176,7 +176,7 @@ type DiffTotals struct {
 }
 
 func BranchCommits(repoRoot, base, ref string) ([]BranchCommit, error) {
-	output, err := exec.Command("git", "-C", repoRoot, "log", "--first-parent", "-m", "--numstat", "--no-renames", "--no-show-signature",
+	output, err := exec.Command("git", "-C", repoRoot, "log", "--first-parent", "-m", "--numstat", "--no-renames", "--ignore-submodules=none", "--no-show-signature",
 		"--format=%x01%H%x00%P%x00%s", base+".."+ref, "--").Output()
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -216,7 +216,7 @@ func sumNumstat(numstat string) DiffTotals {
 }
 
 func DiffTotalsBetween(repoRoot, from, to string) (DiffTotals, error) {
-	output, err := exec.Command("git", "-C", repoRoot, "diff", "--numstat", "--no-renames", "--no-ext-diff", "--no-textconv", from, to, "--").Output()
+	output, err := exec.Command("git", "-C", repoRoot, "diff", "--numstat", "--no-renames", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", from, to, "--").Output()
 	if err != nil {
 		return DiffTotals{}, fmt.Errorf("counting the changes from %s to %s: %w", from, to, err)
 	}
@@ -263,7 +263,7 @@ func ReadCommit(repoRoot, ref string) (Commit, error) {
 
 func DiffPatch(repoRoot, from, to string, contextLines int) (string, error) {
 	output, err := exec.Command("git", "-C", repoRoot, "-c", "core.quotePath=false",
-		"diff", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv",
+		"diff", "--full-index", "--no-renames", "--submodule=short", "--ignore-submodules=none", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--src-prefix=a/", "--dst-prefix=b/", "--inter-hunk-context=0", "--unified="+strconv.Itoa(contextLines), from, to, "--").Output()
 	if err != nil {
 		var exitErr *exec.ExitError
@@ -338,7 +338,7 @@ func WorktreeFingerprint(worktree string) (string, error) {
 }
 
 func ChangedFiles(repoRoot, from, to string) ([]string, error) {
-	output, err := exec.Command("git", "-C", repoRoot, "diff", "--name-only", "-z", "--no-renames", from, to, "--").Output()
+	output, err := exec.Command("git", "-C", repoRoot, "diff", "--name-only", "-z", "--no-renames", "--ignore-submodules=none", from, to, "--").Output()
 	if err != nil {
 		return nil, fmt.Errorf("listing the files changed between %s and %s: %w", from, to, err)
 	}
