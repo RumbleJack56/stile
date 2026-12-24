@@ -3,9 +3,11 @@ package daemon
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"time"
 
 	"stile/internal/gitdeps"
 )
@@ -19,16 +21,17 @@ type acceptRequest struct {
 	Changes  map[string][]string `json:"changes"`
 }
 
-func (s *projectStore) readAccepted(projectID, sessionID string) (map[string][]string, error) {
+func (s *projectStore) readAccepted(projectID, sessionID string) (accepted map[string][]string, damaged string, err error) {
 	dir, err := s.sessionDir(projectID, sessionID)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	accepted := map[string][]string{}
-	if _, err := readJSONFile(filepath.Join(dir, acceptedFileName), &accepted); err != nil {
-		return nil, err
+	path := filepath.Join(dir, acceptedFileName)
+	accepted = map[string][]string{}
+	if _, err := readJSONFile(path, &accepted); err != nil {
+		return map[string][]string{}, path, nil
 	}
-	return accepted, nil
+	return accepted, "", nil
 }
 
 func (s *projectStore) setAccepted(project Project, session Session, request acceptRequest) error {
@@ -51,9 +54,14 @@ func (s *projectStore) setAccepted(project Project, session Session, request acc
 			}
 		}
 	}
-	accepted, err := s.readAccepted(project.ID, session.ID)
+	accepted, damaged, err := s.readAccepted(project.ID, session.ID)
 	if err != nil {
 		return err
+	}
+	if damaged != "" {
+		if err := os.Rename(damaged, fmt.Sprintf("%s.damaged-%d", damaged, time.Now().Unix())); err != nil {
+			return err
+		}
 	}
 	for commitID, ids := range request.Changes {
 		kept := slices.DeleteFunc(accepted[commitID], func(id string) bool { return slices.Contains(ids, id) })

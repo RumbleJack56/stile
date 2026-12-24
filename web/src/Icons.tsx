@@ -29,7 +29,8 @@ export type IconName =
   | "terminal"
   | "info"
   | "pencil"
-  | "stopped";
+  | "stopped"
+  | "warning";
 
 const paths: Record<IconName, ReactNode> = {
   search: (
@@ -119,6 +120,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="10" />
       <rect x="8.5" y="8.5" width="7" height="7" rx="1" fill="currentColor" />
+    </>
+  ),
+  warning: (
+    <>
+      <path d="m21.73 18l-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+      <path d="M12 9v4m0 4h.01" />
     </>
   ),
   enter: (

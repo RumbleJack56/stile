@@ -38,6 +38,9 @@ export type Session = {
   last_active?: string;
   brief?: string;
   activity: Activity;
+  damaged?: string;
+  repair?: string;
+  remove?: string;
 };
 
 export type Commit = {
@@ -216,8 +219,11 @@ export async function fetchSessions(projectId: string): Promise<Session[]> {
   return response.json();
 }
 
-export async function fetchOverview(projectId: string, sessionId: string): Promise<SessionOverview> {
+export async function fetchOverview(projectId: string, sessionId: string): Promise<SessionOverview | null> {
   const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions/${encodeURIComponent(sessionId)}/overview`);
+  if (response.status === 404 || response.status === 409) {
+    return null;
+  }
   if (!response.ok) {
     throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);
   }
@@ -289,6 +295,14 @@ export function saveBrief(projectId: string, sessionId: string, brief: string): 
 
 export function setAccepted(projectId: string, sessionId: string, changes: Record<string, string[]>, accepted: boolean): Promise<void> {
   return write(`${sessionPath(projectId, sessionId)}/accepted`, "PUT", { accepted, changes });
+}
+
+export function repairSession(projectId: string, sessionId: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/repair`, "POST", {});
+}
+
+export function removeSession(projectId: string, sessionId: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/remove`, "POST", {});
 }
 
 export function applySession(projectId: string, sessionId: string): Promise<void> {

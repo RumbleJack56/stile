@@ -4,6 +4,7 @@ import { ActivityStatus } from "./Activity";
 import { Brief } from "./Brief";
 import { Project, SessionDetail, SessionOverview } from "./api";
 import { CopyButton, copyToClipboard } from "./CopyButton";
+import { DamageCard } from "./DamageCard";
 import { GetStarted, StartAgentButton, useStartCommand } from "./GetStarted";
 import { useShortcuts } from "./keys";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
@@ -59,8 +60,9 @@ export function SessionPage({
 }) {
   useWatchedSession(project.id, session?.id);
   const startCommand = useStartCommand(project.id, session);
-  useShortcuts(session ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
-  useDocumentTitle(session ? `${session.title}: ${overview ? "Overview" : viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
+  const unusable = Boolean(session?.remove);
+  useShortcuts(session && !unusable ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
+  useDocumentTitle(session ? `${session.title}: ${unusable ? "Damaged" : overview ? "Overview" : viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
 
   if (!session) {
     return (
@@ -77,7 +79,7 @@ export function SessionPage({
     );
   }
 
-  const started = session.commits.length > 0 || session.uncommitted.files > 0 || Boolean(session.activity.since);
+  const started = !unusable && (session.commits.length > 0 || session.uncommitted.files > 0 || Boolean(session.activity.since));
 
   return (
     <Page>
@@ -85,13 +87,14 @@ export function SessionPage({
         <header className="session-head">
           <div className="session-title">
             <PageHeading>{session.title}</PageHeading>
-            <SessionDetails session={session} overview={overview} />
+            {!unusable && <SessionDetails session={session} overview={overview} />}
             {started && <StartAgentButton projectId={project.id} session={session} />}
             {started && <ActivityStatus projectId={project.id} session={session} />}
           </div>
-          <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} compact={started && !overview} />
+          {!unusable && <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} compact={started && !overview} />}
         </header>
-        {!started && overview ? (
+        {session.damaged && <DamageCard key={session.id} projectId={project.id} session={session} />}
+        {unusable ? null : !started && overview ? (
           <GetStarted worktree={session.worktree} />
         ) : overview ? (
           <Overview key={session.id} session={session} overview={overview} projectId={project.id} />

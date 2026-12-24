@@ -77,6 +77,43 @@
   }
 }
 
+.damage {
+  display: grid;
+  gap: 1rem;
+  max-inline-size: 46rem;
+  margin-block-end: 2rem;
+  padding: 1rem 1.25rem;
+  overflow-wrap: anywhere;
+  background: var(--warn-bg);
+  border: 1px solid color-mix(in srgb, var(--warn-text) 40%, transparent);
+  border-radius: var(--r-md);
+}
+
+.damage h2 {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  color: var(--warn-text);
+  font-size: var(--text-base);
+  letter-spacing: 0;
+}
+
+.damage h2 .icon {
+  flex: none;
+  margin-block-start: 0.15em;
+}
+
+.damage-choice {
+  display: grid;
+  justify-items: start;
+  gap: 0.5rem;
+  font-size: var(--text-md);
+}
+
+.damage p {
+  margin: 0;
+}
+
 .session-title {
   display: flex;
   flex-wrap: wrap;

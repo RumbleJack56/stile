@@ -93,7 +93,7 @@ function ProjectsSection({ project, projects }: { project: Project; projects: Pr
 function SessionsSection({ project, sessions }: { project: Project; sessions: Session[] }) {
   const [showAll, setShowAll] = useState(false);
   const currentId = useLocation({ select: (current) => /^\/p\/[^/]+\/s\/([^/]+)/.exec(current.pathname)?.[1] });
-  const shown = showAll ? sessions : sessions.filter((session, index) => index < sessionsShownAtFirst || session.id === currentId);
+  const shown = showAll ? sessions : sessions.filter((session, index) => index < sessionsShownAtFirst || session.id === currentId || session.damaged);
 
   return (
     <RailSection

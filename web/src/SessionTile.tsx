@@ -9,7 +9,7 @@ export function SessionTile({ projectId, session }: { projectId: string; session
     <Link className="tile" to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }}>
       <span className="tile-text">
         <span className="tile-title">{session.title}</span>
-        {session.brief && <span className="tile-brief">{session.brief}</span>}
+        {(session.damaged || session.brief) && <span className={session.damaged ? "tile-brief tile-damage" : "tile-brief"}>{session.damaged || session.brief}</span>}
       </span>
       <span className="tile-foot">
         <ActivityMark projectId={projectId} session={session} />
