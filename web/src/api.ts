@@ -59,6 +59,7 @@ export type Hunk = {
   alt_rejected: string;
   order: number;
   file: string;
+  heading: string;
   old_start: number;
   old_count: number;
   new_start: number;

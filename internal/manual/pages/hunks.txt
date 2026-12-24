@@ -23,19 +23,20 @@ output, text:
     order              the order number you gave it, or - when none
     accepted           yes or no: whether the human accepted it
     first changed line the first added line (or removed line), cut at 60 chars
+    heading            the line that opens the function or section the change
+                       is in, cut at 60 chars. Empty when the hunk starts one
   then, only when there are any:
   file changes: <n> (they take no why)
   and a table of file, accepted (yes or no) and reason
 
 output, --json:
-  {"commit":{"id","subject"},"hunks":[{"id","file","old_start","old_count",
-  "new_start","new_count","added","removed","size","oversized","preview",
-  "accepted","why","alt_rejected","order"}],
+  {"commit":{"id","subject"},"hunks":[{"id","file","heading","old_start",
+  "old_count","new_start","new_count","added","removed","size","oversized",
+  "preview","accepted","why","alt_rejected","order"}],
   "file_changes":[{"id","file","reason","accepted"}]}
   Hunks come in display order: by order number, then the rest in git's order.
-  "why" and "alt_rejected" are "" and "order" is 0 when not set. "oversized"
-  means one unbroken change over 40 lines. "file_changes" is []
-  when there are none.
+  "why" and "alt_rejected" are "" and "order" is 0 when not set.
+  "oversized" means over 40 changed lines with no place to cut them. "file_changes" is [] when there are none.
 
 ids: made from the file and the changed lines, not the line numbers, so an id
 survives the hunk moving. Two hunks with identical changed lines in one commit
@@ -46,7 +47,7 @@ example:
   commit:  cf42549 Change alpha and beta in several places
   hunks:   2, 2 without a why
 
-  id        where            change  why  order  accepted  first changed line
+  id        where            change  why  order  accepted  first changed line    heading
   3fa9c1d2  src/alpha.txt:3  +1 -1   no   -      no        alpha line 3 changed
   b81e07a4  src/beta.txt:5   +1 -1   no   -      no        beta line 5 changed
 

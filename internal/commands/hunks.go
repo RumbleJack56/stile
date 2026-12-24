@@ -62,13 +62,13 @@ func printHunks(hunks []daemon.HunkInfo) error {
 	fmt.Printf("hunks:   %d, %d without a why\n\n", len(hunks), missing)
 
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
-	fmt.Fprintln(table, "id\twhere\tchange\twhy\torder\taccepted\tfirst changed line")
+	fmt.Fprintln(table, "id\twhere\tchange\twhy\torder\taccepted\tfirst changed line\theading")
 	for _, hunk := range hunks {
 		order := "-"
 		if hunk.Order > 0 {
 			order = strconv.Itoa(hunk.Order)
 		}
-		fmt.Fprintf(table, "%s\t%s\t+%d -%d\t%s\t%s\t%s\t%s\n", hunk.ID, hunkWhere(hunk), hunk.Added, hunk.Removed, yesOrNo(hunk.Why != ""), order, yesOrNo(hunk.Accepted), hunk.Preview)
+		fmt.Fprintf(table, "%s\t%s\t+%d -%d\t%s\t%s\t%s\t%s\t%s\n", hunk.ID, hunkWhere(hunk), hunk.Added, hunk.Removed, yesOrNo(hunk.Why != ""), order, yesOrNo(hunk.Accepted), hunk.Preview, hunk.Heading)
 	}
 	return table.Flush()
 }

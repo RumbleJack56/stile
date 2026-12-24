@@ -38,7 +38,7 @@
 
 Agents write code faster than you can read it. Big diffs get skimmed, steering an agent mid-task is costly, and the corrections you make are lost. Stile makes the review the easy part.
 
-- **Small pieces.** Every commit is cut into small hunks, and one over 40 lines is split between its changes. You read one at a time, or step through a hunk change by change.
+- **Small pieces.** Every commit is cut into small hunks, and a long one is split where a function or section starts. You read one at a time, or step through a hunk change by change.
 - **Explained.** The agent says why each hunk exists and which alternative it rejected, and puts the hunks in the order that is easiest to follow.
 - **Safe.** The agent works in its own git worktree on a shadow branch, `stile/<session>`. Your checkout and your branch are never touched.
 - **Like a pull request.** Comment on a hunk or a line, send one review, and the agent fixes forward in new commits. Stile pins the exact code you reviewed.

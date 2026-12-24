@@ -76,6 +76,7 @@ export function HunkView({
   const { stepOf } = useMemo(() => deriveSteps(hunk.lines), [hunk.lines]);
   const onHunk = placed.filter((item) => !hunk.lines.some((line) => sitsOn(item.comment, line)));
   const near = focus === "near";
+  const headingIsShown = !near && hunk.lines.some((line) => line.text.trim() === hunk.heading);
 
   useEffect(() => {
     const row = table.current?.querySelector("tr.current");
@@ -89,6 +90,11 @@ export function HunkView({
       <Fraction value={index + 1} total={total} spoken={`Hunk ${index + 1} of ${total}:`} />
       <FilePath file={hunk.file} />
       <span className="hunk-range">{capitalize(label)}</span>
+      {hunk.heading && !headingIsShown && (
+        <code className="hunk-heading" title={hunk.heading}>
+          {hunk.heading}
+        </code>
+      )}
     </>
   );
 

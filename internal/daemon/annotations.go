@@ -47,6 +47,7 @@ type CommitRef struct {
 type HunkInfo struct {
 	ID        string `json:"id"`
 	File      string `json:"file"`
+	Heading   string `json:"heading"`
 	OldStart  int    `json:"old_start"`
 	OldCount  int    `json:"old_count"`
 	NewStart  int    `json:"new_start"`
@@ -120,7 +121,7 @@ func orderKey(order int) int {
 }
 
 func (s *projectStore) commitHunks(project Project, session Session, commitID string) ([]reviewHunk, []ledger.FileChange, error) {
-	patch, err := gitdeps.DiffPatch(project.Path, commitID+"^1", commitID, ledger.ContextLines)
+	patch, err := gitdeps.DiffPatch(project.Path, commitID+"^1", commitID, ledger.ContextLines, ledger.SectionStart.String())
 	if err != nil {
 		return nil, nil, err
 	}
@@ -199,7 +200,7 @@ func (s *projectStore) hunkReport(project Project, session Session, commit gitde
 	report := HunkReport{Commit: CommitRef{ID: commit.ID, Subject: commit.Subject}, Updated: updated, Hunks: make([]HunkInfo, len(hunks)), FileChanges: fileChanges}
 	for index, hunk := range hunks {
 		report.Hunks[index] = HunkInfo{
-			ID: hunk.ID, File: hunk.File, OldStart: hunk.OldStart, OldCount: hunk.OldCount, NewStart: hunk.NewStart, NewCount: hunk.NewCount,
+			ID: hunk.ID, File: hunk.File, Heading: truncateRunes(hunk.Heading, previewRunes), OldStart: hunk.OldStart, OldCount: hunk.OldCount, NewStart: hunk.NewStart, NewCount: hunk.NewCount,
 			Added: hunk.Added, Removed: hunk.Removed, Size: hunk.Size, Oversized: hunk.Oversized, Preview: preview(hunk.Hunk), Accepted: hunk.Accepted, Annotation: hunk.Annotation,
 		}
 	}
