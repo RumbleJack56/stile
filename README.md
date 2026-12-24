@@ -202,7 +202,7 @@ No. The daemon listens on `127.0.0.1` only, and the code's only network calls ar
 <details>
 <summary><b>Which agents work with it?</b></summary>
 
-Claude Code is the one it has been tried with, and `init` installs the skill in `.agents/skills`, linked from `.claude/skills` for Claude Code. The page also gives start commands for agy, pi and omp. Other agents can follow `stile help` the same way, but that is untested.
+Claude Code is the one it has been tried with, and `init` installs the skill in `.agents/skills`, linked from `.claude/skills` for Claude Code. Other agents can follow `stile help` the same way, but that is untested.
 </details>
 
 <details>

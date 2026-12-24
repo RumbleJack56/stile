@@ -1,40 +1,10 @@
-import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { ProjectSummary } from "./api";
-import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
-import logoUrl from "./assets/logo.webp";
+import markUrl from "./assets/mark.webp";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
-import { Popover } from "./Popover";
 import { SessionTile } from "./SessionTile";
-import { Time } from "./Time";
-
-function ProjectDetails({ project }: { project: ProjectSummary }) {
-  return (
-    <Popover icon="info" label={`About ${project.name}`} className="details-pop">
-      <p className="pop-title">{project.name}</p>
-      <dl className="facts">
-        <dt>Folder</dt>
-        <dd>
-          <code>{project.path}</code>
-        </dd>
-        <dt>Sessions</dt>
-        <dd>{project.sessions}</dd>
-        <dt>Last active</dt>
-        <dd>
-          <Time iso={project.last_active} />
-        </dd>
-      </dl>
-      {project.missing && <p className="pop-warn">This folder is gone. Run stile open where the repo lives now.</p>}
-      <div className="pop-actions">
-        <CopyButton text={project.path} />
-        <Link className="button small" to="/p/$projectId" params={{ projectId: project.id }}>
-          New session
-        </Link>
-      </div>
-    </Popover>
-  );
-}
 
 function ProjectGroup({ project }: { project: ProjectSummary }) {
   const hidden = project.sessions - project.recent.length;
@@ -47,8 +17,18 @@ function ProjectGroup({ project }: { project: ProjectSummary }) {
             {project.name}
           </Link>
         </h2>
-        <ProjectDetails project={project} />
-        {project.missing && <span className="tag warn-tag">Folder not found</span>}
+        {project.missing ? (
+          <>
+            <span className="tag warn-tag">Folder not found</span>
+            <span className="project-gone">
+              Run <code>stile open</code> where the repo lives now.
+            </span>
+          </>
+        ) : (
+          <Link className="icon-button small" to="/p/$projectId" params={{ projectId: project.id }} title={`New session in ${project.name}`} aria-label={`New session in ${project.name}`}>
+            <Icon name="plus" size={16} />
+          </Link>
+        )}
       </header>
       <ul className="tiles">
         {project.recent.map((session) => (
@@ -56,14 +36,6 @@ function ProjectGroup({ project }: { project: ProjectSummary }) {
             <SessionTile projectId={project.id} session={session} />
           </li>
         ))}
-        {project.recent.length === 0 && (
-          <li>
-            <Link className="tile tile-new" to="/p/$projectId" params={{ projectId: project.id }}>
-              <Icon name="plus" size={16} />
-              New session
-            </Link>
-          </li>
-        )}
       </ul>
       {hidden > 0 && (
         <Link className="more" to="/p/$projectId/sessions" params={{ projectId: project.id }}>
@@ -83,33 +55,35 @@ function greeting(hour: number): string {
 
 const welcomes: (() => string)[] = [
   () => greeting(new Date().getHours()),
-  () => "Welcome back. Good to see you.",
   () => "Take your time. The code will wait.",
   () => "Pull up a chair and stay a while.",
   () => "Fresh hunks, served warm.",
   () => "Grab a coffee. We'll read it together.",
 ];
 
+const countRefreshMs = 60_000;
+
 function Welcome({ projects }: { projects: ProjectSummary[] }) {
   const [message] = useState(() => welcomes[Math.floor(Math.random() * welcomes.length)]());
-  const sessions = projects.reduce((sum, project) => sum + project.sessions, 0);
   const working = projects.reduce((sum, project) => sum + project.working, 0);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (working === 0) return;
+    const timer = window.setInterval(() => router.invalidate(), countRefreshMs);
+    return () => clearInterval(timer);
+  }, [working > 0]);
+
   return (
     <header className="welcome">
-      <img src={logoUrl} alt="" width="180" height="203" className="welcome-mark" />
+      <img src={markUrl} alt="" width="175" height="155" className="welcome-mark" />
       <div>
         <PageHeading>{message}</PageHeading>
-        <p className="muted welcome-figures num">
-          {projects.length} {projects.length === 1 ? "project" : "projects"} · {sessions} {sessions === 1 ? "session" : "sessions"}
-          {working > 0 && (
-            <>
-              {" · "}
-              <span className="welcome-working">
-                {working} {working === 1 ? "agent" : "agents"} working
-              </span>
-            </>
-          )}
-        </p>
+        {working > 0 && (
+          <p className="welcome-working num">
+            {working} {working === 1 ? "agent" : "agents"} working
+          </p>
+        )}
       </div>
     </header>
   );
@@ -122,7 +96,7 @@ export function Home({ projects }: { projects: ProjectSummary[] }) {
     return (
       <Page narrow>
         <div className="hero">
-          <img src={logoUrl} alt="" width="180" height="203" className="hero-mark" />
+          <img src={markUrl} alt="" width="175" height="155" className="hero-mark" />
           <PageHeading>No projects yet</PageHeading>
           <p className="muted">
             Run <code>stile open</code> inside a git repo to add it here.

@@ -2,12 +2,6 @@
   margin: 0.5rem 0 1.5rem;
 }
 
-.hint {
-  margin: 0.75rem 0 0;
-  font-size: var(--text-sm);
-  text-align: center;
-}
-
 .page-head {
   display: flex;
   align-items: center;

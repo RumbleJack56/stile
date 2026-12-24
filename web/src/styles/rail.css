@@ -73,9 +73,10 @@
 
 .rail-session {
   justify-content: space-between;
-  block-size: 2.125rem;
-  padding-inline: 0.7rem 0.5rem;
+  min-block-size: 2.125rem;
+  padding: 0.25rem 0.5rem 0.25rem 0.7rem;
   font-size: var(--text-sm);
+  line-height: 1.35;
 }
 
 .rail-link:hover,
@@ -99,6 +100,14 @@
   transition: opacity var(--m-state) var(--m-ease);
 }
 
+.rail .rail-session .label {
+  display: -webkit-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
 .rail[data-collapsed] .label {
   opacity: 0;
 }
@@ -108,16 +117,6 @@
 }
 
 .rail-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.25rem;
-}
-
-.rail-section-head h2 {
-  flex: 1;
-  min-inline-size: 0;
-  margin: 0;
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
   letter-spacing: 0;

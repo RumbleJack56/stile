@@ -143,6 +143,12 @@
   padding-block: 0.25rem;
 }
 
+@media (hover: hover) {
+  .key-row:not(:hover, :focus-within) .key-change {
+    opacity: 0;
+  }
+}
+
 .key-typed {
   min-inline-size: 7rem;
   font-size: var(--text-md);

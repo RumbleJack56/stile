@@ -18,7 +18,7 @@ export async function copyToClipboard(text: string, visible = false): Promise<bo
   }
 }
 
-export function CopyButton({ text, label = "Copy path" }: { text: string; label?: string }) {
+export function CopyButton({ text, label = "Copy path", primary }: { text: string; label?: string; primary?: boolean }) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef(0);
 
@@ -35,7 +35,7 @@ export function CopyButton({ text, label = "Copy path" }: { text: string; label?
   }
 
   return (
-    <button type="button" className="secondary" onClick={copy}>
+    <button type="button" className={primary ? undefined : "secondary"} onClick={copy}>
       <Icon name={state === "copied" ? "check" : "copy"} size={15} />
       {state === "idle" ? label : messages[state]}
     </button>

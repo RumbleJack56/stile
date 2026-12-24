@@ -22,6 +22,7 @@
 
 .project-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   min-block-size: 2rem;
@@ -43,19 +44,18 @@
   color: var(--text);
 }
 
-.project-head .pop-trigger {
-  inline-size: 1.75rem;
-  min-block-size: 1.75rem;
-  opacity: 0.7;
-}
-
-.project-head .pop-trigger:hover,
-.project-head .pop-trigger:focus-visible {
-  opacity: 1;
+.project-head .icon-button {
+  text-decoration: none;
 }
 
 .project-head .tag {
   margin-inline-start: 0.5rem;
+}
+
+.project-gone {
+  margin-inline-start: 0.5rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .tiles {
@@ -129,23 +129,6 @@
   font-size: var(--text-sm);
 }
 
-.tile-new {
-  grid-template-rows: auto;
-  min-block-size: 3.5rem;
-  align-content: center;
-  justify-content: center;
-  grid-auto-flow: column;
-  gap: 0.5rem;
-  color: var(--muted);
-  background: transparent;
-  border-style: dashed;
-  border-color: var(--line-strong);
-}
-
-.tile-new:hover {
-  color: var(--text);
-}
-
 .more {
   display: inline-flex;
   align-items: center;
@@ -181,11 +164,8 @@
   text-wrap: balance;
 }
 
-.welcome-figures {
-  margin: 0.3rem 0 0;
-  font-size: var(--text-md);
-}
-
 .welcome-working {
+  margin: 0.3rem 0 0;
   color: var(--leaf);
+  font-size: var(--text-md);
 }

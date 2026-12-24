@@ -175,9 +175,6 @@
 .get-started {
   display: grid;
   gap: 0.5rem;
-  padding: 1.5rem;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-md);
 }
 
 .get-started h2 {
@@ -187,15 +184,6 @@
 .get-started p {
   margin: 0 0 0.5rem;
   font-size: var(--text-md);
-}
-
-.start-body {
-  display: grid;
-  gap: 0.5rem;
-}
-
-.start-body .segmented {
-  justify-self: start;
 }
 
 .start-pop {

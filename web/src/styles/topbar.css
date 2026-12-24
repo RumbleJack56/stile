@@ -60,18 +60,11 @@
 }
 
 .search-trigger {
-  --search-h: 2.25rem;
-  --search-pad: 0.3125rem;
-  gap: 0.6rem;
-  justify-content: flex-start;
   flex: none;
-  inline-size: min(18rem, 34vw);
-  min-block-size: var(--search-h);
+  min-block-size: 2.25rem;
   margin-inline-start: auto;
-  padding: 0 var(--search-pad) 0 0.85rem;
+  padding: 0 0.5rem 0 0.65rem;
   color: var(--muted);
-  font-size: var(--text-md);
-  font-weight: var(--weight-regular);
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: var(--r-md);
@@ -81,18 +74,4 @@
   color: var(--text);
   background: var(--surface);
   border-color: color-mix(in srgb, var(--text) 55%, transparent);
-}
-
-.search-label {
-  flex: 1;
-  text-align: start;
-}
-
-.search-keys {
-  display: inline-flex;
-  gap: 0.2rem;
-}
-
-.search-keys kbd {
-  border-radius: var(--r-sm);
 }

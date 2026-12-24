@@ -4,7 +4,7 @@ import { CopyButton } from "./CopyButton";
 import { KeyBindings } from "./KeyBindings";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
 import { modifierName } from "./keymap";
-import { changeCodeFont, changeMotion, changeTheme, clearPref, codeFontKey, Motion, motionKey, panelWidthKey, railWidthKey, Theme, themeKey, usePref } from "./prefs";
+import { changeCodeFont, changeMotion, changeTheme, codeFontKey, Motion, motionKey, Theme, themeKey, usePref } from "./prefs";
 import { Segmented } from "./Segmented";
 
 export function Settings({ project }: { project: Project }) {
@@ -57,25 +57,6 @@ export function Settings({ project }: { project: Project }) {
               { value: "reduced", label: "Reduce motion" },
             ]}
           />
-        </div>
-
-        <div className="setting">
-          <div>
-            <h2>Layout</h2>
-            <p className="muted">Drag the edge of a sidebar to resize it, or focus the edge and use the arrow keys. Double-click an edge to reset it.</p>
-          </div>
-          <div className="setting-actions">
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => {
-                clearPref(railWidthKey);
-                clearPref(panelWidthKey);
-              }}
-            >
-              Reset sidebar sizes
-            </button>
-          </div>
         </div>
 
         <div className="setting">

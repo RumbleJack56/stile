@@ -25,28 +25,23 @@ function RailSection({
   id,
   title,
   openKey,
-  action,
   children,
 }: {
   id: string;
   title: string;
   openKey: string;
-  action?: ReactNode;
   children: ReactNode;
 }) {
   const [open, setOpen] = usePref<"open" | "closed">(openKey, "open");
   const isOpen = open === "open";
   return (
     <section className="rail-section" aria-labelledby={`rail-${id}-title`}>
-      <div className="rail-section-head">
-        <h2 id={`rail-${id}-title`}>
-          <button type="button" className="rail-section-toggle" aria-expanded={isOpen} aria-controls={`rail-${id}`} onClick={() => setOpen(isOpen ? "closed" : "open")}>
-            <Icon name="right" size={14} className="chevron" />
-            {title}
-          </button>
-        </h2>
-        {action}
-      </div>
+      <h2 id={`rail-${id}-title`} className="rail-section-head">
+        <button type="button" className="rail-section-toggle" aria-expanded={isOpen} aria-controls={`rail-${id}`} onClick={() => setOpen(isOpen ? "closed" : "open")}>
+          <Icon name="right" size={14} className="chevron" />
+          {title}
+        </button>
+      </h2>
       <div className="rail-collapsible" data-open={isOpen} inert={!isOpen}>
         <div className="rail-collapsible-inner" id={`rail-${id}`}>
           {children}
@@ -61,25 +56,28 @@ function ProjectsSection({ project, projects }: { project: Project; projects: Pr
   return (
     <RailSection id="projects" title="Projects" openKey={projectsOpenKey}>
       <ul className="rail-sessions">
-        {shown.map((candidate) => (
-          <li key={candidate.id}>
-            <Link
-              to="/p/$projectId"
-              params={{ projectId: candidate.id }}
-              className="rail-session rail-project"
-              title={candidate.path}
-              aria-label={candidate.working > 0 ? `${candidate.name}, agent working` : candidate.name}
-              aria-current={candidate.id === project.id ? "page" : undefined}
-            >
-              <span className="label">{candidate.name}</span>
-              {candidate.working > 0 && (
-                <span className="activity-mark" title="Agent working">
-                  <span className="activity-spinner" aria-hidden="true" />
-                </span>
-              )}
-            </Link>
-          </li>
-        ))}
+        {shown.map((candidate) => {
+          const working = candidate.working > 0 && candidate.id !== project.id;
+          return (
+            <li key={candidate.id}>
+              <Link
+                to="/p/$projectId"
+                params={{ projectId: candidate.id }}
+                className="rail-session rail-project"
+                title={candidate.path}
+                aria-label={working ? `${candidate.name}, agent working` : candidate.name}
+                aria-current={candidate.id === project.id ? "page" : undefined}
+              >
+                <span className="label">{candidate.name}</span>
+                {working && (
+                  <span className="activity-mark" title="Agent working">
+                    <span className="activity-spinner" aria-hidden="true" />
+                  </span>
+                )}
+              </Link>
+            </li>
+          );
+        })}
       </ul>
       {projects.length > shown.length && (
         <Link to="/" className="rail-more">
@@ -96,19 +94,9 @@ function SessionsSection({ project, sessions }: { project: Project; sessions: Se
   const shown = showAll ? sessions : sessions.filter((session, index) => index < sessionsShownAtFirst || session.id === currentId || session.damaged);
 
   return (
-    <RailSection
-      id="sessions"
-      title="Sessions"
-      openKey={sessionsOpenKey}
-      action={
-        <Link to="/p/$projectId" params={{ projectId: project.id }} className="icon-button small" title="New session">
-          <Icon name="plus" size={16} />
-          <span className="sr-only">New session</span>
-        </Link>
-      }
-    >
+    <RailSection id="sessions" title="Sessions" openKey={sessionsOpenKey}>
       {sessions.length === 0 ? (
-        <p className="rail-note">No sessions yet. Use the plus to start one.</p>
+        <p className="rail-note">No sessions yet.</p>
       ) : (
         <ul className="rail-sessions">
           {shown.map((session) => (
