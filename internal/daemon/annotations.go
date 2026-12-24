@@ -138,10 +138,10 @@ func (s *projectStore) commitHunks(project Project, session Session, commitID st
 	}
 	hunks := withAnnotations(derived.Hunks, annotations)
 	for index := range hunks {
-		hunks[index].Accepted = accepted[hunks[index].ID]
+		hunks[index].Accepted = slices.Contains(accepted[commitID], hunks[index].ID)
 	}
 	for index := range derived.FileChanges {
-		derived.FileChanges[index].Accepted = accepted[derived.FileChanges[index].ID]
+		derived.FileChanges[index].Accepted = slices.Contains(accepted[commitID], derived.FileChanges[index].ID)
 	}
 	return hunks, derived.FileChanges, nil
 }

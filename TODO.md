@@ -4,7 +4,7 @@ The build list for v1, in order. Why this order, and what comes after v1: `docs/
 
 Groups A to I are approved. Each slice is one pull request, stacked on the one before (`handoff.md`, "How to work with this owner"). Stop before J.
 
-**Next: group B, honest accept.**
+**Next: group C, stays up.**
 
 ## A. Housekeeping
 
@@ -23,7 +23,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
   - They count in "N of M accepted", in Accept all, and in what blocks Apply. A `-diff` text file is no longer called binary.
   - Files: `ledger.go`, `annotations.go`, `apply.go`, `overview.go`, `Overview.tsx`, `Review.tsx`.
   - *Done when:* a session with only a binary, only a `chmod` or only an empty file stays blocked until its card is accepted.
-- [ ] **B2 (S). Accept per commit.** `accepted.json` keeps the hunk id under its commit. The request names the commit. No migration: there is no real data.
+- [x] **B2 (S). Accept per commit.** `accepted.json` keeps the hunk id under its commit. The request names the commit. No migration: there is no real data.
   - Files: `accepted.go`, `annotations.go`, `api.ts` and its callers.
   - *Done when:* adding a line, reverting it and adding it again asks for three accepts.
 
@@ -81,7 +81,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
   - *Done when:* a new file with ten functions gives about ten hunks, and an import edit no longer merges with the function below it.
 - [ ] **F2 (M). Generated files.** `linguist-generated` in `.gitattributes`, plus a short list of known lockfiles, folds a file into one card with its size. One accept per file, no why needed. Read the attributes from the session's base commit, so an agent cannot hide its own code.
 - [ ] **F3 (S). Renames.** A rename shows as a rename plus its real edits.
-- [ ] **F4 (S). Limits.** Larger or paged input for `annotate` and output for `hunks`, a clear error past them, and a cap on untracked files.
+- [ ] **F4 (S). Limits.** Larger or paged input for `annotate` and output for `hunks`, and Accept all (its 64 KB body is full near 5,900 hunks), a clear error past them, and a cap on untracked files.
 - [ ] **F5 (M). Speed and disk.** Keep derived hunks per commit in memory and in a cache folder that can be deleted and rebuilt, keyed by commit id and splitter version. Viewing stops writing objects into the real repo.
   - *Done when:* the overview of 40 commits runs a handful of git processes instead of 133, and deleting the cache changes nothing but the first load.
 

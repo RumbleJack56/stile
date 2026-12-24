@@ -277,8 +277,8 @@ export function saveBrief(projectId: string, sessionId: string, brief: string): 
   return write(`${sessionPath(projectId, sessionId)}/brief`, "POST", { brief });
 }
 
-export function setAccepted(projectId: string, sessionId: string, hunks: string[], accepted: boolean): Promise<void> {
-  return write(`${sessionPath(projectId, sessionId)}/accepted`, "PUT", { hunks, accepted });
+export function setAccepted(projectId: string, sessionId: string, changes: Record<string, string[]>, accepted: boolean): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/accepted`, "PUT", { accepted, changes });
 }
 
 export function applySession(projectId: string, sessionId: string): Promise<void> {

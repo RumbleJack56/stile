@@ -214,7 +214,7 @@ You review on the page, GitHub-style, and hand the comments to the agent with **
 - R10.4 Submit creates review n and pins the code you reviewed at `refs/stile/<session>/review-<n>`: the branch tip, or a commit that also holds the uncommitted changes. An empty review is refused.
 - R10.5 `stile status` shows pending reviews, `stile review` prints them, and `stile review done --summary` closes one.
 - R10.6 The agent answers each comment with `stile review reply`, and the answer shows under the comment. **After v1:** what changed since a review. Not scheduled: replying to, resolving and reopening a comment.
-- R10.7 You accept hunks one by one, per subtask or all at once. Acceptance follows the hunk id, so a reworked hunk is unaccepted by itself. Uncommitted hunks cannot be accepted. **v1 (B2):** the same change in two commits needs two accepts.
+- R10.7 You accept hunks one by one, per subtask or all at once. Acceptance follows the commit and the hunk id, so a reworked hunk is unaccepted by itself and the same change in two commits needs two accepts. Uncommitted hunks cannot be accepted.
 - R10.8 **After v1:** a small edit on the page saved as your own commit, then suggestions that Stile applies. Both need a rule for who may write while the agent works.
 
 ### F11. Turn protocol
@@ -311,7 +311,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
   sessions/<session>/
     session.json                id, title, brief, branch, base_commit, worktree, created_at
     annotations/<sha>.json      hunk id → why, alt_rejected, order
-    accepted.json               hunk id → true
+    accepted.json               commit sha → accepted hunk and file change ids
     reviews/draft.json          unsent comments and overall note
     reviews/<n>.json            a submitted review, its replies and closing summary
     activity.json               working or idle, note, times

@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useRouter } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
-import { ApplyStatus, Comment, OverviewCommit, OverviewHunk, Reviewable, SessionDetail, SessionOverview, UNCOMMITTED, applySession, setAccepted } from "./api";
+import { useRef, useState } from "react";
+import { ApplyStatus, OverviewCommit, OverviewHunk, Reviewable, SessionDetail, SessionOverview, UNCOMMITTED, applySession, setAccepted } from "./api";
 import { Time } from "./Time";
 import { toast } from "./Announcer";
 import { CopyButton } from "./CopyButton";
@@ -16,10 +16,19 @@ import { usePaletteItems } from "./palette";
 import { Prose } from "./Prose";
 import { firstSubtask } from "./subtasks";
 
-const commitContext = "commit:";
-
 function changesOf(commit: OverviewCommit): Reviewable[] {
   return [...commit.hunks, ...commit.file_changes];
+}
+
+function toAccept(commit: OverviewCommit, session: SessionDetail): { free: string[]; held: number } {
+  const placed = placeComments(session, commit.id);
+  const unaccepted = changesOf(commit).filter((change) => !change.accepted);
+  const free = unaccepted.filter((change) => !placed.get(change.id)?.some(isOpen)).map((change) => change.id);
+  return { free, held: unaccepted.length - free.length };
+}
+
+function heldNote(held: number): string {
+  return held > 0 ? `; ${plural(held, "hunk")} with open comments left as they were` : "";
 }
 
 function fileCount(changes: Reviewable[]): number {
@@ -49,17 +58,18 @@ function statusOf(commit: OverviewCommit, session: SessionDetail): Status[] {
     const accepted = changes.filter((change) => change.accepted).length;
     statuses.push(accepted === changes.length ? { text: "everything accepted", tone: "done" } : { text: `${accepted} of ${changes.length} accepted`, tone: "plain" });
   }
-  const onThis = (comment: Comment) => comment.context === commitContext + commit.id;
-  const drafted = session.draft.comments.filter(onThis).length;
+  const placed = placeComments(session, commit.id);
+  const comments = commit.hunks.flatMap((hunk) => placed.get(hunk.id) ?? []);
+  const drafted = comments.filter(({ round }) => round === null).length;
   if (drafted > 0) statuses.push({ text: `${plural(drafted, "draft comment")}, not sent`, tone: "plain" });
   for (const review of session.reviews) {
-    const count = review.comments.filter(onThis).length;
-    if (count === 0) continue;
-    const answered = review.comments.filter((comment) => onThis(comment) && comment.reply).length;
+    const sent = comments.filter(({ round }) => round === review.number);
+    if (sent.length === 0) continue;
+    const answered = sent.filter(({ comment }) => comment.reply).length;
     statuses.push(
       review.done
         ? { text: `review ${review.number} addressed`, tone: "done" }
-        : { text: answered > 0 ? `review ${review.number}: ${answered} of ${count} answered` : `review ${review.number} waiting on the agent`, tone: "plain" },
+        : { text: answered > 0 ? `review ${review.number}: ${answered} of ${sent.length} answered` : `review ${review.number} waiting on the agent`, tone: "plain" },
     );
   }
   return statuses;
@@ -114,9 +124,9 @@ function ProcessMap({ hunks, projectId, sessionId, commitId }: { hunks: Overview
 
 function useAcceptChanges(projectId: string, sessionId: string) {
   const router = useRouter();
-  return async (ids: string[], done: string, focusAfter: () => HTMLElement | null) => {
+  return async (changes: Record<string, string[]>, done: string, focusAfter: () => HTMLElement | null) => {
     try {
-      await setAccepted(projectId, sessionId, ids, true);
+      await setAccepted(projectId, sessionId, changes, true);
       await router.invalidate();
       toast(done);
       requestAnimationFrame(() => focusAfter()?.focus());
@@ -126,13 +136,12 @@ function useAcceptChanges(projectId: string, sessionId: string) {
   };
 }
 
-function SubtaskCard({ commit, number, total, session, projectId, held }: { commit: OverviewCommit; number: number; total: number; session: SessionDetail; projectId: string; held: Set<string> }) {
+function SubtaskCard({ commit, number, total, session, projectId }: { commit: OverviewCommit; number: number; total: number; session: SessionDetail; projectId: string }) {
   const statuses = statusOf(commit, session);
   const accept = useAcceptChanges(projectId, session.id);
   const card = useRef<HTMLLIElement>(null);
   const changes = changesOf(commit);
-  const unaccepted = changes.filter((change) => !change.accepted && !held.has(change.id)).map((change) => change.id);
-  const heldHere = commit.hunks.filter((hunk) => !hunk.accepted && held.has(hunk.id)).length;
+  const { free, held } = toAccept(commit, session);
 
   return (
     <li className="subtask-card" ref={card}>
@@ -160,13 +169,13 @@ function SubtaskCard({ commit, number, total, session, projectId, held }: { comm
             </span>
           ))}
           {commit.large && <span className="status-warn">large commit</span>}
-          {unaccepted.length > 0 && (
+          {free.length > 0 && (
             <button
               type="button"
               className="text-button"
-              onClick={() => accept(unaccepted, `Accepted ${plural(unaccepted.length, "change")} of subtask ${number}${heldHere > 0 ? `; ${plural(heldHere, "hunk")} with open comments left as they were` : ""}`, () => card.current?.querySelector("h3 a") ?? null)}
+              onClick={() => accept({ [commit.id]: free }, `Accepted ${plural(free.length, "change")} of subtask ${number}${heldNote(held)}`, () => card.current?.querySelector("h3 a") ?? null)}
             >
-              Accept all {plural(unaccepted.length, "change")}
+              Accept all {plural(free.length, "change")}
             </button>
           )}
         </p>
@@ -312,21 +321,12 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
   const explained = hunks.filter((hunk) => hunk.why).length;
   const acceptedCount = changes.filter((change) => change.accepted).length;
 
-  const { held, acceptable } = useMemo(() => {
-    const placed = placeComments(session.draft, session.reviews);
-    const held = new Set<string>();
-    const acceptable: string[] = [];
-    for (const change of overview.commits.flatMap(changesOf)) {
-      if (change.accepted) continue;
-      if ((placed.get(change.id) ?? []).some(isOpen)) held.add(change.id);
-      else acceptable.push(change.id);
-    }
-    return { held, acceptable };
-  }, [session.draft, session.reviews, overview]);
+  const waiting = overview.commits.map((commit) => ({ commit: commit.id, ...toAccept(commit, session) }));
+  const freeCount = waiting.reduce((sum, { free }) => sum + free.length, 0);
+  const heldCount = waiting.reduce((sum, { held }) => sum + held, 0);
 
   function acceptEverything() {
-    const note = held.size > 0 ? `; ${plural(held.size, "hunk")} with open comments left as they were` : "";
-    accept(acceptable, `Accepted ${plural(acceptable.length, "change")}${note}`, () => document.getElementById("overview-title"));
+    accept(Object.fromEntries(waiting.map(({ commit, free }) => [commit, free])), `Accepted ${plural(freeCount, "change")}${heldNote(heldCount)}`, () => document.getElementById("overview-title"));
   }
 
   function startReview() {
@@ -379,9 +379,9 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
             </div>
           </dl>
         )}
-        {acceptable.length > 0 && (
+        {freeCount > 0 && (
           <button type="button" className="text-button" onClick={acceptEverything}>
-            Accept all {plural(acceptable.length, "change")}
+            Accept all {plural(freeCount, "change")}
           </button>
         )}
         {overview.commits.length > 0 && <CopyButton text={processMarkdown(session, overview)} label="Copy as Markdown" />}
@@ -390,7 +390,7 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
       {oldestFirst.length > 0 && (
         <ol className="subtasks" aria-label="Subtasks, in the order the agent did them">
           {oldestFirst.map((commit, index) => (
-            <SubtaskCard key={commit.id} commit={commit} number={index + 1} total={oldestFirst.length} session={session} projectId={projectId} held={held} />
+            <SubtaskCard key={commit.id} commit={commit} number={index + 1} total={oldestFirst.length} session={session} projectId={projectId} />
           ))}
         </ol>
       )}
