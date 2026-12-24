@@ -52,6 +52,10 @@ function scheduleRefresh() {
 
 function connect() {
   source?.close();
+  if (document.hidden) {
+    dropped = true;
+    return;
+  }
   source = new EventSource(watched ? `/api/events?watch=${encodeURIComponent(watched)}` : "/api/events");
   source.addEventListener("error", () => {
     dropped = true;
@@ -76,6 +80,7 @@ function scheduleConnect() {
 
 export function startActivityStream(onChange: () => void) {
   refresh = onChange;
+  document.addEventListener("visibilitychange", connect);
   connect();
 }
 
