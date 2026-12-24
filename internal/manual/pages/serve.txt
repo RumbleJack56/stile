@@ -4,12 +4,18 @@ It takes no arguments or flags.
 
 The daemon holds the projects and sessions, serves the review page and its API
 on 127.0.0.1 only, and writes its pid and port to daemon.json
-in $XDG_STATE_HOME/stile (default ~/.local/state/stile), next to daemon.log. It
-removes daemon.json on SIGINT or SIGTERM. Projects and sessions are files under
-$XDG_DATA_HOME/stile (default ~/.local/share/stile).
+in $XDG_STATE_HOME/stile (default ~/.local/state/stile), next to daemon.log. Projects
+and sessions are files under $XDG_DATA_HOME/stile (default ~/.local/share/stile).
+
+On SIGINT or SIGTERM it takes no new requests, finishes the running ones (an
+Apply can take minutes), removes daemon.json and exits.
+
+A git command that does not finish is stopped, with everything it started:
+after 20 seconds, or after 2 minutes if it changes a checkout.
 
 exit codes: 0 after a clean shutdown, 1 failure (for example "already running on
-<addr> (pid <pid>)"), 2 wrong usage (any argument).
+<addr> (pid <pid>)", or an old daemon is still finishing), 2 wrong usage (any
+argument).
 
 port: 4747, so the page keeps one address (and the settings the browser saved
 for it). Set STILE_PORT=<port> in the environment that starts the daemon to

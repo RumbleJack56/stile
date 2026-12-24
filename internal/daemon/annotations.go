@@ -207,8 +207,7 @@ func (s *projectStore) hunkReport(project Project, session Session, commit gitde
 }
 
 func (s *projectStore) annotate(project Project, session Session, request annotateRequest) (HunkReport, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	if len(request.Annotations) == 0 {
 		return HunkReport{}, &requestError{http.StatusBadRequest, "no annotations: give at least one hunk with its why"}

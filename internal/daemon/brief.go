@@ -15,8 +15,7 @@ func (s *projectStore) setBrief(project Project, sessionID, brief string) (Sessi
 		return Session{}, &requestError{http.StatusBadRequest, fmt.Sprintf("invalid brief: at most %d characters, got %d: keep it to what the human asked for and why", maxBrief, utf8.RuneCountInString(brief))}
 	}
 
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, sessionID)()
 	session, err := s.getSession(project.ID, sessionID)
 	if err != nil {
 		return Session{}, err

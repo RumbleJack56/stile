@@ -38,7 +38,7 @@ func newEventHub() *eventHub {
 	return &eventHub{subscribers: map[int]subscriber{}}
 }
 
-func watchKey(projectID, sessionID string) string {
+func sessionKey(projectID, sessionID string) string {
 	return projectID + "/" + sessionID
 }
 
@@ -65,7 +65,7 @@ func (h *eventHub) publish(e event) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for id, next := range h.subscribers {
-		if e.Type == changedEvent && next.watch != watchKey(e.Project, e.Session) {
+		if e.Type == changedEvent && next.watch != sessionKey(e.Project, e.Session) {
 			continue
 		}
 		select {
@@ -74,15 +74,6 @@ func (h *eventHub) publish(e event) {
 			delete(h.subscribers, id)
 			close(next.channel)
 		}
-	}
-}
-
-func (h *eventHub) closeAll() {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	for id, next := range h.subscribers {
-		delete(h.subscribers, id)
-		close(next.channel)
 	}
 }
 
@@ -96,7 +87,7 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	watch := ""
 	if project, session, found := strings.Cut(req.URL.Query().Get("watch"), "/"); found && projectIDPattern.MatchString(project) && sessionIDPattern.MatchString(session) {
-		watch = watchKey(project, session)
+		watch = sessionKey(project, session)
 		defer s.watchSession(project, session)()
 	}
 	events, cancel := s.events.subscribe(watch)
@@ -109,6 +100,8 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 	for {
 		select {
 		case <-req.Context().Done():
+			return
+		case <-s.serving.Done():
 			return
 		case next, open := <-events:
 			if !open {

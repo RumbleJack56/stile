@@ -29,7 +29,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 
 ## C. Stays up
 
-- [ ] **C1 (M). Locks, time limits and a clean stop.**
+- [x] **C1 (M). Locks, time limits and a clean stop.**
   - One lock per session, one Apply lock per project, a separate one for the heartbeat.
   - All git calls go through one helper with a time limit that kills git and its children. The error names the command and the limit.
   - `Serve` waits for running requests before it returns, so a stop or an upgrade cannot cut an Apply short.
@@ -72,6 +72,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 - [ ] **E2 (L). Apply in one step.** Build the result off the checkout with `merge-tree` and `commit-tree`, then `git merge --ff-only`.
   - Squash by default, Replay as a toggle. The request carries the tips the human saw; if either moved, ask to refresh.
   - Record the intent before the last step, and settle it when the daemon starts.
+  - After any failure or time-out too, not only at daemon start, Stile checks whether the branch already is at the target and records it as applied (a hanging post-merge hook proved this).
   - `doctor` asks for git 2.40.
   - *Done when:* `kill -9` at any point leaves `main` either untouched or fully applied and recorded.
 
