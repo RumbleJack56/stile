@@ -35,36 +35,37 @@ function ModeSwitch({ mode, onChange }: { mode: ReviewMode; onChange: (mode: Rev
   );
 }
 
-export function Review({ session, projectId }: { session: SessionDetail; projectId: string }) {
+export function Review({ session, projectId, replaced }: { session: SessionDetail; projectId: string; replaced?: string }) {
   const { commit, hunks, file_changes: fileChanges, selected } = session;
   const previousSelected = useRef(selected);
   const section = useRef<HTMLElement>(null);
   const { refresh } = useRefresh();
   const router = useRouter();
   const navigate = useNavigate();
-  const { walkRef, counts, current, mode, stepping, move, moveFile, jumpToHunk, switchMode } = useWalk(projectId, session.id, hunks, selected);
+  const { walkRef, unseen, follow, counts, current, mode, stepping, move, moveFile, jumpToHunk, switchMode } = useWalk(projectId, session.id, hunks, selected, replaced);
   const actions = useCommentActions(projectId, session.id);
   const binding = useBindings();
   const placedByHunk = useMemo(() => placeComments(session, selected), [session, selected]);
-  const { composing, draftText, startComment, stopComment, saveComment } = useComposer(actions, selected, hunks);
   const [submitOpen, setSubmitOpen] = useState(false);
+  const [overall, setOverall] = useState(session.draft.overall);
+  const { composing, draftText, startComment, stopComment, saveComment } = useComposer(actions, session, replaced, follow, addToNote);
   const [showAll, setShowAll] = useState(false);
   const confirmAccept = useRef<{ hunk: string; until: number } | null>(null);
   const commitsNav = useRef<HTMLElement>(null);
   useCommitMoves(projectId, session, commitsNav);
 
   const newestCommit = session.commits[0];
-  const seenNewest = useRef({ session: session.id, commit: newestCommit?.id });
+  const seenNewest = useRef(newestCommit?.id);
 
   useEffect(() => {
-    const seen = seenNewest.current;
-    if (seen.session === session.id && newestCommit && newestCommit.id !== seen.commit) {
+    if (!replaced && newestCommit && newestCommit.id !== seenNewest.current) {
       toast(`New commit ${newestCommit.id.slice(0, 7)}: ${newestCommit.subject}`);
     }
-    seenNewest.current = { session: session.id, commit: newestCommit?.id };
-  }, [session.id, newestCommit?.id]);
+    seenNewest.current = newestCommit?.id;
+  }, [newestCommit?.id]);
 
   useEffect(() => {
+    if (replaced) return;
     setShowAll(false);
     if (previousSelected.current !== selected) {
       previousSelected.current = selected;
@@ -73,6 +74,11 @@ export function Review({ session, projectId }: { session: SessionDetail; project
       if (top < 0 || top > window.innerHeight * 0.6) section.current?.scrollIntoView({ block: "start" });
     }
   }, [selected]);
+
+  function addToNote(addition: string) {
+    setOverall((note) => (note.trim() ? `${note}\n\n${addition}` : addition));
+    setSubmitOpen(true);
+  }
 
   function commentOnCurrent() {
     const at = walkRef.current;
@@ -138,7 +144,13 @@ export function Review({ session, projectId }: { session: SessionDetail; project
       announce(fileChanges.length > 0 && !isUncommitted ? "No hunks here. Accept the files with their buttons." : "No hunks to accept");
       return;
     }
-    toggleAccepted(Math.min(at.hunk, hunks.length - 1));
+    const index = Math.min(at.hunk, hunks.length - 1);
+    if (unseen.current === hunks[index].id) {
+      unseen.current = undefined;
+      toast(`Code changed. Press ${binding("accept")} again to accept this hunk`);
+      return;
+    }
+    toggleAccepted(index);
   }
 
   function toggleShowAll() {
@@ -230,7 +242,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
               )}
               <span>{isUncommitted ? "Uncommitted changes" : (commit?.subject ?? "Nothing to review")}</span>
             </h2>
-            {(hunks.length > 0 || session.draft.comments.length > 0) && (
+            {(hunks.length > 0 || session.draft.comments.length > 0 || session.draft.overall) && (
               <div className="review-actions">
                 {hunks.length > 0 && <ModeSwitch mode={mode} onChange={switchMode} />}
                 <button type="button" className={composing ? "secondary" : undefined} onClick={() => setSubmitOpen(true)}>
@@ -326,7 +338,7 @@ export function Review({ session, projectId }: { session: SessionDetail; project
           </p>
         )}
 
-        <SubmitDialog key={session.id} draft={session.draft} open={submitOpen} onClose={() => setSubmitOpen(false)} actions={actions} />
+        <SubmitDialog draft={session.draft} overall={overall} setOverall={setOverall} open={submitOpen} onClose={() => setSubmitOpen(false)} actions={actions} />
       </section>
     </>
   );

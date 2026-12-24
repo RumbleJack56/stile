@@ -38,8 +38,11 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 - [x] **C2 (S). Many tabs.** A hidden tab closes its live stream. When shown again it refreshes and reconnects. Browser Back shows current data.
   - Files: `activity.ts`, `server.go`.
   - *Done when:* eight tabs all load in Firefox, and a tab you return to is current.
-- [ ] **C3 (S). Keep a typed comment when its commit is rewritten.** When the agent amends or drops the commit you are reading, the page is replaced by an error and a half-typed comment is lost. Keep the text and say that the commit changed.
+- [x] **C3 (S). Keep a typed comment when its commit is rewritten.** When the agent amends or drops the commit you are reading, the page is replaced by an error and a half-typed comment is lost. Keep the text and say that the commit changed.
   - *Done when:* amending the commit you are commenting on keeps the text, and you can still send it.
+
+- [ ] **C4 (S). Keys and hidden hunks you can trust.** In hunk view `j` and `k` always move one hunk; step view keeps reading to the end first. Fast presses are never lost, `h` and `l` included. The page always says when hunks are hidden.
+  - *Done when:* `j` four times at 50 ms moves four hunks, and a subtask with 4 or 5 hunks says how many are hidden.
 
 ## D. Crash recovery
 
@@ -64,6 +67,15 @@ Then run `make install`: the installed `stile` is older than the last fixes.
   - Each `stile` call is logged with its time.
   - Files: `handover.go`, `activity.go`, `reviews.go` (the pinning), `SKILL.md`.
   - *Done when:* after `kill -9` mid-edit, with no note since the last commit, a fresh agent says what was being done, checks the half-written files and finishes the task.
+
+## U. The page
+
+Details, and what must not get lost: `docs/design-page.md`.
+
+- [ ] **U1 (M). One next step.** The top of the overview is one sentence and one button that follow the state. Apply and Submit live there.
+- [ ] **U2 (M). What is new, what is left.** Accepted marks in the panel, "new since review", replies linked to their fixes, your overall note readable after sending.
+- [ ] **U3 (M). Room for the code.** Title and Submit in the top bar, accepted subtasks fold.
+- [ ] **U4 (M). Quiet frame, honest when broken.** One logo, smaller search, `claude` only, a strip when Stile has stopped, working error pages. Split it if it is too big.
 
 ## E. Safe Apply
 
@@ -143,7 +155,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
 ## Known gaps (fix when they bite)
 
 - `\ No newline at end of file` is dropped. A merge commit's size counts everything it brought in.
-- Uncommitted changes cannot be explained. An edited hunk loses its explanation, on purpose.
+- Uncommitted changes cannot be explained. An edited hunk loses its explanation, on purpose. Edits typed into a saved draft comment are lost when its hunk changes.
 - `Prose` turns any line starting `- ` or `* ` into a list item, and a blank line splits an indented code block.
 - `FilePath` (HunkView) and `splitPath` (Navigator) split a path separately.
 - Scrolling inside a tall step is silent for screen readers.

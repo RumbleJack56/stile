@@ -1,5 +1,5 @@
 import { useRouter } from "@tanstack/react-router";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { addComment, Comment, deleteComment, Draft, editComment, Hunk, NewComment, ReviewRound, saveOverall, SessionDetail, Side, submitReview } from "./api";
 import { announce, toast } from "./Announcer";
 import { Time } from "./Time";
@@ -50,31 +50,39 @@ export type CommentActions = ReturnType<typeof useCommentActions>;
 
 export type Composing = { hunk: string; line: number; side: Side };
 
-export function useComposer(actions: CommentActions, selected: string, hunks: Hunk[]) {
+function carryComment(composing: Composing, before: Hunk[], after: Hunk[]): Composing | null {
+  const old = before.find((hunk) => hunk.id === composing.hunk)!;
+  const kept = after.find((hunk) => hunk.id === old.id);
+  if (kept && (composing.line === 0 || JSON.stringify(kept.lines) === JSON.stringify(old.lines))) return composing;
+  const sameFile = after.filter((hunk) => hunk.file === old.file);
+  const ordinal = before.filter((hunk) => hunk.file === old.file).indexOf(old);
+  const target = kept ?? sameFile[Math.min(ordinal, sameFile.length - 1)];
+  return target ? { hunk: target.id, line: 0, side: "" } : null;
+}
+
+export function useComposer(actions: CommentActions, { selected, hunks }: SessionDetail, replaced: string | undefined, follow: (before: Hunk[], commented?: string) => void, addToNote: (addition: string) => void) {
   const [composing, setComposing] = useState<Composing | null>(null);
   const draftText = useRef("");
   const opener = useRef<HTMLElement | null>(null);
   const lastView = useRef({ selected, hunks });
 
-  useEffect(() => {
-    setComposing(null);
-  }, [selected]);
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     const before = lastView.current;
     lastView.current = { selected, hunks };
-    if (!composing || before.selected !== selected || hunks.some((hunk) => hunk.id === composing.hunk)) return;
-    const old = before.hunks.find((hunk) => hunk.id === composing.hunk);
-    const sameFile = old ? hunks.filter((hunk) => hunk.file === old.file) : [];
-    if (!old || sameFile.length === 0) {
-      draftText.current = "";
-      setComposing(null);
-      toast("The code you were commenting on is gone, so the comment was dropped");
-      return;
+    const stayed = before.selected === selected || before.selected === replaced;
+    const held = stayed ? composing : null;
+    const carried = held && carryComment(held, before.hunks, hunks);
+    const changed = replaced ? "Commit changed" : "Code changed";
+    setComposing(carried);
+    if (replaced) follow(stayed ? before.hunks : [], (carried ?? held)?.hunk);
+    if (held && !carried && draftText.current.trim()) {
+      addToNote(`${before.hunks.find((hunk) => hunk.id === held.hunk)!.file}: ${draftText.current}`);
+      toast(`${changed}. Your comment is in the overall note`);
+    } else if (carried && carried !== held) {
+      toast(`${changed}. Your comment now points at the whole hunk`);
+    } else if (replaced) {
+      toast(changed);
     }
-    const ordinal = before.hunks.filter((hunk) => hunk.file === old.file).indexOf(old);
-    setComposing({ hunk: sameFile[Math.min(ordinal, sameFile.length - 1)].id, line: 0, side: "" });
-    toast("The code changed under your comment, so it now points at the whole hunk");
   }, [hunks]);
 
   function startComment(next: Composing) {
@@ -279,18 +287,18 @@ function excerpt(text: string): string {
   return flat.length > 90 ? `${flat.slice(0, 90)}…` : flat;
 }
 
-export function SubmitDialog({ draft, open, onClose, actions }: { draft: Draft; open: boolean; onClose: () => void; actions: CommentActions }) {
+export function SubmitDialog({ draft, overall, setOverall, open, onClose, actions }: { draft: Draft; overall: string; setOverall: (text: string) => void; open: boolean; onClose: () => void; actions: CommentActions }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const skipSave = useRef(false);
   const titleId = useId();
   const fieldId = useId();
-  const [overall, setOverall] = useState(draft.overall);
+  const saved = useRef(draft.overall);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const empty = draft.comments.length === 0 && overall.trim() === "";
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!open || dialog.current?.open) return;
     setError("");
     skipSave.current = false;
@@ -298,6 +306,11 @@ export function SubmitDialog({ draft, open, onClose, actions }: { draft: Draft; 
     field.current?.focus();
     field.current?.setSelectionRange(overall.length, overall.length);
   }, [open]);
+
+  useLayoutEffect(() => {
+    if (overall.trim() === saved.current) setOverall(draft.overall);
+    saved.current = draft.overall;
+  }, [draft.overall]);
 
   function handleClose() {
     if (!skipSave.current && overall.trim() !== draft.overall) {

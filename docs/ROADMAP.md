@@ -37,6 +37,7 @@ Groups in build order. The owner approves a group, its slices are built and show
 | **B. Honest accept** | Every change needs your accept, including binaries | Today some changes land unaccepted |
 | **C. Stays up** | One stuck session cannot block others; many tabs work | Every later group runs several sessions |
 | **D. Crash recovery** | You see that an agent died, and a new one can take over | The most common real failure |
+| **U. The page** | One clear next step per session, what is new and what is left at a glance, more room for the code, a quieter frame | The mock test and the product pass of 2026-12-25 showed that every review runs into these gaps. Details in `design-page.md` |
 | **E. Safe Apply** | Conflicts show before the click; Apply lands fully or not at all | Syncing builds on it |
 | **F. Better hunks** | Sensible splits, folded lockfiles, renames, a faster overview | Changes hunk ids, so it comes before H and before real use |
 | **G. Damaged and finished sessions** | Broken sessions stay visible; applied ones can be archived | Needed for daily use |
