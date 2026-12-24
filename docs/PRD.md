@@ -264,7 +264,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
 
 ### F20. Skills
 
-`stile-protocol` is the only skill. It holds short rules, a table of the commands and how to set up; the glossary and the code rules live in the binary. `stile init` copies it to `.claude/skills/stile-protocol/` and never overwrites a copy. **v1 (D1):** it is also installed where other agents look, and `init` says when a copy is old. **After v1:** skills for the retro (F19), for rule changes (F18) and for drafting a config (F5).
+`stile-protocol` is the only skill. It holds short rules, a table of the commands and how to set up; the glossary and the code rules live in the binary. `stile init` writes it to `.agents/skills/stile-protocol/`, where other agents look, and links `.claude/skills/stile-protocol` to it. It never overwrites a copy: it says when one is older than the build or edited, and `stile init --update-skill` replaces it and keeps the old one in the git directory (`stile-replaced/`). **After v1:** skills for the retro (F19), for rule changes (F18) and for drafting a config (F5).
 
 ### F21. Privacy and retention
 
@@ -320,7 +320,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
 ~/.local/state/stile/
   daemon.json, daemon.log       pid and port; log
 <repo>
-  stile.toml, .claude/skills/stile-protocol/
+  stile.toml, .agents/skills/stile-protocol/, .claude/skills/stile-protocol (link)
   .git: stile.projectId, stile/<session> branches, refs/stile/<session>/review-<n>
 ```
 

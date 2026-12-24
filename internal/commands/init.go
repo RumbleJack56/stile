@@ -1,8 +1,11 @@
 package commands
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"stile/internal/config"
@@ -11,11 +14,16 @@ import (
 	"stile/internal/skills"
 )
 
-const InitUsage = "init"
+const InitUsage = "init [--update-skill]"
 
 func Init(args []string) int {
-	if exit := rejectArguments("init", args); exit != 0 {
-		return exit
+	flags := newFlags("init")
+	updateSkill := flags.Bool("update-skill", false, "")
+	if err := flags.Parse(args); err != nil {
+		return usageError("init", InitUsage, err.Error())
+	}
+	if flags.NArg() != 0 {
+		return usageError("init", InitUsage, fmt.Sprintf("takes no arguments, got %q", flags.Arg(0)))
 	}
 	if Doctor(nil) != 0 {
 		fmt.Fprintln(os.Stderr, "\nstile init: fix the problems above first, nothing was changed")
@@ -58,47 +66,58 @@ func Init(args []string) int {
 		fmt.Printf("config:  %s already exists, left as is\n", config.FileName)
 	}
 
-	installed, err := skills.Install(repoRoot)
+	skillLines, outdated, err := skills.Install(repoRoot, *updateSkill)
+	for _, line := range skillLines {
+		fmt.Printf("skills:  %s\n", line)
+	}
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
 		return 1
 	}
-	setupPaths := []string{config.FileName}
-	for _, skill := range installed {
-		if skill.Written {
-			fmt.Printf("skills:  wrote %s\n", skill.Path)
-		} else {
-			fmt.Printf("skills:  %s already exists, left as is\n", skill.Path)
-		}
-		setupPaths = append(setupPaths, skill.Path)
+	if outdated {
+		return 0
 	}
 
-	if err := printCommitNotice(repoRoot, setupPaths); err != nil {
+	if err := printCommitNotice(repoRoot); err != nil {
 		fmt.Fprintf(os.Stderr, "stile init: %v\n", err)
 		return 1
 	}
 	return 0
 }
 
-func printCommitNotice(repoRoot string, setupPaths []string) error {
-	var uncommitted []string
-	for _, path := range setupPaths {
-		changed, err := gitdeps.HasUncommittedChanges(repoRoot, path)
-		if err != nil {
-			return err
+func printCommitNotice(repoRoot string) error {
+	var paths []string
+	for _, setupPath := range []string{config.FileName, skills.CopyPath, skills.LinkPath} {
+		path := skills.Location(repoRoot, setupPath)
+		if !filepath.IsLocal(path) {
+			continue
 		}
-		if changed {
-			uncommitted = append(uncommitted, path)
+		location, file := path, path
+		if info, err := os.Lstat(filepath.Join(repoRoot, path)); err == nil && info.IsDir() {
+			path += "/"
+			file = path + "SKILL.md"
+		}
+		changed, err := gitdeps.HasUncommittedChanges(repoRoot, location)
+		ignored, ignoredErr := gitdeps.IsIgnored(repoRoot, file)
+		if err := errors.Join(err, ignoredErr); err != nil {
+			return fmt.Errorf("%w. If %s was a submodule, run `git rm --cached %s`, commit that, then run `stile init` again", err, location, location)
+		}
+		if ignored {
+			fmt.Printf("commit:  git ignores %s, so sessions will not have it. Un-ignore it if you want them to.\n", path)
+		} else if changed && !slices.Contains(paths, shellQuote(path)) {
+			paths = append(paths, shellQuote(path))
 		}
 	}
-	if len(uncommitted) == 0 {
+	if len(paths) == 0 {
 		return nil
 	}
 
-	paths := strings.Join(uncommitted, " ")
-	fmt.Printf("commit:  not committed yet: %s\n", paths)
-	fmt.Println("         Stile sessions start from your last commit, so the agent cannot see these files until you commit them.")
-	fmt.Println("         To commit just these files, run:")
-	fmt.Printf("           git -C %q add %s && git -C %q commit -m \"Add Stile setup\" -- %s\n", repoRoot, paths, repoRoot, paths)
+	git, list := "git -C "+shellQuote(repoRoot), strings.Join(paths, " ")
+	fmt.Println("commit:  Stile sessions start from your last commit, so the agent cannot see the setup until you commit it:")
+	fmt.Printf("           %s add %s && %s commit -m 'Add Stile setup' -- %s\n", git, list, git, list)
 	return nil
+}
+
+func shellQuote(text string) string {
+	return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'"
 }
