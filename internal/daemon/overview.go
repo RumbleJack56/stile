@@ -35,7 +35,7 @@ type sessionOverview struct {
 }
 
 func (s *projectStore) describeOverview(project Project, session Session) (sessionOverview, error) {
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	commits, generated, err := sessionCommits(project, session)
 	if err != nil {
 		return sessionOverview{}, err
 	}
@@ -45,12 +45,12 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		if err != nil {
 			return sessionOverview{}, err
 		}
-		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit.ID)
+		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit.ID, generated)
 		if err != nil {
 			return sessionOverview{}, err
 		}
 		entry := overviewCommit{
-			commitSummary: commitSummary{BranchCommit: branchCommit, Large: ledger.IsLargeCommit(branchCommit.Added, branchCommit.Removed)},
+			commitSummary: summarizeCommit(branchCommit, generated),
 			Body:          commit.Body,
 			Hunks:         make([]overviewHunk, len(hunks)),
 			FileChanges:   fileChanges,
@@ -65,7 +65,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		}
 		overview.Commits = append(overview.Commits, entry)
 	}
-	if overview.Apply, _, err = s.applyCheck(project, session); err != nil {
+	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
 	return overview, nil

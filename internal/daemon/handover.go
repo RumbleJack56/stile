@@ -31,7 +31,7 @@ type Handover struct {
 func (s *projectStore) handover(project Project, session Session) (Handover, error) {
 	report := Handover{Session: session, Activity: s.readActivity(project.ID, session.ID).current()}
 
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	commits, generated, err := sessionCommits(project, session)
 	if err != nil {
 		return Handover{}, err
 	}
@@ -40,7 +40,7 @@ func (s *projectStore) handover(project Project, session Session) (Handover, err
 		if err != nil {
 			return Handover{}, err
 		}
-		hunks, err := s.hunkReport(project, session, branchCommit, nil)
+		hunks, err := s.hunkReport(project, session, branchCommit, generated, nil)
 		if err != nil {
 			return Handover{}, err
 		}

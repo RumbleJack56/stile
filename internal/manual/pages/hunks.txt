@@ -2,8 +2,9 @@ Lists the hunks Stile built from one of your commits, each with the id that
 `stile annotate` needs, and says which still have no why. Read-only. Run it
 after every commit, from inside the session worktree. Never write ids yourself:
 copy them from this output. It also lists the commit's file changes, which
-have no lines to show (a binary file, a mode, an empty file). The human has to
-accept them too, so mention them when you report.
+are not shown as hunks (a binary file, a mode, an empty file, or a generated
+file). The human has to accept file changes too,
+so mention them when you report.
 
 flags:
   --commit <ref>  the commit to list: a sha, a short sha or an expression such

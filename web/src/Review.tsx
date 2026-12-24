@@ -248,7 +248,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
               )}
               <span>{isUncommitted ? "Uncommitted changes" : (commit?.subject ?? "Nothing to review")}</span>
             </h2>
-            {(hunks.length > 0 || session.draft.comments.length > 0 || session.draft.overall) && (
+            {(hasChanges || session.draft.comments.length > 0 || session.draft.overall) && (
               <div className="review-actions">
                 {hunks.length > 0 && <ModeSwitch mode={mode} onChange={switchMode} />}
                 <button type="button" className={composing ? "secondary" : undefined} onClick={() => setSubmitOpen(true)}>

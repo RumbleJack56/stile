@@ -48,7 +48,9 @@ const uncommittedSelection = "uncommitted"
 
 type commitSummary struct {
 	gitdeps.BranchCommit
-	Large bool `json:"large"`
+	Added   int  `json:"added"`
+	Removed int  `json:"removed"`
+	Large   bool `json:"large"`
 }
 
 type uncommittedSummary struct {
@@ -293,12 +295,12 @@ func (s *projectStore) moveBase(project Project, sessionID, ref string) (Session
 	return session, nil
 }
 
-func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.FileChange, error) {
+func uncommittedHunks(session Session, snapshot string, generated map[string]bool) ([]reviewHunk, []ledger.FileChange, error) {
 	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines, ledger.SectionStart.String())
 	if err != nil {
 		return nil, nil, err
 	}
-	derived, err := ledger.Derive(patch)
+	derived, err := ledger.Derive(patch, generated)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading the uncommitted changes: %w", err)
 	}
@@ -311,10 +313,10 @@ func (s *projectStore) viewHunks(project Project, session Session, selection str
 		if err != nil {
 			return nil, err
 		}
-		hunks, _, err := uncommittedHunks(session, snapshot)
+		hunks, _, err := uncommittedHunks(session, snapshot, nil)
 		return hunks, err
 	}
-	hunks, _, err := s.commitHunks(project, session, selection)
+	hunks, _, err := s.commitHunks(project, session, selection, nil)
 	return hunks, err
 }
 
@@ -331,17 +333,21 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		return sessionDetail{}, err
 	}
 	detail.CommitsAhead = len(commits)
-	for _, commit := range commits {
-		detail.Commits = append(detail.Commits, commitSummary{BranchCommit: commit, Large: ledger.IsLargeCommit(commit.Added, commit.Removed)})
-	}
 
+	var uncommitted []gitdeps.FileLines
 	snapshot, snapshotErr := gitdeps.SnapshotWorktree(session.Worktree)
 	if snapshotErr == nil {
-		var totals gitdeps.DiffTotals
-		if totals, snapshotErr = gitdeps.DiffTotalsBetween(session.Worktree, "HEAD", snapshot); snapshotErr == nil {
-			detail.Uncommitted = uncommittedSummary{Files: totals.Files, Added: totals.Added, Removed: totals.Removed, Large: ledger.IsLargeCommit(totals.Added, totals.Removed)}
-		}
+		uncommitted, snapshotErr = gitdeps.FileLinesBetween(session.Worktree, "HEAD", snapshot)
 	}
+	generated, err := findGenerated(project, session, append(filesOf(commits), uncommitted...))
+	if err != nil {
+		return sessionDetail{}, err
+	}
+	for _, commit := range commits {
+		detail.Commits = append(detail.Commits, summarizeCommit(commit, generated))
+	}
+	added, removed := countedLines(uncommitted, generated)
+	detail.Uncommitted = uncommittedSummary{Files: len(uncommitted), Added: added, Removed: removed, Large: ledger.IsLargeCommit(added, removed)}
 	if snapshotErr != nil {
 		log.Printf("reading the uncommitted changes of session %q: %v", session.ID, snapshotErr)
 		detail.Uncommitted.Error = snapshotErr.Error()
@@ -372,11 +378,11 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 			return sessionDetail{}, err
 		}
 		detail.Commit = &commit
-		detail.Hunks, detail.FileChanges, err = s.commitHunks(project, session, detail.Selected)
+		detail.Hunks, detail.FileChanges, err = s.commitHunks(project, session, detail.Selected, generated)
 		return detail, err
 	}
 
-	detail.Hunks, detail.FileChanges, err = uncommittedHunks(session, snapshot)
+	detail.Hunks, detail.FileChanges, err = uncommittedHunks(session, snapshot, generated)
 	return detail, err
 }
 
