@@ -32,8 +32,7 @@ func (s *projectStore) readAccepted(projectID, sessionID string) (map[string][]s
 }
 
 func (s *projectStore) setAccepted(project Project, session Session, request acceptRequest) error {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	if len(request.Changes) == 0 {
 		return &requestError{http.StatusBadRequest, "name at least one change"}

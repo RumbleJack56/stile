@@ -237,10 +237,13 @@ func (s *projectStore) createSession(project Project, title string) (Session, er
 	return session, nil
 }
 
-func (s *projectStore) moveBase(project Project, session Session, ref string) (Session, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+func (s *projectStore) moveBase(project Project, sessionID, ref string) (Session, error) {
+	defer s.lockSession(project.ID, sessionID)()
 
+	session, err := s.getSession(project.ID, sessionID)
+	if err != nil {
+		return Session{}, err
+	}
 	newBase, err := gitdeps.ResolveCommit(project.Path, ref)
 	if err != nil {
 		return Session{}, &requestError{http.StatusBadRequest, err.Error()}
@@ -466,7 +469,7 @@ func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	updated, err := s.moveBase(project, session, ref)
+	updated, err := s.moveBase(project, session.ID, ref)
 	if err != nil {
 		writeFailure(w, err, "move the base")
 		return

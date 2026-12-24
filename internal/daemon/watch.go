@@ -36,7 +36,7 @@ func (s *projectStore) announcing(handler http.HandlerFunc) http.HandlerFunc {
 }
 
 func (s *projectStore) watchSession(projectID, sessionID string) func() {
-	key := watchKey(projectID, sessionID)
+	key := sessionKey(projectID, sessionID)
 	s.pollersMu.Lock()
 	defer s.pollersMu.Unlock()
 	if s.pollers == nil {

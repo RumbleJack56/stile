@@ -133,6 +133,14 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 		block("Your checkout is in the middle of %s: finish or abort it first.", operation)
 	}
 
+	staged, err := gitdeps.HasStagedChanges(project.Path)
+	if err != nil {
+		return applyStatus{}, nil, err
+	}
+	if staged {
+		block("Your checkout has staged changes: commit, stash or unstage them first.")
+	}
+
 	if len(commits) > 0 {
 		files, err := gitdeps.ChangedFiles(project.Path, session.BaseCommit, commits[0].ID)
 		if err != nil {
@@ -158,8 +166,11 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 }
 
 func (s *projectStore) apply(project Project, session Session) (Applied, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.applyLocks.lock(project.ID)()
+	defer s.lockSession(project.ID, session.ID)()
+	if s.serving.Err() != nil {
+		return Applied{}, &requestError{http.StatusConflict, "Stile is stopping, so nothing was applied: run `stile open`, then apply again"}
+	}
 
 	status, commits, err := s.applyCheck(project, session)
 	if err != nil {
@@ -176,8 +187,8 @@ func (s *projectStore) apply(project Project, session Session) (Applied, error) 
 	for index, commit := range commits {
 		oldestFirst[len(commits)-1-index] = commit.ID
 	}
-	if err := gitdeps.CherryPick(project.Path, oldestFirst); err != nil {
-		return Applied{}, &requestError{http.StatusConflict, fmt.Sprintf("the commits do not apply cleanly to %s, so nothing was changed. git said: %v", status.Branch, err)}
+	if err := gitdeps.CherryPick(project.Path, before, oldestFirst); err != nil {
+		return Applied{}, &requestError{http.StatusConflict, fmt.Sprintf("the commits could not be applied to %s: %v", status.Branch, err)}
 	}
 	created, err := gitdeps.RevList(project.Path, before, "HEAD")
 	if err != nil {

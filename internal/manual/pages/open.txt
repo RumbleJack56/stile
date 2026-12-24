@@ -14,6 +14,9 @@ Outside a git repo it opens the Projects page instead: every registered project,
 most recently active first, with its folder, its sessions and any agent that is
 working.
 
+If a daemon of another build is running, or an old one is still stopping, it
+waits for that one to exit and says so. An Apply can make that take minutes.
+
 takes one flag, --resume, and no arguments.
 
 output:
@@ -26,5 +29,5 @@ If no browser can be opened it prints "could not open a browser" on stderr,
 shows the url, and still exits 0.
 
 exit codes: 0 ok, 1 failure (the daemon did not start within 3s, the message
-names the log file), 2 wrong usage (an argument, or a
-flag other than --resume).
+names the log file; or the old daemon is still finishing work), 2 wrong usage
+(an argument, or a flag other than --resume).

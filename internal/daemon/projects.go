@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,12 +34,15 @@ type Project struct {
 }
 
 type projectStore struct {
-	mu        sync.Mutex
-	sessionMu sync.Mutex
-	dir       string
-	events    *eventHub
-	pollersMu sync.Mutex
-	pollers   map[string]*sessionPoller
+	serving       context.Context
+	mu            sync.Mutex
+	sessionLocks  keyedLock
+	activityLocks keyedLock
+	applyLocks    keyedLock
+	dir           string
+	events        *eventHub
+	pollersMu     sync.Mutex
+	pollers       map[string]*sessionPoller
 }
 
 type projectSummary struct {

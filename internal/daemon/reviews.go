@@ -236,8 +236,7 @@ func missingComment(id string, reviews []Review) error {
 }
 
 func (s *projectStore) addComment(project Project, session Session, request commentRequest) (Draft, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	text, err := cleanText(request.Text, "a comment")
 	if err != nil {
@@ -290,8 +289,7 @@ func (s *projectStore) addComment(project Project, session Session, request comm
 }
 
 func (s *projectStore) editComment(project Project, session Session, id, text string) (Draft, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	text, err := cleanText(text, "a comment")
 	if err != nil {
@@ -310,8 +308,7 @@ func (s *projectStore) editComment(project Project, session Session, id, text st
 }
 
 func (s *projectStore) deleteComment(project Project, session Session, id string) (Draft, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	draft, reviews, err := s.readReviewState(project.ID, session.ID)
 	if err != nil {
@@ -326,8 +323,7 @@ func (s *projectStore) deleteComment(project Project, session Session, id string
 }
 
 func (s *projectStore) saveOverall(project Project, session Session, text string) (Draft, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	text = strings.TrimSpace(text)
 	if utf8.RuneCountInString(text) > maxCommentRunes {
@@ -342,8 +338,7 @@ func (s *projectStore) saveOverall(project Project, session Session, text string
 }
 
 func (s *projectStore) submitReview(project Project, session Session) (Review, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	draft, reviews, err := s.readReviewState(project.ID, session.ID)
 	if err != nil {
@@ -394,8 +389,7 @@ func (s *projectStore) submitReview(project Project, session Session) (Review, e
 }
 
 func (s *projectStore) replyToComment(project Project, session Session, id string, request replyRequest) (Comment, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	if request.Status != replyAddressed && request.Status != replyWontDo {
 		return Comment{}, &requestError{http.StatusBadRequest, fmt.Sprintf("status must be %q or %q", replyAddressed, replyWontDo)}
@@ -465,8 +459,7 @@ func (s *projectStore) handleReply(w http.ResponseWriter, req *http.Request) {
 }
 
 func (s *projectStore) closeReview(project Project, session Session, number int, summary string) (Review, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	summary, err := cleanText(summary, "the summary")
 	if err != nil {
