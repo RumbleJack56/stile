@@ -35,9 +35,11 @@ Then run `make install`: the installed `stile` is older than the last fixes.
   - `Serve` waits for running requests before it returns, so a stop or an upgrade cannot cut an Apply short.
   - Files: `git.go`, `projects.go`, `sessions.go`, `reviews.go`, `activity.go`, `apply.go`, `server.go`.
   - *Done when:* with one Apply hung on a signing prompt, `stile status` in another session answers at once, and a normal stop mid-Apply leaves it finished and recorded.
-- [ ] **C2 (S). Many tabs.** A hidden tab closes its live stream. When shown again it refreshes and reconnects.
-  - Files: `activity.ts`.
+- [x] **C2 (S). Many tabs.** A hidden tab closes its live stream. When shown again it refreshes and reconnects. Browser Back shows current data.
+  - Files: `activity.ts`, `server.go`.
   - *Done when:* eight tabs all load in Firefox, and a tab you return to is current.
+- [ ] **C3 (S). Keep a typed comment when its commit is rewritten.** When the agent amends or drops the commit you are reading, the page is replaced by an error and a half-typed comment is lost. Keep the text and say that the commit changed.
+  - *Done when:* amending the commit you are commenting on keeps the text, and you can still send it.
 
 ## D. Crash recovery
 
@@ -83,7 +85,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 - [ ] **F2 (M). Generated files.** `linguist-generated` in `.gitattributes`, plus a short list of known lockfiles, folds a file into one card with its size. One accept per file, no why needed. Read the attributes from the session's base commit, so an agent cannot hide its own code.
 - [ ] **F3 (S). Renames.** A rename shows as a rename plus its real edits.
 - [ ] **F4 (S). Limits.** Larger or paged input for `annotate` and output for `hunks`, and Accept all (its 64 KB body is full near 5,900 hunks), a clear error past them, and a cap on untracked files.
-- [ ] **F5 (M). Speed and disk.** Keep derived hunks per commit in memory and in a cache folder that can be deleted and rebuilt, keyed by commit id and splitter version. Viewing stops writing objects into the real repo.
+- [ ] **F5 (M). Speed and disk.** Keep derived hunks per commit in memory and in a cache folder that can be deleted and rebuilt, keyed by commit id and splitter version. Viewing stops writing objects into the real repo. The live-update poller takes its baseline after the stream reports open, so on a very slow repo an edit made in between can be missed; wait for the baseline first.
   - *Done when:* the overview of 40 commits runs a handful of git processes instead of 133, and deleting the cache changes nothing but the first load.
 
 ## G. Damaged and finished sessions
