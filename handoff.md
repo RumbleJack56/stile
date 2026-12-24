@@ -1,12 +1,12 @@
 # Stile handoff
 
-Read this first, then `TODO.md`. It holds what Stile is, how the code is laid out, the invariants that must not break, and how the owner wants to work. History belongs in `git log`, not here.
+Read this first, then `docs/ROADMAP.md` (the order of work) and `TODO.md` (the build list for v1). It holds what Stile is, how the code is laid out, the invariants that must not break, and how the owner wants to work. History belongs in `git log`, not here.
 
 ## What Stile is
 
 A local review gate between a coding agent (Claude Code, agy, pi, omp) and your git repo. The agent works in an isolated git worktree on a shadow branch. Stile turns each commit into small hunks that you read in a browser, GitHub-style, comment on, and send back. The real branch changes only on Apply (not built).
 
-- Spec: `Stile-PRD.md`. A destination, not a task list: never implement a whole section at once. Do not read or restore old spec material (the 11k-line Design Spec was deleted; the pre-reset code is the git tag `pre-reset`).
+- Spec: `docs/PRD.md`. A destination, not a task list: never implement a whole section at once. Do not read or restore old spec material (the 11k-line Design Spec was deleted; the pre-reset code is the git tag `pre-reset`).
 - Built: project and session registry, worktrees and shadow branches, commits and uncommitted changes as hunks, the agent's per-hunk explanations and order, step mode, comments and Submit for revision, the agent working state with live updates over SSE, the Projects page, the keyboard layer with rebinding, Settings. Planned: see `TODO.md`.
 - Gitignored on purpose (owner): the installed skills `modern-web-guidance`, `design-taste-frontend`, `taste-copywriting`, `.taste-skill/`, `skills-lock.json`. They stay on disk and work.
 
@@ -76,10 +76,10 @@ Data on stdout, `--json` where there is structured output, failures as `stile <c
 ## How to work with this owner (binding)
 
 1. **Thin vertical slices.** Every change leaves `make build && ./bin/stile <something>` doing something real. Never build a whole spec section or layer.
-2. **Slice loop.** Propose the next slice in 2-3 lines (what it does, how the owner will see it, decisions with a recommendation) and wait for a yes; an explicit "implement" counts. Build only that, run it, show real output, keep the docs in step (see "Every slice" in `TODO.md`).
+2. **Slice loop.** On 2026-12-24 the owner approved building `TODO.md` groups A to I without stopping, one pull request per slice, each stacked on the one before. Stop only for a decision that changes what gets built, or a surprise. Outside that run, the owner approves one group at a time. Every slice is run and shown, and keeps the docs in step (see "Every slice" in `TODO.md`).
 3. **Explain changes plainly:** a short why per change and the alternative rejected.
 4. **No tests, no test audits.** The gate is `gofmt -l .` (empty), `go vet ./...`, `npx tsc --noEmit` in `web/`, `make build`, and actually running the binary.
-5. **No subagents** unless the owner asks (they have, for read-only research and one product-design critique). Brief them verbosely and read-only; decide yourself. Haiku subagents are executors: write the full spec, they never plan.
+5. **Subagents.** For the v1 run: an Opus agent (high effort) codes one slice, then an Opus agent (medium) reviews for errors and deviations and a Sonnet agent (medium) reviews strictly for structure and bloat; the coder fixes, the parent verifies and opens the pull request. One subagent also runs probes, benchmarks and browser checks and reports only conclusions. Otherwise none unless the owner asks. Haiku subagents are executors: write the full spec, they never plan.
 6. **No code comments.** Descriptive names carry the meaning. Struct methods over loose helpers; only `main` calls `os.Exit`.
 7. **Lean.** One mechanism per job, no forwarding wrappers, no knobs or packages a running slice does not use, do not pre-split files. Keep the codebase clean: small files, CSS by concern.
 8. **Commits.** Only when asked. **Never add Co-Authored-By or any attribution line.** Stage explicit paths. Push only when asked.

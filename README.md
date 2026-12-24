@@ -223,5 +223,5 @@ Early and in active development.
 - [ ] Review stages: step back to the code as it was at each review
 - [ ] Setup commands and checks from `stile.toml`
 
-The roadmap is [`TODO.md`](TODO.md), the product spec is [`Stile-PRD.md`](Stile-PRD.md), and the visual language is [`Design-Guide.md`](Design-Guide.md).
+The roadmap is [`docs/ROADMAP.md`](docs/ROADMAP.md), the product spec is [`docs/PRD.md`](docs/PRD.md), and the visual language is [`Design-Guide.md`](Design-Guide.md).
 
