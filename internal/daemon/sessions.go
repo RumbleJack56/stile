@@ -61,16 +61,16 @@ type uncommittedSummary struct {
 
 type sessionDetail struct {
 	Session
-	CommitsAhead int                `json:"commits_ahead"`
-	Commits      []commitSummary    `json:"commits"`
-	Uncommitted  uncommittedSummary `json:"uncommitted"`
-	Selected     string             `json:"selected"`
-	Commit       *gitdeps.Commit    `json:"commit"`
-	Hunks        []reviewHunk       `json:"hunks"`
-	Unshown      []ledger.Unshown   `json:"unshown"`
-	Draft        Draft              `json:"draft"`
-	Reviews      []Review           `json:"reviews"`
-	Activity     Activity           `json:"activity"`
+	CommitsAhead int                 `json:"commits_ahead"`
+	Commits      []commitSummary     `json:"commits"`
+	Uncommitted  uncommittedSummary  `json:"uncommitted"`
+	Selected     string              `json:"selected"`
+	Commit       *gitdeps.Commit     `json:"commit"`
+	Hunks        []reviewHunk        `json:"hunks"`
+	FileChanges  []ledger.FileChange `json:"file_changes"`
+	Draft        Draft               `json:"draft"`
+	Reviews      []Review            `json:"reviews"`
+	Activity     Activity            `json:"activity"`
 }
 
 type sessionListItem struct {
@@ -237,10 +237,13 @@ func (s *projectStore) createSession(project Project, title string) (Session, er
 	return session, nil
 }
 
-func (s *projectStore) moveBase(project Project, session Session, ref string) (Session, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+func (s *projectStore) moveBase(project Project, sessionID, ref string) (Session, error) {
+	defer s.lockSession(project.ID, sessionID)()
 
+	session, err := s.getSession(project.ID, sessionID)
+	if err != nil {
+		return Session{}, err
+	}
 	newBase, err := gitdeps.ResolveCommit(project.Path, ref)
 	if err != nil {
 		return Session{}, &requestError{http.StatusBadRequest, err.Error()}
@@ -285,7 +288,7 @@ func (s *projectStore) moveBase(project Project, session Session, ref string) (S
 	return session, nil
 }
 
-func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.Unshown, error) {
+func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.FileChange, error) {
 	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
 	if err != nil {
 		return nil, nil, err
@@ -294,7 +297,7 @@ func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading the uncommitted changes: %w", err)
 	}
-	return withAnnotations(derived.Hunks, nil), derived.Unshown, nil
+	return withAnnotations(derived.Hunks, nil), derived.FileChanges, nil
 }
 
 func (s *projectStore) viewHunks(project Project, session Session, selection string) ([]reviewHunk, error) {
@@ -311,7 +314,7 @@ func (s *projectStore) viewHunks(project Project, session Session, selection str
 }
 
 func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
-	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, Unshown: []ledger.Unshown{}, Activity: s.readActivity(project.ID, session.ID)}
+	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, FileChanges: []ledger.FileChange{}, Activity: s.readActivity(project.ID, session.ID)}
 
 	var err error
 	if detail.Draft, detail.Reviews, err = s.readReviewState(project.ID, session.ID); err != nil {
@@ -364,11 +367,11 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 			return sessionDetail{}, err
 		}
 		detail.Commit = &commit
-		detail.Hunks, detail.Unshown, err = s.commitHunks(project, session, detail.Selected)
+		detail.Hunks, detail.FileChanges, err = s.commitHunks(project, session, detail.Selected)
 		return detail, err
 	}
 
-	detail.Hunks, detail.Unshown, err = uncommittedHunks(session, snapshot)
+	detail.Hunks, detail.FileChanges, err = uncommittedHunks(session, snapshot)
 	return detail, err
 }
 
@@ -466,7 +469,7 @@ func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
-	updated, err := s.moveBase(project, session, ref)
+	updated, err := s.moveBase(project, session.ID, ref)
 	if err != nil {
 		writeFailure(w, err, "move the base")
 		return

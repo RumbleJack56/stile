@@ -24,6 +24,14 @@ const (
 
 var gitHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
 
+var modeReasons = map[[2]string]string{
+	{"100644", "100755"}: "made executable (100644 to 100755)",
+	{"100755", "100644"}: "no longer executable (100755 to 100644)",
+	{"", "100755"}:       "added as an executable",
+	{"", "120000"}:       "added as a symlink",
+	{"", "160000"}:       "added as a submodule",
+}
+
 type Line struct {
 	Kind string `json:"kind"`
 	Old  int    `json:"old,omitempty"`
@@ -45,14 +53,25 @@ type Hunk struct {
 	Lines     []Line `json:"lines"`
 }
 
-type Unshown struct {
-	File   string `json:"file"`
-	Reason string `json:"reason"`
+type FileChange struct {
+	ID       string `json:"id"`
+	File     string `json:"file"`
+	Reason   string `json:"reason"`
+	Accepted bool   `json:"accepted"`
 }
 
 type Result struct {
-	Hunks   []Hunk
-	Unshown []Unshown
+	Hunks       []Hunk
+	FileChanges []FileChange
+}
+
+type fileHeader struct {
+	file    string
+	oldMode string
+	newMode string
+	oldBlob string
+	newBlob string
+	binary  bool
 }
 
 type span struct {
@@ -71,7 +90,7 @@ func IsLargeCommit(added, removed int) bool {
 
 func Derive(patch string) (Result, error) {
 	p := &parser{lines: strings.Split(patch, "\n")}
-	result := Result{Hunks: []Hunk{}, Unshown: []Unshown{}}
+	result := Result{Hunks: []Hunk{}, FileChanges: []FileChange{}}
 	for p.pos < len(p.lines) {
 		line := p.lines[p.pos]
 		p.pos++
@@ -112,34 +131,72 @@ func fingerprint(hunk Hunk) string {
 	return hex.EncodeToString(digest.Sum(nil))[:fingerprintLength]
 }
 
-func (p *parser) parseFile(file string, result *Result) error {
-	binary := false
+func (p *parser) parseFileHeader(file string) fileHeader {
+	header := fileHeader{file: file}
 	for p.pos < len(p.lines) {
 		line := p.lines[p.pos]
 		if strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "@@ ") {
 			break
 		}
-		if strings.HasPrefix(line, "Binary files ") || line == "GIT binary patch" {
-			binary = true
+		lastWord := line[strings.LastIndex(line, " ")+1:]
+		switch {
+		case strings.HasPrefix(line, "old mode "), strings.HasPrefix(line, "deleted file mode "):
+			header.oldMode = lastWord
+		case strings.HasPrefix(line, "new mode "), strings.HasPrefix(line, "new file mode "):
+			header.newMode = lastWord
+		case strings.HasPrefix(line, "index "):
+			header.oldBlob, header.newBlob, _ = strings.Cut(strings.Fields(line)[1], "..")
+		case strings.HasPrefix(line, "Binary files "):
+			header.binary = true
 		}
 		p.pos++
 	}
+	return header
+}
 
-	hunkCount := 0
+func (h fileHeader) changeID() string {
+	digest := sha256.Sum256([]byte(strings.Join([]string{h.file, h.oldMode, h.newMode, h.oldBlob, h.newBlob}, "\x00")))
+	return hex.EncodeToString(digest[:])[:fingerprintLength]
+}
+
+func (h fileHeader) changeReason(hasHunks bool) string {
+	action := "changed"
+	switch {
+	case h.oldMode == "" && h.newMode != "":
+		action = "added"
+	case h.oldMode != "" && h.newMode == "":
+		action = "deleted"
+	}
+	var reasons []string
+	switch {
+	case h.binary:
+		reasons = append(reasons, action+", but git shows no lines: a binary file, or one marked -diff")
+	case !hasHunks && action != "changed":
+		reasons = append(reasons, "empty file "+action)
+	}
+	if reason, found := modeReasons[[2]string{h.oldMode, h.newMode}]; found {
+		reasons = append(reasons, reason)
+	}
+	if len(reasons) == 0 && !hasHunks {
+		return "changed, but git shows no lines"
+	}
+	return strings.Join(reasons, "; ")
+}
+
+func (p *parser) parseFile(file string, result *Result) error {
+	header := p.parseFileHeader(file)
+	hasHunks := false
 	for p.pos < len(p.lines) && strings.HasPrefix(p.lines[p.pos], "@@ ") {
 		group, err := p.parseGitHunk()
 		if err != nil {
 			return fmt.Errorf("%s: %w", file, err)
 		}
 		result.Hunks = append(result.Hunks, split(file, group)...)
-		hunkCount++
+		hasHunks = true
 	}
 
-	switch {
-	case binary:
-		result.Unshown = append(result.Unshown, Unshown{File: file, Reason: "binary file"})
-	case hunkCount == 0:
-		result.Unshown = append(result.Unshown, Unshown{File: file, Reason: "mode change or empty file"})
+	if reason := header.changeReason(hasHunks); reason != "" {
+		result.FileChanges = append(result.FileChanges, FileChange{ID: header.changeID(), File: file, Reason: reason})
 	}
 	return nil
 }

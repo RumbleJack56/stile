@@ -30,17 +30,16 @@ export function Palette() {
       dialog.current?.showModal();
       field.current?.focus();
     };
-    // Ctrl or ⌘ + K opens the palette through the shared key handler, which ignores keys while a dialog is open, so the palette closes itself here.
     const element = dialog.current;
-    function onKeyDown(event: KeyboardEvent) {
+    function closeOnSearchChord(event: KeyboardEvent) {
       if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
         event.preventDefault();
         element?.close();
       }
     }
-    element?.addEventListener("keydown", onKeyDown);
+    element?.addEventListener("keydown", closeOnSearchChord);
     return () => {
-      element?.removeEventListener("keydown", onKeyDown);
+      element?.removeEventListener("keydown", closeOnSearchChord);
       openPalette = () => {};
     };
   }, []);

@@ -7,7 +7,6 @@ import (
 	"stile/internal/ledger"
 )
 
-// overviewHunk is a hunk without its lines: enough to list it on the session overview.
 type overviewHunk struct {
 	ID        string `json:"id"`
 	File      string `json:"file"`
@@ -25,9 +24,9 @@ type overviewHunk struct {
 
 type overviewCommit struct {
 	commitSummary
-	Body    string         `json:"body"`
-	Hunks   []overviewHunk `json:"hunks"`
-	Unshown int            `json:"unshown"`
+	Body        string              `json:"body"`
+	Hunks       []overviewHunk      `json:"hunks"`
+	FileChanges []ledger.FileChange `json:"file_changes"`
 }
 
 type sessionOverview struct {
@@ -46,7 +45,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		if err != nil {
 			return sessionOverview{}, err
 		}
-		hunks, unshown, err := s.commitHunks(project, session, branchCommit.ID)
+		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit.ID)
 		if err != nil {
 			return sessionOverview{}, err
 		}
@@ -54,7 +53,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 			commitSummary: commitSummary{BranchCommit: branchCommit, Large: ledger.IsLargeCommit(branchCommit.Added, branchCommit.Removed)},
 			Body:          commit.Body,
 			Hunks:         make([]overviewHunk, len(hunks)),
-			Unshown:       len(unshown),
+			FileChanges:   fileChanges,
 		}
 		for index, hunk := range hunks {
 			entry.Hunks[index] = overviewHunk{

@@ -19,7 +19,6 @@ function skipToDiff(event: React.MouseEvent) {
   document.getElementById("diff")?.focus();
 }
 
-// The Uncommitted entry is listed when there is something in it, or when it is the open view.
 export function showsUncommitted({ uncommitted, selected }: SessionDetail): boolean {
   return (!uncommitted.error && uncommitted.files > 0) || selected === UNCOMMITTED;
 }

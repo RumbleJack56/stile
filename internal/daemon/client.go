@@ -14,14 +14,16 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"stile/internal/gitdeps"
 )
 
 const (
 	startTimeout   = 3 * time.Second
-	stopTimeout    = 6 * time.Second
+	stopTimeout    = shutdownTimeout + 10*time.Second
 	pollInterval   = 50 * time.Millisecond
 	requestTimeout = time.Second
-	gitTimeout     = 30 * time.Second
+	replyTimeout   = gitdeps.SlowLimit + 30*time.Second
 	maxReplyBody   = 4 << 20
 )
 
@@ -50,26 +52,40 @@ func EnsureRunning() (info Info, started bool, err error) {
 	if err != nil {
 		return Info{}, false, err
 	}
-	if s.running() {
-		if s.version == Version() {
-			return s.info, false, nil
-		}
+	running := s.running()
+	if running && s.version == Version() {
+		return s.info, false, nil
+	}
+	if running {
 		if err := s.stop(); err != nil {
 			return Info{}, false, err
+		}
+	}
+	if !s.gone() {
+		fmt.Fprintln(os.Stderr, "waiting for the old stile daemon to finish its work")
+		if !waitUntil(stopTimeout, func() bool { return s.gone() || s.current() }) {
+			return Info{}, false, fmt.Errorf("the old daemon (pid %d) is still finishing work after %s: run the command again when it has exited, or stop it yourself", s.info.PID, stopTimeout)
+		}
+		if s.current() {
+			return s.info, false, nil
 		}
 	}
 	if err := s.spawn(); err != nil {
 		return Info{}, false, err
 	}
-
-	deadline := time.Now().Add(startTimeout)
-	for time.Now().Before(deadline) {
-		if s.running() {
-			return s.info, true, nil
-		}
-		time.Sleep(pollInterval)
+	if !waitUntil(startTimeout, s.running) {
+		return Info{}, false, fmt.Errorf("daemon did not start within %s (see %s)", startTimeout, s.logPath)
 	}
-	return Info{}, false, fmt.Errorf("daemon did not start within %s (see %s)", startTimeout, s.logPath)
+	return s.info, true, nil
+}
+
+func waitUntil(limit time.Duration, done func() bool) bool {
+	for deadline := time.Now().Add(limit); time.Now().Before(deadline); time.Sleep(pollInterval) {
+		if done() {
+			return true
+		}
+	}
+	return false
 }
 
 func (i Info) Register(project Project) error {
@@ -143,7 +159,7 @@ func (i Info) call(method, path string, request, response any, agent bool) error
 	if request != nil {
 		httpRequest.Header.Set("Content-Type", "application/json")
 	}
-	client := http.Client{Timeout: gitTimeout}
+	client := http.Client{Timeout: replyTimeout}
 	resp, err := client.Do(httpRequest)
 	if err != nil {
 		return err
@@ -252,15 +268,22 @@ func (s *state) stop() error {
 	if err := syscall.Kill(pid, syscall.SIGTERM); err != nil && !errors.Is(err, syscall.ESRCH) {
 		return fmt.Errorf("stopping the old daemon (pid %d): %w", pid, err)
 	}
+	return nil
+}
 
-	deadline := time.Now().Add(stopTimeout)
-	for time.Now().Before(deadline) {
-		if !s.running() {
-			return nil
-		}
-		time.Sleep(pollInterval)
+func (s *state) current() bool {
+	return s.running() && s.version == Version()
+}
+
+func (s *state) gone() bool {
+	if s.running() {
+		return false
 	}
-	return fmt.Errorf("the old daemon (pid %d) did not stop within %s: stop it yourself, then run the command again", pid, stopTimeout)
+	lock, err := s.lock()
+	if err == nil {
+		lock.Close()
+	}
+	return !errors.Is(err, syscall.EWOULDBLOCK)
 }
 
 func (s *state) spawn() error {

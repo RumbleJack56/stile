@@ -4,32 +4,32 @@ The build list for v1, in order. Why this order, and what comes after v1: `docs/
 
 Groups A to I are approved. Each slice is one pull request, stacked on the one before (`handoff.md`, "How to work with this owner"). Stop before J.
 
-**Next: group A, housekeeping.**
+**Next: group C, stays up.**
 
 ## A. Housekeeping
 
 - [x] Move the PRD to `docs/PRD.md`, write `docs/ROADMAP.md`, rewrite this file, move old findings and designs into `docs/`.
 - [x] Delete the merged `worktree-agent-*` branches and their worktrees. Ignore `.claude/worktrees/` and `web/.taste-skill/`.
-- [ ] **A1 (S). Trim the PRD.** Replace staleness, restack, revisions, threads, directives, the queue and the MCP-style capability table with one "Dropped" list. Replace its milestones with a link to the roadmap.
-- [ ] **A2 (S). Correct old statements.** `handoff.md` (Apply "not built", port `127.0.0.1:0`, breadcrumbs), `overview.txt` ("no apply command yet"), `status.txt` (no `brief` in the JSON).
-- [ ] **A3 (S). Remove code comments.** The rule is none, and there are about 30 comment lines. Rename where a comment carried the meaning.
+- [x] **A1 (S). Trim the PRD.** Replace staleness, restack, revisions, threads, directives, the queue and the MCP-style capability table with one "Dropped" list. Replace its milestones with a link to the roadmap.
+- [x] **A2 (S). Correct old statements.** `handoff.md` (Apply "not built", port `127.0.0.1:0`, breadcrumbs), `overview.txt` ("no apply command yet"), `status.txt` (no `brief` in the JSON).
+- [x] **A3 (S). Remove code comments.** The rule is none, and there are about 30 comment lines. Rename where a comment carried the meaning.
 
 Then run `make install`: the installed `stile` is older than the last fixes.
 
 ## B. Honest accept
 
-- [ ] **B1 (S). Accept what has no hunks.** Binary files, mode changes, empty files and `-diff` files become cards you accept.
+- [x] **B1 (S). Accept what has no hunks.** Binary files, mode changes, empty files and `-diff` files become cards you accept.
   - An id from the path, the reason, and the old and new mode and blob. `ledger.go` parses these from the patch header, so `DiffPatch` needs full blob ids.
   - They count in "N of M accepted", in Accept all, and in what blocks Apply. A `-diff` text file is no longer called binary.
   - Files: `ledger.go`, `annotations.go`, `apply.go`, `overview.go`, `Overview.tsx`, `Review.tsx`.
   - *Done when:* a session with only a binary, only a `chmod` or only an empty file stays blocked until its card is accepted.
-- [ ] **B2 (S). Accept per commit.** `accepted.json` keeps the hunk id under its commit. The request names the commit. No migration: there is no real data.
+- [x] **B2 (S). Accept per commit.** `accepted.json` keeps the hunk id under its commit. The request names the commit. No migration: there is no real data.
   - Files: `accepted.go`, `annotations.go`, `api.ts` and its callers.
   - *Done when:* adding a line, reverting it and adding it again asks for three accepts.
 
 ## C. Stays up
 
-- [ ] **C1 (M). Locks, time limits and a clean stop.**
+- [x] **C1 (M). Locks, time limits and a clean stop.**
   - One lock per session, one Apply lock per project, a separate one for the heartbeat.
   - All git calls go through one helper with a time limit that kills git and its children. The error names the command and the limit.
   - `Serve` waits for running requests before it returns, so a stop or an upgrade cannot cut an Apply short.
@@ -72,6 +72,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 - [ ] **E2 (L). Apply in one step.** Build the result off the checkout with `merge-tree` and `commit-tree`, then `git merge --ff-only`.
   - Squash by default, Replay as a toggle. The request carries the tips the human saw; if either moved, ask to refresh.
   - Record the intent before the last step, and settle it when the daemon starts.
+  - After any failure or time-out too, not only at daemon start, Stile checks whether the branch already is at the target and records it as applied (a hanging post-merge hook proved this).
   - `doctor` asks for git 2.40.
   - *Done when:* `kill -9` at any point leaves `main` either untouched or fully applied and recorded.
 
@@ -81,7 +82,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
   - *Done when:* a new file with ten functions gives about ten hunks, and an import edit no longer merges with the function below it.
 - [ ] **F2 (M). Generated files.** `linguist-generated` in `.gitattributes`, plus a short list of known lockfiles, folds a file into one card with its size. One accept per file, no why needed. Read the attributes from the session's base commit, so an agent cannot hide its own code.
 - [ ] **F3 (S). Renames.** A rename shows as a rename plus its real edits.
-- [ ] **F4 (S). Limits.** Larger or paged input for `annotate` and output for `hunks`, a clear error past them, and a cap on untracked files.
+- [ ] **F4 (S). Limits.** Larger or paged input for `annotate` and output for `hunks`, and Accept all (its 64 KB body is full near 5,900 hunks), a clear error past them, and a cap on untracked files.
 - [ ] **F5 (M). Speed and disk.** Keep derived hunks per commit in memory and in a cache folder that can be deleted and rebuilt, keyed by commit id and splitter version. Viewing stops writing objects into the real repo.
   - *Done when:* the overview of 40 commits runs a handful of git processes instead of 133, and deleting the cache changes nothing but the first load.
 

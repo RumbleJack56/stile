@@ -13,18 +13,17 @@ import (
 	"syscall"
 	"time"
 
+	"stile/internal/gitdeps"
 	"stile/web"
 )
 
 const (
 	healthBody      = "stile\n"
-	shutdownTimeout = 5 * time.Second
+	shutdownTimeout = 2*gitdeps.SlowLimit + time.Minute
 	defaultPort     = 4747
 	portEnv         = "STILE_PORT"
 )
 
-// listen binds the daemon's port: $STILE_PORT when it is set (an error if that port is taken),
-// else 4747, else any free port, so the page keeps one address and its saved settings.
 func listen() (net.Listener, error) {
 	if value := os.Getenv(portEnv); value != "" {
 		port, err := strconv.Atoi(value)
@@ -49,9 +48,17 @@ func Serve() error {
 	if err != nil {
 		return err
 	}
-	if s.running() {
-		return fmt.Errorf("already running on %s (pid %d)", s.info.Addr(), s.info.PID)
+	lock, err := s.lock()
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		if s.running() {
+			return fmt.Errorf("already running on %s (pid %d)", s.info.Addr(), s.info.PID)
+		}
+		return errors.New("another stile daemon is still finishing its work or just starting: try again in a moment")
 	}
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
 
 	dir, err := projectsDir()
 	if err != nil {
@@ -70,13 +77,16 @@ func Serve() error {
 	}
 	defer s.remove()
 
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	version := Version()
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(versionHeader, version)
 		fmt.Fprint(w, healthBody)
 	})
-	projects := &projectStore{dir: dir, events: newEventHub()}
+	projects := &projectStore{serving: ctx, dir: dir, events: newEventHub()}
 	mux.HandleFunc("GET /api/events", projects.handleEvents)
 	mux.HandleFunc("GET /api/projects", projects.handleListProjects)
 	mux.HandleFunc("POST /api/projects", projects.handleRegister)
@@ -107,20 +117,21 @@ func Serve() error {
 	}
 	mux.Handle("GET /", uiHandler(uiFiles))
 	server := &http.Server{Handler: mux}
-	server.RegisterOnShutdown(projects.events.closeAll)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
+	stopped := make(chan error, 1)
 	go func() {
 		<-ctx.Done()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
-		server.Shutdown(shutdownCtx)
+		stopped <- server.Shutdown(shutdownCtx)
 	}()
 
 	log.Printf("listening on %s (pid %d)", s.info.Addr(), s.info.PID)
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	if err := <-stopped; err != nil {
+		return fmt.Errorf("stopped with requests still running: %w", err)
 	}
 	return nil
 }

@@ -61,9 +61,10 @@ type HunkInfo struct {
 }
 
 type HunkReport struct {
-	Commit  CommitRef  `json:"commit"`
-	Updated []string   `json:"updated,omitempty"`
-	Hunks   []HunkInfo `json:"hunks"`
+	Commit      CommitRef           `json:"commit"`
+	Updated     []string            `json:"updated,omitempty"`
+	Hunks       []HunkInfo          `json:"hunks"`
+	FileChanges []ledger.FileChange `json:"file_changes"`
 }
 
 type reviewHunk struct {
@@ -118,7 +119,7 @@ func orderKey(order int) int {
 	return math.MaxInt
 }
 
-func (s *projectStore) commitHunks(project Project, session Session, commitID string) ([]reviewHunk, []ledger.Unshown, error) {
+func (s *projectStore) commitHunks(project Project, session Session, commitID string) ([]reviewHunk, []ledger.FileChange, error) {
 	patch, err := gitdeps.DiffPatch(project.Path, commitID+"^1", commitID, ledger.ContextLines)
 	if err != nil {
 		return nil, nil, err
@@ -137,9 +138,12 @@ func (s *projectStore) commitHunks(project Project, session Session, commitID st
 	}
 	hunks := withAnnotations(derived.Hunks, annotations)
 	for index := range hunks {
-		hunks[index].Accepted = accepted[hunks[index].ID]
+		hunks[index].Accepted = slices.Contains(accepted[commitID], hunks[index].ID)
 	}
-	return hunks, derived.Unshown, nil
+	for index := range derived.FileChanges {
+		derived.FileChanges[index].Accepted = slices.Contains(accepted[commitID], derived.FileChanges[index].ID)
+	}
+	return hunks, derived.FileChanges, nil
 }
 
 func (s *projectStore) branchCommit(project Project, session Session, ref string) (gitdeps.BranchCommit, error) {
@@ -188,11 +192,11 @@ func truncateRunes(text string, limit int) string {
 }
 
 func (s *projectStore) hunkReport(project Project, session Session, commit gitdeps.BranchCommit, updated []string) (HunkReport, error) {
-	hunks, _, err := s.commitHunks(project, session, commit.ID)
+	hunks, fileChanges, err := s.commitHunks(project, session, commit.ID)
 	if err != nil {
 		return HunkReport{}, err
 	}
-	report := HunkReport{Commit: CommitRef{ID: commit.ID, Subject: commit.Subject}, Updated: updated, Hunks: make([]HunkInfo, len(hunks))}
+	report := HunkReport{Commit: CommitRef{ID: commit.ID, Subject: commit.Subject}, Updated: updated, Hunks: make([]HunkInfo, len(hunks)), FileChanges: fileChanges}
 	for index, hunk := range hunks {
 		report.Hunks[index] = HunkInfo{
 			ID: hunk.ID, File: hunk.File, OldStart: hunk.OldStart, OldCount: hunk.OldCount, NewStart: hunk.NewStart, NewCount: hunk.NewCount,
@@ -203,8 +207,7 @@ func (s *projectStore) hunkReport(project Project, session Session, commit gitde
 }
 
 func (s *projectStore) annotate(project Project, session Session, request annotateRequest) (HunkReport, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.lockSession(project.ID, session.ID)()
 
 	if len(request.Annotations) == 0 {
 		return HunkReport{}, &requestError{http.StatusBadRequest, "no annotations: give at least one hunk with its why"}

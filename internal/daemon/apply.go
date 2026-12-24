@@ -15,7 +15,6 @@ const (
 	dirtyFilesListed = 5
 )
 
-// Applied records an Apply: the branch, its commit before, and the new commits on it, oldest first.
 type Applied struct {
 	At      time.Time `json:"at"`
 	Branch  string    `json:"branch"`
@@ -45,8 +44,6 @@ func (s *projectStore) readApplied(projectID, sessionID string) (*Applied, error
 	return &applied, nil
 }
 
-// applyCheck says whether the session's commits can be applied to the main checkout's branch. It lists every blocker, so the page shows them all at once.
-// The commits it returns are newest first, as gitdeps.BranchCommits gives them.
 func (s *projectStore) applyCheck(project Project, session Session) (applyStatus, []gitdeps.BranchCommit, error) {
 	status := applyStatus{Blockers: []string{}}
 	block := func(format string, values ...any) {
@@ -108,19 +105,24 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	total, accepted := 0, 0
 	for _, commit := range commits {
-		hunks, _, err := s.commitHunks(project, session, commit.ID)
+		hunks, fileChanges, err := s.commitHunks(project, session, commit.ID)
 		if err != nil {
 			return applyStatus{}, nil, err
 		}
+		total += len(hunks) + len(fileChanges)
 		for _, hunk := range hunks {
-			total++
 			if hunk.Accepted {
+				accepted++
+			}
+		}
+		for _, change := range fileChanges {
+			if change.Accepted {
 				accepted++
 			}
 		}
 	}
 	if accepted < total {
-		block("%d of %d hunks are not accepted yet.", total-accepted, total)
+		block("%d of %d changes are not accepted yet.", total-accepted, total)
 	}
 
 	operation, err := gitdeps.OperationInProgress(project.Path)
@@ -129,6 +131,14 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 	}
 	if operation != "" {
 		block("Your checkout is in the middle of %s: finish or abort it first.", operation)
+	}
+
+	staged, err := gitdeps.HasStagedChanges(project.Path)
+	if err != nil {
+		return applyStatus{}, nil, err
+	}
+	if staged {
+		block("Your checkout has staged changes: commit, stash or unstage them first.")
 	}
 
 	if len(commits) > 0 {
@@ -156,8 +166,11 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 }
 
 func (s *projectStore) apply(project Project, session Session) (Applied, error) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.applyLocks.lock(project.ID)()
+	defer s.lockSession(project.ID, session.ID)()
+	if s.serving.Err() != nil {
+		return Applied{}, &requestError{http.StatusConflict, "Stile is stopping, so nothing was applied: run `stile open`, then apply again"}
+	}
 
 	status, commits, err := s.applyCheck(project, session)
 	if err != nil {
@@ -174,8 +187,8 @@ func (s *projectStore) apply(project Project, session Session) (Applied, error) 
 	for index, commit := range commits {
 		oldestFirst[len(commits)-1-index] = commit.ID
 	}
-	if err := gitdeps.CherryPick(project.Path, oldestFirst); err != nil {
-		return Applied{}, &requestError{http.StatusConflict, fmt.Sprintf("the commits do not apply cleanly to %s, so nothing was changed. git said: %v", status.Branch, err)}
+	if err := gitdeps.CherryPick(project.Path, before, oldestFirst); err != nil {
+		return Applied{}, &requestError{http.StatusConflict, fmt.Sprintf("the commits could not be applied to %s: %v", status.Branch, err)}
 	}
 	created, err := gitdeps.RevList(project.Path, before, "HEAD")
 	if err != nil {

@@ -66,8 +66,7 @@ func (s *projectStore) setActivity(project Project, session Session, state, note
 		note = ""
 	}
 
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.activityLocks.lock(sessionKey(project.ID, session.ID))()
 	now := time.Now().UTC()
 	activity := Activity{State: state, Note: note, Since: now, LastSeen: now}
 	if previous := s.readActivity(project.ID, session.ID); previous.State == state && !previous.Since.IsZero() {
@@ -80,8 +79,7 @@ func (s *projectStore) setActivity(project Project, session Session, state, note
 }
 
 func (s *projectStore) touchActivity(projectID, sessionID string) {
-	s.sessionMu.Lock()
-	defer s.sessionMu.Unlock()
+	defer s.activityLocks.lock(sessionKey(projectID, sessionID))()
 	activity := s.readActivity(projectID, sessionID)
 	if activity.State != StateWorking || time.Since(activity.LastSeen) < heartbeatInterval {
 		return

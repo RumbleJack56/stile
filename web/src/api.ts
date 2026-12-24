@@ -62,9 +62,11 @@ export type Hunk = {
   lines: DiffLine[];
 };
 
-export type Unshown = {
+export type FileChange = {
+  id: string;
   file: string;
   reason: string;
+  accepted: boolean;
 };
 
 export type CommitSummary = {
@@ -131,17 +133,19 @@ export type SessionDetail = Session & {
   selected: string;
   commit: Commit | null;
   hunks: Hunk[];
-  unshown: Unshown[];
+  file_changes: FileChange[];
   draft: Draft;
   reviews: ReviewRound[];
 };
 
 export type OverviewHunk = Pick<Hunk, "id" | "file" | "old_start" | "old_count" | "new_start" | "new_count" | "added" | "removed" | "oversized" | "why" | "order" | "accepted">;
 
+export type Reviewable = OverviewHunk | FileChange;
+
 export type OverviewCommit = CommitSummary & {
   body: string;
   hunks: OverviewHunk[];
-  unshown: number;
+  file_changes: FileChange[];
 };
 
 export type Applied = {
@@ -273,8 +277,8 @@ export function saveBrief(projectId: string, sessionId: string, brief: string): 
   return write(`${sessionPath(projectId, sessionId)}/brief`, "POST", { brief });
 }
 
-export function setAccepted(projectId: string, sessionId: string, hunks: string[], accepted: boolean): Promise<void> {
-  return write(`${sessionPath(projectId, sessionId)}/accepted`, "PUT", { hunks, accepted });
+export function setAccepted(projectId: string, sessionId: string, changes: Record<string, string[]>, accepted: boolean): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/accepted`, "PUT", { accepted, changes });
 }
 
 export function applySession(projectId: string, sessionId: string): Promise<void> {
