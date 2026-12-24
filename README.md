@@ -68,7 +68,7 @@ cd your-repo
 stile init       # checks git, starts the daemon, writes stile.toml, installs the agent skill
 ```
 
-`init` prints a ready `git commit` command for the files it wrote. Run it: a session starts from the last commit, so the agent can only see the skill once it is committed.
+`init` prints a ready `git commit` command for the files it wrote. Run it: a session starts from the last commit, so the agent can only see the skill once it is committed. After you update Stile, run `stile init` again: it says when the repo's skill is older than your build.
 
 **3. Review**
 
@@ -184,7 +184,7 @@ Not until you press Apply. The agent commits to `stile/<session>` in a separate 
 <details>
 <summary><b>What does it put in my repo, and where does it keep its data?</b></summary>
 
-In the repo: `stile.toml`, the skill at `.claude/skills/stile-protocol`, a random project id in `.git/config`, and each session's shadow branch and review rounds, pinned as refs under `refs/stile/` so the code you reviewed is never lost. Everything else lives outside it, in `$XDG_DATA_HOME/stile` (sessions, worktrees, comments) and `$XDG_STATE_HOME/stile` (the daemon's pid and log).
+In the repo: `stile.toml`, the skill at `.agents/skills/stile-protocol` (linked from `.claude/skills`), a random project id in `.git/config`, and each session's shadow branch and review rounds, pinned as refs under `refs/stile/` so the code you reviewed is never lost. Everything else lives outside it, in `$XDG_DATA_HOME/stile` (sessions, worktrees, comments) and `$XDG_STATE_HOME/stile` (the daemon's pid and log).
 </details>
 
 <details>
@@ -202,7 +202,7 @@ No. The daemon listens on `127.0.0.1` only, and the code's only network calls ar
 <details>
 <summary><b>Which agents work with it?</b></summary>
 
-Claude Code is the one it has been tried with, and `init` installs the skill in Claude Code's format. The page also gives start commands for agy, pi and omp. Other agents can follow `stile help` the same way, but that is untested.
+Claude Code is the one it has been tried with, and `init` installs the skill in `.agents/skills`, linked from `.claude/skills` for Claude Code. The page also gives start commands for agy, pi and omp. Other agents can follow `stile help` the same way, but that is untested.
 </details>
 
 <details>

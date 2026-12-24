@@ -112,6 +112,25 @@ func HasUncommittedChanges(repoRoot, path string) (bool, error) {
 	return strings.TrimSpace(output) != "", nil
 }
 
+func IsIgnored(repoRoot, path string) (bool, error) {
+	_, err := quick.run(repoRoot, "check-ignore", "--quiet", "--", path)
+	if foundNothing(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("checking %s with git check-ignore: %w", path, err)
+	}
+	return true, nil
+}
+
+func CommonDir(repoRoot string) (string, error) {
+	output, err := quick.run(repoRoot, "rev-parse", "--path-format=absolute", "--git-common-dir")
+	if err != nil {
+		return "", fmt.Errorf("finding the git directory of %s: %w", repoRoot, err)
+	}
+	return strings.TrimSpace(output), nil
+}
+
 func ResolveCommit(repoRoot, ref string) (string, error) {
 	output, err := quick.run(repoRoot, "rev-parse", "--verify", "--quiet", ref+"^{commit}")
 	if foundNothing(err) {

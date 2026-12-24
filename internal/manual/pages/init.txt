@@ -1,6 +1,6 @@
 Sets up stile in the current git repo. The human normally runs it; run it
 yourself only when they ask you to set stile up. It works from anywhere inside
-the repo and takes no arguments or flags.
+the repo.
 
 In order:
   1. Runs the checks of `stile doctor`. If one fails it stops, changes nothing
@@ -9,18 +9,23 @@ In order:
   3. Registers the project: stores a random project id in the repo's local git
      config (.git/config) and tells the daemon about it.
   4. Writes stile.toml if it does not exist.
-  5. Writes .claude/skills/stile-protocol if it does not exist.
-It never overwrites a file, so running it twice is safe.
+  5. Installs the skill where it is missing: .agents/skills/stile-protocol, and
+     .claude/skills/stile-protocol as a link to it.
+Running it twice is safe: it never overwrites a file.
+
+--update-skill replaces a skill that differs from this build and moves the old
+one into the repo's git directory; the output says where. Ask the human before
+you run it: the old copy may hold their edits.
 
 output: lines starting `daemon:`, `project:`, `config:`, `skills:`, and when
-the files it wrote are not committed yet, a `commit:` notice with a ready git
-command.
+the setup is not committed yet, a `commit:` notice with a ready git command. If
+the skill is out of date, it ends with the update command instead.
 
 The commit notice matters. A session starts from the last commit, so an agent
 in a session cannot see stile.toml or the skill until they are committed. When
 it appears: tell the human, offer to run the printed command, and run it only
 after they say yes, exactly as printed. Do not amend it or change its message.
 
-exit codes: 0 ok, 1 failure, 2 wrong usage (any argument). Failures are one
+exit codes: 0 ok, 1 failure, 2 wrong usage. Failures are one
 line on stderr: a failed doctor check, not inside a git repo, or the daemon did
 not start within 3s (the message names the log file).

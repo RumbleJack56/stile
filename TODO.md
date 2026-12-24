@@ -46,7 +46,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 
 ## D. Crash recovery
 
-- [ ] **D1 (S). Skill where agents look, and kept fresh.** Install it in `.agents/skills` and link it from `.claude/skills`. `stile init` says when a repo's copy is old and offers the update; it never overwrites an edited copy silently.
+- [x] **D1 (S). Skill where agents look, and kept fresh.** Install it in `.agents/skills` and link it from `.claude/skills`. `stile init` says when a repo's copy is old and offers the update; it never overwrites an edited copy silently.
   - First in this group, because the slices below change the skill, and today no change reaches a repo that is already set up.
   - Files: `skills.go`, `init.go`, `init.txt`.
 - [ ] **D2 (M). Know whether the agent is alive.** `stile work start` records the agent's process id, its start time and the chat id.
