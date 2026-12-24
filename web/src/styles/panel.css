@@ -167,14 +167,6 @@ a.commit[aria-current],
   border-color: color-mix(in srgb, var(--warn-text) 50%, transparent);
 }
 
-.working-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  color: var(--leaf);
-  border-color: color-mix(in srgb, var(--leaf) 50%, transparent);
-}
-
 .done-tag {
   color: var(--leaf);
   border-color: color-mix(in srgb, var(--leaf) 50%, transparent);

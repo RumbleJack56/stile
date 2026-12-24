@@ -61,7 +61,10 @@ function connect() {
     dropped = true;
   });
   source.addEventListener("open", () => {
-    if (dropped) scheduleRefresh();
+    if (dropped) {
+      live.clear();
+      scheduleRefresh();
+    }
     dropped = false;
   });
   source.addEventListener("activity", (message) => {
@@ -105,9 +108,10 @@ export function useNow(intervalMs: number): number {
   return now;
 }
 
-export type ActivityKind = "working" | "stalled" | "idle" | "none";
+export type ActivityKind = "working" | "stalled" | "stopped" | "idle" | "none";
 
 export function activityKind(activity: Activity, now: number): ActivityKind {
+  if (activity.state === "stopped") return "stopped";
   if (activity.state === "working") return now - lastHeard(activity) > stalledAfterMs ? "stalled" : "working";
   return activity.since ? "idle" : "none";
 }
