@@ -22,7 +22,7 @@ export function nextUnaccepted(oldestFirst: OverviewCommit[]): { commit: string;
   return commit && { commit: commit.id };
 }
 
-export function commitsSince(oldestFirst: OverviewCommit[], tip: string, base: string): OverviewCommit[] {
+export function commitsSince<T extends Pick<CommitSummary, "id">>(oldestFirst: T[], tip: string, base: string): T[] {
   const index = oldestFirst.findIndex(({ id }) => id === tip);
   return index === -1 && tip !== base ? [] : oldestFirst.slice(index + 1);
 }

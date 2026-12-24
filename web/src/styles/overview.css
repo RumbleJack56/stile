@@ -3,6 +3,19 @@
   padding-block-end: 20vh;
 }
 
+.latest-round {
+  max-inline-size: 70ch;
+  margin-block-end: 2rem;
+  padding-inline-start: 0.75rem;
+  font-size: var(--text-md);
+  border-inline-start: 2px solid var(--line-strong);
+}
+
+.latest-round h3 {
+  margin: 0;
+  font-size: inherit;
+}
+
 .subtasks {
   display: grid;
   gap: 1.25rem;

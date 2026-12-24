@@ -8,9 +8,11 @@ import { capitalize, fileName, plural, rangeLabel } from "./diffLines";
 import { Fraction } from "./Fraction";
 import { FilePath } from "./HunkView";
 import { Icon } from "./Icons";
+import { AcceptedMark } from "./Commits";
 import { NextStep } from "./NextStep";
 import { usePaletteItems } from "./palette";
 import { Prose } from "./Prose";
+import { LatestRound } from "./Rounds";
 
 function fileCount(changes: Reviewable[]): number {
   return new Set(changes.map((change) => change.file)).size;
@@ -67,10 +69,10 @@ function ProcessMap({ hunks, projectId, sessionId, commitId }: { hunks: Overview
             <tr key={hunk.id}>
               <td className="num muted">
                 {hunk.accepted ? (
-                  <span className="status-done" title="Accepted">
-                    <Icon name="check" size={13} />
-                    <span className="sr-only">{index + 1}, accepted</span>
-                  </span>
+                  <>
+                    <span className="sr-only">{index + 1}, </span>
+                    <AcceptedMark />
+                  </>
                 ) : (
                   index + 1
                 )}
@@ -172,6 +174,7 @@ export function processMarkdown(session: SessionDetail, overview: SessionOvervie
 
 export function Overview({ session, overview, projectId }: { session: SessionDetail; overview: SessionOverview; projectId: string }) {
   const oldestFirst = [...overview.commits].reverse();
+  const latestReview = session.reviews.at(-1);
 
   usePaletteItems(
     oldestFirst.length > 0 ? [{ id: "act-markdown", group: "Actions", label: "Copy as Markdown", icon: "copy", run: () => copyToClipboard(processMarkdown(session, overview), true) }] : [],
@@ -183,6 +186,7 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
         Overview
       </h2>
       <NextStep session={session} overview={overview} projectId={projectId} />
+      {latestReview && (latestReview.overall || latestReview.done) && <LatestRound review={latestReview} />}
 
       {oldestFirst.length > 0 && (
         <ol className="subtasks" aria-label="Subtasks, in the order the agent did them">

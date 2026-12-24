@@ -1,10 +1,10 @@
-import { useRouter } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { addComment, Comment, deleteComment, Draft, editComment, Hunk, NewComment, ReviewRound, saveOverall, SessionDetail, Side, submitReview } from "./api";
+import { addComment, Comment, deleteComment, Draft, editComment, Hunk, NewComment, saveOverall, SessionDetail, Side, submitReview } from "./api";
 import { announce, toast } from "./Announcer";
-import { Time } from "./Time";
+import { subtaskNumber } from "./subtasks";
 
-export type Placed = { comment: Comment; round: number | null; closed: boolean };
+export type Placed = { comment: Comment; round: number | null; closed: boolean; fix?: number };
 
 export const isOpen = (placed: Placed) => !placed.closed;
 
@@ -18,7 +18,11 @@ export function placeComments({ commits, draft, reviews }: SessionDetail, select
     else byHunk.set(placed.comment.hunk, [placed]);
   }
   for (const review of reviews) {
-    for (const comment of review.comments) add({ comment, round: review.number, closed: review.done !== null });
+    const reviewed = subtaskNumber(commits, review.tip)?.number ?? 0;
+    for (const comment of review.comments) {
+      const answer = comment.reply?.status === "addressed" ? subtaskNumber(commits, comment.reply.commit!)?.number : undefined;
+      add({ comment, round: review.number, closed: review.done !== null, fix: answer && answer > reviewed ? answer : undefined });
+    }
   }
   for (const comment of draft.comments) add({ comment, round: null, closed: false });
   return byHunk;
@@ -213,7 +217,7 @@ function whereLabel(comment: Comment): string {
 }
 
 export function CommentBlock({ placed, actions }: { placed: Placed; actions: CommentActions }) {
-  const { comment, round, closed } = placed;
+  const { comment, round, closed, fix } = placed;
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
   const isDraft = round === null;
@@ -222,7 +226,7 @@ export function CommentBlock({ placed, actions }: { placed: Placed; actions: Com
   if (editing) {
     return (
       <Composer
-        label={`Change comment ${comment.id} on ${comment.file}, ${whereLabel(comment)}`}
+        label={`Change your comment on ${comment.file}, ${whereLabel(comment)}`}
         initial={comment.text}
         saveLabel="Save changes"
         onSave={async (text) => {
@@ -235,22 +239,26 @@ export function CommentBlock({ placed, actions }: { placed: Placed; actions: Com
   }
 
   return (
-    <article className={`comment${isDraft ? " draft" : ""}`} aria-label={`${isDraft ? "Draft comment" : `Comment from review ${round}`} ${comment.id}`}>
+    <article className={`comment${isDraft ? " draft" : ""}`} aria-label={isDraft ? "Draft comment" : `Comment from review ${round}`}>
       <p className="comment-head">
         <span className={pending ? "tag warn-tag" : "tag"}>{isDraft ? "Draft" : `Review ${round} · ${closed ? "addressed" : comment.reply ? "answered" : "pending"}`}</span>
-        <span className="muted">
-          {comment.id} · {whereLabel(comment)}
-        </span>
+        <span className="muted">{whereLabel(comment)}</span>
       </p>
       <p className="comment-text">{comment.text}</p>
       {comment.reply && (
         <div className={`comment-reply${comment.reply.status === "addressed" ? " addressed" : ""}`}>
           <p className="comment-head">
             <span className={comment.reply.status === "addressed" ? "status-done" : "status-warn"}>{comment.reply.status === "addressed" ? "Agent: addressed" : "Agent: won't do"}</span>
-            {comment.reply.commit && (
-              <span className="muted">
-                in <code>{comment.reply.commit.slice(0, 7)}</code>
-              </span>
+            {fix ? (
+              <Link from="/p/$projectId/s/$sessionId" to="." search={{ commit: comment.reply.commit }} resetScroll={false} viewTransition={false}>
+                Fixed in subtask {fix}
+              </Link>
+            ) : (
+              comment.reply.commit && (
+                <span className="muted">
+                  in <code>{comment.reply.commit.slice(0, 7)}</code>
+                </span>
+              )
             )}
           </p>
           <p className="comment-text">{comment.reply.text}</p>
@@ -386,25 +394,5 @@ export function SubmitDialog({ draft, overall, setOverall, open, onClose, action
         </button>
       </div>
     </dialog>
-  );
-}
-
-export function ReviewsList({ reviews }: { reviews: ReviewRound[] }) {
-  return (
-    <ol className="reviews" aria-label="Review rounds">
-      {[...reviews].reverse().map((review) => (
-        <li key={review.number} className={review.done ? "review-round" : "review-round pending"}>
-          <span className="commit-subject">Review {review.number}</span>
-          <span className="commit-meta">
-            <span className={`tag ${review.done ? "done-tag" : "warn-tag"}`}>{review.done ? "addressed" : "sent, waiting"}</span>
-            <span>
-              {review.comments.length} {review.comments.length === 1 ? "comment" : "comments"}
-            </span>
-            <Time iso={review.submitted_at} />
-          </span>
-          {review.done && <span className="muted round-summary">{review.done.summary}</span>}
-        </li>
-      ))}
-    </ol>
   );
 }
