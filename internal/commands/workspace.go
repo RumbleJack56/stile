@@ -28,10 +28,7 @@ func openWorkspace() (*workspace, error) {
 		return nil, errors.New("this repo has no stile project yet: ask the human to run `stile open`")
 	}
 
-	info, err := daemon.Find()
-	if errors.Is(err, daemon.ErrNotRunning) {
-		return nil, errors.New("the stile daemon is not running: ask the human to run `stile open`")
-	}
+	info, err := daemon.FindOrStart()
 	if err != nil {
 		return nil, err
 	}
@@ -60,12 +57,12 @@ func (w *workspace) session() (daemon.SessionListItem, bool, error) {
 	return daemon.SessionListItem{}, false, nil
 }
 
-func (w *workspace) sessionHere() (daemon.Session, error) {
+func (w *workspace) sessionHere() (daemon.SessionListItem, error) {
 	session, inSession, err := w.session()
 	if err == nil && !inSession {
 		err = errors.New("this directory is not a stile session worktree: run it from the worktree path the web UI shows")
 	}
-	return session.Session, err
+	return session, err
 }
 
 func resolvedPath(path string) string {

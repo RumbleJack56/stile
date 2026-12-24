@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"stile/internal/daemon"
+	"stile/internal/gitdeps"
 )
 
 const StatusUsage = "status [--json]"
@@ -16,6 +17,7 @@ type statusReport struct {
 	Session        *daemon.Session  `json:"session"`
 	Activity       *daemon.Activity `json:"activity,omitempty"`
 	Warning        string           `json:"warning,omitempty"`
+	Unfinished     bool             `json:"unfinished,omitempty"`
 	ReviewsPending []int            `json:"reviews_pending"`
 }
 
@@ -42,8 +44,13 @@ func Status(args []string) int {
 	if inSession {
 		report.Session = &session.Session
 		report.Activity = &session.Activity
+		var agent daemon.Agent
 		if len(session.Activity.Agents) > 0 {
-			report.Warning = otherAgentWarning(session.Activity, daemon.CurrentAgent())
+			agent = daemon.CurrentAgent()
+			report.Warning = otherAgentWarning(session.Activity, agent)
+		}
+		if report.Unfinished, err = isUnfinished(session, agent); err != nil {
+			return failure("status", err)
 		}
 		reviews, err := ws.info.Reviews(ws.project.ID, session.ID)
 		if err != nil {
@@ -75,16 +82,38 @@ func Status(args []string) int {
 	} else {
 		fmt.Printf("brief:    %s\n", session.Brief)
 	}
-	if session.Activity.State == daemon.StateIdle {
-		fmt.Printf("agent:    %s\n", session.Activity.State)
-	} else {
-		fmt.Printf("agent:    %s, last heard %s\n", session.Activity.State, session.Activity.LastSeen.Local().Format(time.DateTime))
-	}
+	printAgentState(session.Activity)
 	if report.Warning != "" {
 		fmt.Printf("warning:  %s\n", report.Warning)
+	}
+	if report.Unfinished {
+		fmt.Println("unfinished: work was left here (run stile handover)")
 	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
 	}
 	return 0
+}
+
+func printAgentState(activity daemon.Activity) {
+	if activity.LastSeen.IsZero() {
+		fmt.Printf("agent:    %s\n", activity.State)
+		return
+	}
+	fmt.Printf("agent:    %s, last heard %s\n", activity.State, activity.LastSeen.Local().Format(time.DateTime))
+}
+
+func isUnfinished(session daemon.SessionListItem, agent daemon.Agent) (bool, error) {
+	if session.Activity.State == daemon.StateWorking && len(session.Activity.Agents) > 0 {
+		return false, nil
+	}
+	if session.Activity.LeftByAnother(agent) {
+		return true, nil
+	}
+	uncommitted, err := gitdeps.HasUncommittedEdits(session.Worktree)
+	if err != nil || uncommitted {
+		return uncommitted, err
+	}
+	operation, err := gitdeps.OperationOrBisect(session.Worktree)
+	return operation != "", err
 }

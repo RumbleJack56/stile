@@ -25,8 +25,9 @@ type gitCommand struct {
 }
 
 var (
-	quick = gitCommand{limit: quickLimit}
-	slow  = gitCommand{limit: SlowLimit}
+	quick    = gitCommand{limit: quickLimit}
+	readOnly = gitCommand{limit: quickLimit, options: []string{"--no-optional-locks", "-c", "core.quotePath=false"}}
+	slow     = gitCommand{limit: SlowLimit}
 )
 
 func (g gitCommand) run(dir, name string, args ...string) (string, error) {

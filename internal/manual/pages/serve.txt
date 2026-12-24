@@ -1,5 +1,6 @@
-Runs the daemon in the foreground. You never need it: `stile init` and
-`stile open` start the daemon in the background and replace it after a rebuild.
+Runs the daemon in the foreground. You never need it: every command that needs
+the daemon starts it in the background. Only `stile init` and `stile open`
+replace it after a rebuild.
 It takes no arguments or flags.
 
 The daemon holds the projects and sessions, serves the review page and its API

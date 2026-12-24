@@ -18,6 +18,7 @@ func main() {
 		Commands: []cli.Command{
 			{Name: "work", Usage: commands.WorkUsage, Who: "agent", Summary: "tell the page you started or stopped working (every turn)", Run: commands.Work},
 			{Name: "status", Usage: commands.StatusUsage, Who: "agent", Summary: "project and session here (every turn)", Run: commands.Status},
+			{Name: "handover", Usage: commands.HandoverUsage, Who: "agent", Summary: "what was left here and what to do first (when status shows unfinished)", Run: commands.Handover},
 			{Name: "brief", Usage: commands.BriefUsage, Who: "agent", Summary: "say what the human asked for and why (first turn, and when the plan changes)", Run: commands.Brief},
 			{Name: "hunks", Usage: commands.HunksUsage, Who: "agent", Summary: "list a commit's hunks and their ids (after each commit)", Run: commands.Hunks},
 			{Name: "annotate", Usage: commands.AnnotateUsage, Who: "agent", Summary: "explain hunks: why, alternative, order (after each commit)", Run: commands.Annotate},

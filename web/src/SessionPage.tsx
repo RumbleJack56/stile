@@ -57,7 +57,7 @@ export function SessionPage({
   sessionId: string;
 }) {
   useWatchedSession(project.id, session?.id);
-  const startCommand = useStartCommand(session?.worktree ?? "");
+  const startCommand = useStartCommand(project.id, session);
   useShortcuts(session ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
   useDocumentTitle(session ? `${session.title}: ${overview ? "Overview" : viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
 
@@ -85,7 +85,7 @@ export function SessionPage({
           <div className="session-title">
             <PageHeading>{session.title}</PageHeading>
             <SessionDetails session={session} />
-            {started && <StartAgentButton worktree={session.worktree} />}
+            {started && <StartAgentButton projectId={project.id} session={session} />}
             {started && <ActivityStatus projectId={project.id} session={session} />}
           </div>
           <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} compact={started && !overview} />

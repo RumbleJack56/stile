@@ -127,7 +127,7 @@ One daemon per machine serves all projects and sessions.
 - R1.1 `stile open`, run inside a repo, registers it, starts the daemon if needed and opens `/p/<project>`. Outside a repo it opens the Projects page. Bare `stile` does the same as `stile open`. `stile init` registers and starts too, opens no browser, and writes `stile.toml` and the skill.
 - R1.2 The project id is 16 random hex characters, created on first use and stored in the repo's local git config. A moved repo keeps its id, and its path is updated on the next `stile open`.
 - R1.3 The daemon binds `127.0.0.1` only, with no authentication (10.5 item 7). It uses `$STILE_PORT`, else 4747, else a free port, and writes its pid and port to `~/.local/state/stile/daemon.json`.
-- R1.4 The daemon reports its version, a hash of its executable, in the `Stile-Version` header of `GET /health`. `stile open` and `stile init` replace a daemon of another build. Agent commands never start or stop one: they fail with a message that says to run `stile open`. **v1 (D3):** they start one when none is running, and still never replace another build's.
+- R1.4 The daemon reports its version, a hash of its executable, in the `Stile-Version` header of `GET /health`. `stile open` and `stile init` replace a daemon of another build. Agent commands start one when none is running, and never replace another build's: they fail with a message that says to run `stile open`.
 - R1.5 **v1 (C1).** One stuck session or git command cannot block the others, and a normal stop lets running requests finish.
 
 ### F2. Sessions and worktrees
@@ -221,9 +221,9 @@ You review on the page, GitHub-style, and hand the comments to the agent with **
 
 The agent never blocks waiting for you. It ends its turn.
 
-- R11.1 Every turn starts with `stile status --json` and `stile work start`, and ends with `stile work done`. A pending review comes before other work.
+- R11.1 Every turn starts with `stile status --json` and `stile work start`, and ends with `stile work done`. Unfinished work (`stile handover`) and then a pending review come before other work.
 - R11.3 After you submit, you tell the agent to continue in its own terminal.
-- R11.4 **v1 (D2 to D4).** When an agent has died, the page says so and offers commands to copy: continue the old chat, or start fresh from the handover. Stile may name the dead agent's chat log, and never copies or parses it.
+- R11.4 **v1 (D2 to D4).** When an agent has died, the page says so and offers commands to copy: continue the old chat, or start fresh from the handover (`stile handover`: what was left, and what to do first). Stile may name the dead agent's chat log, and never copies or parses it.
 
 ### F12. Forward-only work
 
@@ -295,7 +295,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
 | Daemon | Serves the page and the API | Locks and open streams only | A restart loses nothing saved. A crash during Apply can leave it half done (**v1**, E2) |
 | Session files | Titles, explanations, reviews, accepts | JSON files (7.1) | A corrupt file gives an error or hides the session (**v1**, G1) |
 | Git layer | Worktrees, diffs, pins, Apply | Repo objects and refs | git's message is passed on. There is no time limit yet (**v1**, C1) |
-| CLI | Calls the daemon over HTTP | None | No daemon: exit 1, and it says to run `stile open` (**v1**, D3) |
+| CLI | Calls the daemon over HTTP | None | No daemon: it starts one. A daemon of another build: exit 1, and it says to run `stile open` |
 | Agent and skill | All reasoning | The agent's own chat | Its state becomes stopped within seconds; if its process is unknown, the page shows it as quiet (**v1**, D3 and D4) |
 | Page | Shows and collects input | Settings in the browser, drafts in the daemon | A refresh is safe |
 
@@ -345,13 +345,14 @@ After v1, the event log (F17) adds one append-only file per session. Whether it 
 
 | Command | For |
 |---|---|
-| `stile status` | the project, the session, its brief and pending reviews |
+| `stile status` | the project, the session, its brief, pending reviews, and whether work was left unfinished |
+| `stile handover` | taking over from an agent that died or left work unfinished |
 | `stile work start`, `stile work done` | telling the page the agent is working or idle, and learning of another live agent |
 | `stile brief` | what the human asked for and why |
 | `stile hunks`, `stile annotate` | a commit's hunks and their explanations |
 | `stile review`, `stile review reply`, `stile review done` | reading, answering and closing a review |
 | `stile base set` | starting the session from another commit |
-| **v1:** `stile handover` (D3), `stile sync` (H3, H4) | taking over from a dead agent; finishing a rebase that Stile started. Names are proposals |
+| **v1:** `stile sync` (H3, H4) | finishing a rebase that Stile started. The name is a proposal |
 
 ### 8.2 HTTP API and live events
 
@@ -437,7 +438,7 @@ The numbers are fixed, because other files refer to them.
 15. Resolved by the owner (2026-12-24), for v1; `docs/ROADMAP.md` has the order and `TODO.md` ticks what is built:
     - A stable v1 comes first. Pull request review, more agents, direct edits and checks are ordered only after it.
     - v1 has to work with Claude Code. The skill is also installed where other agents look, but testing them comes later.
-    - Agent commands may start the daemon when none is running. They never replace one of another build. This changes R1.4 once built.
+    - Agent commands start the daemon when none is running. They never replace one of another build (R1.4).
     - Stile never starts an agent. When one has died, the page says so, gives commands to copy, and warns that continuing an old chat may cost more tokens than starting fresh.
     - A new agent may be pointed to the dead agent's chat log. Stile never copies or parses it.
     - A second agent in a session is warned, then allowed. Separate sessions are preferred.

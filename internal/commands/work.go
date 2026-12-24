@@ -19,7 +19,8 @@ const (
 
 type workReport struct {
 	daemon.Activity
-	Warning string `json:"warning,omitempty"`
+	Warning     string `json:"warning,omitempty"`
+	StoppedNote string `json:"stopped_note,omitempty"`
 }
 
 func Work(args []string) int {
@@ -65,6 +66,9 @@ func Work(args []string) int {
 	report := workReport{Activity: activity}
 	if state == daemon.StateWorking {
 		report.Warning = otherAgentWarning(activity, agent)
+		if session.Activity.LeftByAnother(agent) {
+			report.StoppedNote = session.Activity.Note
+		}
 	}
 	return report.print(state, *asJSON)
 }
@@ -90,6 +94,9 @@ func (r workReport) print(requested string, asJSON bool) int {
 	}
 	if r.Warning != "" {
 		fmt.Printf("warning: %s\n", r.Warning)
+	}
+	if r.StoppedNote != "" {
+		fmt.Printf("stopped: the agent before you left this note: %s (run stile handover)\n", r.StoppedNote)
 	}
 	return 0
 }

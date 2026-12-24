@@ -29,12 +29,12 @@ func Brief(args []string) int {
 		return failure("brief", err)
 	}
 	if flags.NArg() == 1 {
-		session, err = ws.info.SetBrief(ws.project.ID, session.ID, flags.Arg(0))
+		session.Session, err = ws.info.SetBrief(ws.project.ID, session.ID, flags.Arg(0))
 		if err != nil {
 			return failure("brief", err)
 		}
 	}
-	return printBrief(session, *asJSON)
+	return printBrief(session.Session, *asJSON)
 }
 
 func printBrief(session daemon.Session, asJSON bool) int {

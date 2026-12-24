@@ -102,6 +102,7 @@ func Serve() error {
 	mux.HandleFunc("PUT /api/projects/{id}/sessions/{session}/accepted", projects.announcing(projects.handleAccepted))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/apply", projects.announcing(projects.handleApply))
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/hunks", projects.handleHunks)
+	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/handover", projects.handleHandover)
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/annotations", projects.announcing(projects.handleAnnotate))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/comments", projects.announcing(projects.handleAddComment))
 	mux.HandleFunc("PATCH /api/projects/{id}/sessions/{session}/comments/{comment}", projects.announcing(projects.handleEditComment))

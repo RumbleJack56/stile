@@ -282,8 +282,7 @@ func SnapshotWorktree(worktree string) (string, error) {
 }
 
 func WorktreeFingerprint(worktree string) (string, error) {
-	withoutLocks := gitCommand{limit: quickLimit, options: []string{"--no-optional-locks"}}
-	output, err := withoutLocks.run(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
+	output, err := readOnly.run(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames")
 	if err != nil {
 		return "", fmt.Errorf("reading the status of %s: %w", worktree, err)
 	}
@@ -299,6 +298,22 @@ func WorktreeFingerprint(worktree string) (string, error) {
 		}
 	}
 	return hex.EncodeToString(hash.Sum(nil)), nil
+}
+
+func UncommittedFiles(worktree string) ([]string, error) {
+	output, err := readOnly.run(worktree, "status", "--porcelain", "--untracked-files=normal", "--no-renames")
+	if err != nil {
+		return nil, fmt.Errorf("reading the status of %s: %w", worktree, err)
+	}
+	return strings.FieldsFunc(output, func(char rune) bool { return char == '\n' }), nil
+}
+
+func HasUncommittedEdits(worktree string) (bool, error) {
+	output, err := readOnly.run(worktree, "status", "--porcelain", "--untracked-files=no")
+	if err != nil {
+		return false, fmt.Errorf("reading the status of %s: %w", worktree, err)
+	}
+	return output != "", nil
 }
 
 func ChangedFiles(repoRoot, from, to string) ([]string, error) {
@@ -349,19 +364,38 @@ func OperationInProgress(repoRoot string) (string, error) {
 		{"sequencer", "a cherry-pick or revert"},
 	}
 	for _, marker := range markers {
-		output, err := quick.run(repoRoot, "rev-parse", "--git-path", marker.path)
+		path, err := ExistingGitPath(repoRoot, marker.path)
 		if err != nil {
-			return "", fmt.Errorf("finding the git directory of %s: %w", repoRoot, err)
+			return "", err
 		}
-		path := strings.TrimSpace(output)
-		if !filepath.IsAbs(path) {
-			path = filepath.Join(repoRoot, path)
-		}
-		if _, err := os.Stat(path); err == nil {
+		if path != "" {
 			return marker.name, nil
 		}
 	}
 	return "", nil
+}
+
+func OperationOrBisect(worktree string) (string, error) {
+	bisect, err := ExistingGitPath(worktree, "BISECT_LOG")
+	if err != nil {
+		return "", err
+	}
+	if bisect != "" {
+		return "a bisect", nil
+	}
+	return OperationInProgress(worktree)
+}
+
+func ExistingGitPath(worktree, name string) (string, error) {
+	output, err := quick.run(worktree, "rev-parse", "--path-format=absolute", "--git-path", name)
+	if err != nil {
+		return "", fmt.Errorf("finding the git directory of %s: %w", worktree, err)
+	}
+	path := strings.TrimSpace(output)
+	if _, err := os.Stat(path); err != nil {
+		return "", nil
+	}
+	return path, nil
 }
 
 func HasStagedChanges(repoRoot string) (bool, error) {

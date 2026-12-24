@@ -55,7 +55,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
   - A second agent is warned, not refused: it is told another agent is live here, that two agents in one session overwrite each other, and that a separate session is preferred. The skill has it stop and ask the human first. The page shows both.
   - Files: `work.go`, `activity.go`, `activity.ts`, `Activity.tsx`, `SKILL.md`, `work.txt`.
   - *Done when:* killing the agent shows "stopped" within seconds, and a second agent beside a live one asks before it edits.
-- [ ] **D3 (M). Hand over.** A new command (proposed name `stile handover`) prints what a new agent needs: brief, commits with their whys, open comments, unexplained hunks, uncommitted files, a leftover git lock or half-done git operation, the last note, and when the last agent was heard.
+- [x] **D3 (M). Hand over.** A new command (proposed name `stile handover`) prints what a new agent needs: brief, commits with their whys, open comments, unexplained hunks, uncommitted files, a leftover git lock or half-done git operation, the last note, and when the last agent was heard.
   - `stile status` says when there is unfinished work, and points to it. The skill: finish leftovers first, save the plan at the start, and update a "now / next" note at every commit.
   - Agent commands start the daemon when none is running. They never replace one of another build.
   - When the agent has stopped, the page says so and shows two commands to copy: continue that exact chat, or start fresh from the handover. It says that continuing an old chat re-reads all of it and may cost more tokens. Stile never runs the agent.
