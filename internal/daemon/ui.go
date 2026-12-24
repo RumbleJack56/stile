@@ -10,7 +10,6 @@ import (
 const (
 	apiPrefix    = "/api/"
 	assetsPrefix = "assets/"
-	pagesPrefix  = "p/"
 	indexName    = "index.html"
 	notBuilt     = "the web UI is not built into this binary: run `make web`, then `make build`"
 	uiRootPath   = "/"
@@ -33,8 +32,7 @@ func uiHandler(files fs.FS) http.Handler {
 		name := strings.TrimPrefix(path.Clean(req.URL.Path), "/")
 		info, err := fs.Stat(files, name)
 		isFile := name != "" && err == nil && !info.IsDir()
-		isPage := name == "" || strings.HasPrefix(name, pagesPrefix)
-		if !isFile && !isPage {
+		if !isFile && strings.HasPrefix(name, assetsPrefix) {
 			http.NotFound(w, req)
 			return
 		}

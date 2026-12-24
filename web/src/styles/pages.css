@@ -25,6 +25,10 @@
   border-radius: var(--r-md);
 }
 
+.error-view h1::first-letter {
+  text-transform: uppercase;
+}
+
 .empty {
   padding: 2rem 1.5rem;
   text-align: center;

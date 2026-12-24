@@ -18,6 +18,7 @@ const (
 	callsFileName     = "calls.json"
 	keptCalls         = 5
 	maxActivityNote   = 500
+	quietAfter        = 15 * time.Minute
 	StateIdle         = "idle"
 	StateStopped      = "stopped"
 	StateWorking      = "working"

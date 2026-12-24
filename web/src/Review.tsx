@@ -52,6 +52,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   const { composing, draftText, startComment, stopComment, saveComment } = useComposer(actions, session, replaced, follow, addToNote);
   const [showAll, setShowAll] = useState(false);
   const confirmAccept = useRef<{ hunk: string; until: number } | null>(null);
+  const dismissWarning = useRef(() => {});
   const commitsNav = useRef<HTMLElement>(null);
   useCommitMoves(projectId, session, commitsNav);
 
@@ -70,7 +71,6 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
     setShowAll(false);
     if (previousSelected.current !== selected) {
       previousSelected.current = selected;
-      confirmAccept.current = null;
       const top = section.current?.getBoundingClientRect().top ?? 0;
       if (top < 0 || top > window.innerHeight * 0.6) section.current?.scrollIntoView({ block: "start" });
       if (document.activeElement === document.body) document.getElementById("review-title")?.focus({ preventScroll: true });
@@ -122,11 +122,12 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
       const confirmed = confirmAccept.current;
       if (!confirmed || confirmed.hunk !== hunk.id || confirmed.until < Date.now()) {
         confirmAccept.current = { hunk: hunk.id, until: Date.now() + confirmAcceptMs };
-        toast(`This hunk has ${plural(open, "open comment")}. Accept it again within ${confirmAcceptMs / 1000} seconds to accept anyway.`);
+        dismissWarning.current = toast(`This hunk has ${plural(open, "open comment")}. Accept it again within ${confirmAcceptMs / 1000} seconds to accept anyway.`, confirmAcceptMs);
         return;
       }
     }
     confirmAccept.current = null;
+    dismissWarning.current();
     await saveAccepted(hunk, `Hunk ${index + 1}`);
   }
 
@@ -149,7 +150,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
     const index = Math.min(at.hunk, hunks.length - 1);
     if (unseen.current === hunks[index].id) {
       unseen.current = undefined;
-      toast(`Code changed. Press ${binding("accept")} again to accept this hunk`);
+      dismissWarning.current = toast(`Code changed. Press ${binding("accept")} again to accept this hunk`, confirmAcceptMs);
       return;
     }
     toggleAccepted(index);
@@ -202,6 +203,14 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   const nextIsUncommitted = position === oldestFirst.length - 1 && showsUncommitted(session);
 
   const centre = current?.hunk ?? 0;
+  const centreId = hunks[centre]?.id;
+  useEffect(
+    () => () => {
+      confirmAccept.current = null;
+      dismissWarning.current();
+    },
+    [centreId, selected],
+  );
   const visible = hunks
     .map((hunk, index) => ({ hunk, index }))
     .filter(({ index }) => showAll || Math.abs(index - centre) <= nearHunks);

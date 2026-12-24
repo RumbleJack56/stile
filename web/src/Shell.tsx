@@ -2,6 +2,7 @@ import { Outlet, useLocation, useMatch, useNavigate } from "@tanstack/react-rout
 import { createContext, CSSProperties, ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Announcer, toast } from "./Announcer";
+import { StoppedStrip } from "./Fallbacks";
 import { Keyboard, showShortcuts } from "./Keyboard";
 import { useShortcuts } from "./keys";
 import { useBindings } from "./keymap";
@@ -209,6 +210,7 @@ export function Shell() {
               <Outlet />
             </main>
           </div>
+          <StoppedStrip />
         </div>
         {narrow && drawer && <div className="scrim" onClick={() => closeDrawer()} aria-hidden="true" />}
       </div>

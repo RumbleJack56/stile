@@ -37,13 +37,29 @@ export function useActivity(project: string, session: string, loaded: Activity):
 }
 
 const refreshDelayMs = 150;
+const retryMs = 1000;
+const lostAfterMs = 3000;
 
 let source: EventSource | null = null;
 let watched = "";
 let refresh: () => void = () => {};
 let refreshTimer = 0;
 let connectTimer = 0;
+let retryTimer = 0;
+let lostTimer = 0;
 let dropped = false;
+let lost = false;
+
+function setLost(next: boolean) {
+  clearTimeout(lostTimer);
+  lostTimer = 0;
+  lost = next;
+  listeners.forEach((listener) => listener());
+}
+
+export function useStreamLost(): boolean {
+  return useSyncExternalStore(subscribe, () => lost);
+}
 
 function scheduleRefresh() {
   clearTimeout(refreshTimer);
@@ -52,15 +68,22 @@ function scheduleRefresh() {
 
 function connect() {
   source?.close();
+  clearTimeout(retryTimer);
   if (document.hidden) {
     dropped = true;
+    clearTimeout(lostTimer);
+    lostTimer = 0;
     return;
   }
   source = new EventSource(watched ? `/api/events?watch=${encodeURIComponent(watched)}` : "/api/events");
   source.addEventListener("error", () => {
     dropped = true;
+    source?.close();
+    retryTimer = window.setTimeout(connect, retryMs);
+    lostTimer ||= window.setTimeout(() => setLost(true), lostAfterMs);
   });
   source.addEventListener("open", () => {
+    setLost(false);
     if (dropped) {
       live.clear();
       scheduleRefresh();
