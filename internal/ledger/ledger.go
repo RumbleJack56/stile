@@ -76,12 +76,13 @@ type Result struct {
 }
 
 type fileHeader struct {
-	file    string
-	oldMode string
-	newMode string
-	oldBlob string
-	newBlob string
-	binary  bool
+	file        string
+	renamedFrom string
+	oldMode     string
+	newMode     string
+	oldBlob     string
+	newBlob     string
+	binary      bool
 }
 
 type parser struct {
@@ -161,6 +162,10 @@ func (p *parser) parseFileHeader(file string) fileHeader {
 			header.newMode = lastWord
 		case strings.HasPrefix(line, "index "):
 			header.oldBlob, header.newBlob, _ = strings.Cut(strings.Fields(line)[1], "..")
+		case strings.HasPrefix(line, "rename from "):
+			header.renamedFrom = unquoted(strings.TrimPrefix(line, "rename from "))
+		case strings.HasPrefix(line, "rename to "):
+			header.file = unquoted(strings.TrimPrefix(line, "rename to "))
 		case strings.HasPrefix(line, "Binary files "):
 			header.binary = true
 		}
@@ -171,6 +176,9 @@ func (p *parser) parseFileHeader(file string) fileHeader {
 
 func (h fileHeader) changeID(folded bool) string {
 	parts := []string{h.file, h.oldMode, h.newMode, h.oldBlob, h.newBlob}
+	if h.renamedFrom != "" {
+		parts = append(parts, h.renamedFrom)
+	}
 	if folded {
 		parts = append(parts, "generated")
 	}
@@ -191,6 +199,9 @@ func (h fileHeader) action() string {
 func (h fileHeader) changeReason(hasHunks bool) string {
 	action := h.action()
 	var reasons []string
+	if h.renamedFrom != "" {
+		reasons = append(reasons, "renamed from "+h.renamedFrom)
+	}
 	switch {
 	case h.binary:
 		reasons = append(reasons, action+", but git shows no lines: a binary file, or one marked -diff")
@@ -208,6 +219,7 @@ func (h fileHeader) changeReason(hasHunks bool) string {
 
 func (p *parser) parseFile(file string, generated map[string]bool, result *Result) error {
 	header := p.parseFileHeader(file)
+	file = header.file
 	hasHunks := false
 	added, removed := 0, 0
 	var earlier []Line
@@ -292,6 +304,15 @@ func number(digits string, whenMissing int) int {
 	}
 	value, _ := strconv.Atoi(digits)
 	return value
+}
+
+func unquoted(path string) string {
+	if strings.HasPrefix(path, `"`) {
+		if plain, err := strconv.Unquote(path); err == nil {
+			return plain
+		}
+	}
+	return path
 }
 
 func pathOf(diffLine string) string {

@@ -245,7 +245,7 @@ type FileLines struct {
 }
 
 func BranchCommits(repoRoot, base, ref string) ([]BranchCommit, error) {
-	output, err := quick.run(repoRoot, "log", "--first-parent", "-m", "--numstat", "-z", "--no-renames", "--ignore-submodules=none", "--no-show-signature",
+	output, err := quick.run(repoRoot, "log", "--first-parent", "-m", "--numstat", "-z", "-M", "--ignore-submodules=none", "--no-show-signature",
 		"--format=%x01%H%x00%P%x00%s", base+".."+ref, "--")
 	if err != nil {
 		return nil, fmt.Errorf("listing the commits of %s since %s: %w", ref, base, err)
@@ -264,20 +264,26 @@ func BranchCommits(repoRoot, base, ref string) ([]BranchCommit, error) {
 
 func parseNumstat(numstat string) []FileLines {
 	var files []FileLines
-	for _, record := range strings.Split(numstat, "\x00") {
-		columns := strings.SplitN(record, "\t", 3)
+	records := strings.Split(numstat, "\x00")
+	for index := 0; index < len(records); index++ {
+		columns := strings.SplitN(records[index], "\t", 3)
 		if len(columns) < 3 {
 			continue
 		}
 		added, _ := strconv.Atoi(columns[0])
 		removed, _ := strconv.Atoi(columns[1])
-		files = append(files, FileLines{Path: columns[2], Added: added, Removed: removed})
+		path := columns[2]
+		if path == "" {
+			index += 2
+			path = records[index]
+		}
+		files = append(files, FileLines{Path: path, Added: added, Removed: removed})
 	}
 	return files
 }
 
 func FileLinesBetween(repoRoot, from, to string) ([]FileLines, error) {
-	output, err := quick.run(repoRoot, "diff", "--numstat", "-z", "--no-renames", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", from, to, "--")
+	output, err := quick.run(repoRoot, "diff", "--numstat", "-z", "-M", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", from, to, "--")
 	if err != nil {
 		return nil, fmt.Errorf("counting the changes from %s to %s: %w", from, to, err)
 	}
@@ -420,7 +426,7 @@ func ReadCommit(repoRoot, ref string) (Commit, error) {
 
 func DiffPatch(repoRoot, from, to string, contextLines int, headingPattern string) (string, error) {
 	plainPaths := gitCommand{limit: quickLimit, options: []string{"-c", "core.quotePath=false", "-c", "diff.default.xfuncname=" + headingPattern}}
-	return plainPaths.run(repoRoot, "diff", "--full-index", "--no-renames", "--submodule=short", "--ignore-submodules=none", "--no-color", "--no-ext-diff", "--no-textconv",
+	return plainPaths.run(repoRoot, "diff", "--full-index", "-M", "--submodule=short", "--ignore-submodules=none", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--src-prefix=a/", "--dst-prefix=b/", "--inter-hunk-context=0", "--unified="+strconv.Itoa(contextLines), from, to, "--")
 }
 
