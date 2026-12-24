@@ -436,18 +436,17 @@ button.hunk-open:hover .hunk-range {
   opacity: 1;
 }
 
-.unshown {
+.file-changes {
   margin-block-start: 1.25rem;
 }
 
-.unshown h3 {
-  margin: 0 0 0.4rem;
+.file-changes h3 {
+  margin: 0 0 0.5rem;
   font-size: var(--text-base);
 }
 
-.unshown ul {
-  margin: 0;
-  padding-inline-start: 1.2rem;
+.file-changes .hunk-title {
+  flex-wrap: wrap;
 }
 
 .hunk-accept {

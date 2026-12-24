@@ -147,7 +147,7 @@ One daemon per machine serves all projects and sessions.
 - R3.4 A hunk with no why is flagged on the page. It blocks nothing.
 - R3.5 Hunks are ordered for comprehension, not by path (10.5 items 10 and 12). `stile annotate` gives each an order number; those come first, and the rest follow in git's order.
 - R3.7 A commit should stay under about 250 changed lines. That is advice to the agent and a flag on the page, never a block.
-- R3.8 Binary files, mode changes and empty files have no hunks. They are listed as "not shown as hunks". **v1 (B1):** each becomes a card you accept.
+- R3.8 What no line shows is a file change: a binary file or one marked `-diff`, a mode change, a file added as an executable, symlink or submodule, and an empty file. Each is a card with its reason that you accept like a hunk, and it counts in every total.
 
 ### F4. Agent CLI
 
@@ -332,7 +332,7 @@ After v1, the event log (F17) adds one append-only file per session. Whether it 
 
 - Session: `<title-slug>-<6 hex>`. Project: 16 hex. Hunk: 8 hex from its content. Comment: `c<n>`. Review: `<n>`.
 - I2. Your working tree and branches change only through Apply. The agent writes only inside the session worktree.
-- I4. Nothing is applied until every hunk is accepted. Changes without hunks still slip through (**v1**, B1).
+- I4. Nothing is applied until every hunk and every file change is accepted.
 - I5. A submitted review never changes, except for the agent's replies and its closing summary.
 
 ---

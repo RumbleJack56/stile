@@ -105,19 +105,24 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	total, accepted := 0, 0
 	for _, commit := range commits {
-		hunks, _, err := s.commitHunks(project, session, commit.ID)
+		hunks, fileChanges, err := s.commitHunks(project, session, commit.ID)
 		if err != nil {
 			return applyStatus{}, nil, err
 		}
+		total += len(hunks) + len(fileChanges)
 		for _, hunk := range hunks {
-			total++
 			if hunk.Accepted {
+				accepted++
+			}
+		}
+		for _, change := range fileChanges {
+			if change.Accepted {
 				accepted++
 			}
 		}
 	}
 	if accepted < total {
-		block("%d of %d hunks are not accepted yet.", total-accepted, total)
+		block("%d of %d changes are not accepted yet.", total-accepted, total)
 	}
 
 	operation, err := gitdeps.OperationInProgress(project.Path)

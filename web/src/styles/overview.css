@@ -229,9 +229,20 @@
   color: var(--warn-text);
 }
 
-.subtask-unshown {
+.subtask-files {
+  display: grid;
+  gap: 0.4rem;
   margin: 0;
+  padding: 0;
   font-size: var(--text-sm);
+  list-style: none;
+}
+
+.subtask-files li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
 }
 
 .overview-uncommitted {

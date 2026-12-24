@@ -8,13 +8,28 @@ import { Icon } from "./Icons";
 
 export type HunkFocus = "current" | "near" | "open";
 
-function FilePath({ file }: { file: string }) {
+export function FilePath({ file }: { file: string }) {
   const cut = file.lastIndexOf("/") + 1;
   return (
     <code className="hunk-file-path" title={file}>
       <span className="file-dir">{file.slice(0, cut)}</span>
       {file.slice(cut)}
     </code>
+  );
+}
+
+export function AcceptButton({ what, accepted, onAccept }: { what: string; accepted: boolean; onAccept: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`secondary small hunk-accept${accepted ? " is-accepted" : ""}`}
+      aria-pressed={accepted}
+      onClick={onAccept}
+      title={accepted ? "Accepted. Press to take it back" : `Accept this ${what}`}
+    >
+      {accepted && <Icon name="check" size={13} />}
+      {accepted ? "Accepted" : "Accept"}
+    </button>
   );
 }
 
@@ -114,18 +129,7 @@ export function HunkView({
           <span className="hunk-size" title={`Hunk id ${hunk.id}`}>
             <span className="add-text">+{hunk.added}</span> <span className="remove-text">−{hunk.removed}</span>
           </span>
-          {!near && onAccept && (
-            <button
-              type="button"
-              className={`secondary small hunk-accept${hunk.accepted ? " is-accepted" : ""}`}
-              aria-pressed={hunk.accepted}
-              onClick={onAccept}
-              title={hunk.accepted ? "Accepted. Press to take it back" : "Accept this hunk"}
-            >
-              {hunk.accepted && <Icon name="check" size={13} />}
-              {hunk.accepted ? "Accepted" : "Accept"}
-            </button>
-          )}
+          {!near && onAccept && <AcceptButton what="hunk" accepted={hunk.accepted} onAccept={onAccept} />}
           {!near && (
             <button type="button" className="secondary small hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
               Comment

@@ -62,9 +62,11 @@ export type Hunk = {
   lines: DiffLine[];
 };
 
-export type Unshown = {
+export type FileChange = {
+  id: string;
   file: string;
   reason: string;
+  accepted: boolean;
 };
 
 export type CommitSummary = {
@@ -131,17 +133,19 @@ export type SessionDetail = Session & {
   selected: string;
   commit: Commit | null;
   hunks: Hunk[];
-  unshown: Unshown[];
+  file_changes: FileChange[];
   draft: Draft;
   reviews: ReviewRound[];
 };
 
 export type OverviewHunk = Pick<Hunk, "id" | "file" | "old_start" | "old_count" | "new_start" | "new_count" | "added" | "removed" | "oversized" | "why" | "order" | "accepted">;
 
+export type Reviewable = OverviewHunk | FileChange;
+
 export type OverviewCommit = CommitSummary & {
   body: string;
   hunks: OverviewHunk[];
-  unshown: number;
+  file_changes: FileChange[];
 };
 
 export type Applied = {
