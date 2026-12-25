@@ -27,6 +27,12 @@ export type Activity = {
   agents?: Agent[];
 };
 
+export type Sync = {
+  state: "needed" | "untested" | "syncing";
+  branch: string;
+  files?: string[];
+};
+
 export type Session = {
   id: string;
   title: string;
@@ -38,6 +44,7 @@ export type Session = {
   brief?: string;
   archived?: { at: string; tip: string };
   activity: Activity;
+  sync?: Sync;
   damaged?: string;
   repair?: string;
   remove?: string;
@@ -216,6 +223,7 @@ export type SessionOverview = {
   commits: OverviewCommit[];
   apply: ApplyStatus;
   siblings: Sibling[];
+  sync?: Sync;
   ignored?: string[];
   ignored_count?: number;
 };

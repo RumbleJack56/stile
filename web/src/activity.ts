@@ -97,6 +97,7 @@ function connect() {
     if (!previous || previous.state !== update.activity.state || previous.since !== update.activity.since) scheduleRefresh();
   });
   source.addEventListener("changed", scheduleRefresh);
+  source.addEventListener("standing", scheduleRefresh);
 }
 
 function scheduleConnect() {
