@@ -50,7 +50,7 @@ func (s *projectStore) workOf(project Project, session Session) (sessionWork, er
 	if err != nil {
 		return sessionWork{}, err
 	}
-	fork, err := gitdeps.MergeBase(project.Path, applied.state(project.Path, session, tip).from, tip)
+	fork, err := gitdeps.MergeBase(project.Path, applied.state(project.Path, session, tip, "HEAD").from, tip)
 	if err != nil {
 		return sessionWork{}, err
 	}

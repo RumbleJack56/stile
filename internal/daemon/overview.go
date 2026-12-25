@@ -86,7 +86,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	var predictions map[string]mergePrediction
 	var checking sync.WaitGroup
 	checking.Go(func() {
-		refs, _ := gitdeps.SessionRefs(project.Path)
+		refs := refsOf(project)
 		found, predictions = s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
 	})
 	overview.Siblings = slices.DeleteFunc(s.siblings(project, session), func(sibling Sibling) bool { return len(sibling.Files) == 0 })

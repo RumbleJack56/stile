@@ -18,7 +18,7 @@ import (
 const (
 	syncNeeded      = "needed"
 	standingEvent   = "standing"
-	standingDelay   = 300 * time.Millisecond
+	standingDelay   = time.Second
 	standingsAtOnce = 4
 )
 
@@ -36,7 +36,7 @@ type standingInput struct {
 }
 
 func (s *projectStore) predictUnapplied(input mergeInput, session Session, applied applications) (map[string]mergePrediction, error) {
-	state := applied.state(input.repo, session, input.tip)
+	state := applied.state(input.repo, session, input.tip, input.onto)
 	if state.rewritten || state.from == input.tip {
 		return nil, nil
 	}
@@ -131,9 +131,17 @@ func (s *projectStore) handleStanding(w http.ResponseWriter, req *http.Request) 
 	if !ok {
 		return
 	}
-	refs, _ := gitdeps.SessionRefs(project.Path)
+	refs := refsOf(project)
 	found, _ := s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
 	writeJSON(w, found)
+}
+
+func refsOf(project Project) map[string]string {
+	refs, err := gitdeps.SessionRefs(project.Path)
+	if err != nil {
+		log.Printf("reading the branches of %s: %v", project.Path, err)
+	}
+	return refs
 }
 
 type headSeen struct {
@@ -186,7 +194,7 @@ func (s *projectStore) checkHeads() {
 		if seen && last.files == files {
 			continue
 		}
-		refs, _ := gitdeps.SessionRefs(project.Path)
+		refs := refsOf(project)
 		at := refs["HEAD"] + " " + refs[refs["HEAD"]]
 		s.heads.Store(project.ID, headSeen{files, at})
 		if seen && last.at != at {
