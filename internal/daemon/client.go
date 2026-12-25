@@ -212,6 +212,12 @@ func (i Info) Handover(projectID, sessionID string) (Handover, error) {
 	return handover, err
 }
 
+func (i Info) Siblings(projectID, sessionID string) ([]Sibling, error) {
+	var siblings []Sibling
+	err := i.sessionCall(http.MethodGet, projectID, sessionID, "/siblings", nil, &siblings)
+	return siblings, err
+}
+
 func (i Info) Annotate(projectID, sessionID, ref string, annotations []AnnotationInput) (HunkReport, error) {
 	var report HunkReport
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/annotations", annotateRequest{Commit: ref, Annotations: annotations}, &report)

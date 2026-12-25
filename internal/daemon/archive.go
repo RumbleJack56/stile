@@ -36,7 +36,7 @@ func (s Session) ref() string {
 	return "refs/heads/" + s.Branch
 }
 
-func lockedFolder(root string) (folder string) {
+func undeletableFolder(root string) (folder string) {
 	filepath.WalkDir(root, func(path string, _ fs.DirEntry, err error) error {
 		switch {
 		case err != nil:
@@ -64,7 +64,7 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 		return refuse("this session is not applied: apply it first, then archive")
 	}
 	if s.readActivity(project.ID, session.ID).current().State == StateWorking {
-		return refuse("an agent is still working in this session: stop it (or run `stile work done` in %s), then archive", session.Worktree)
+		return refuse("an agent is still working in this session: stop it, then archive. If none is running, run `stile work done` in %s first", session.Worktree)
 	}
 	draft, reviews, err := s.readReviewState(project.ID, session.ID)
 	if err != nil {
@@ -82,7 +82,7 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 		return "", err
 	}
 	if applied.Tip != "" && tip != applied.Tip {
-		return refuse("%s has commits that Apply did not copy: keep them on another branch, run `git reset --keep %.7s` in %s, then archive", session.Branch, applied.Tip, session.Worktree)
+		return refuse("%s is not at the commit that was applied: keep newer commits on another branch, run `git reset --keep %.7s` in %s, then archive", session.Branch, applied.Tip, session.Worktree)
 	}
 	if tip != shown {
 		return refuse("%s changed since you looked: reload the page, then archive", session.Branch)
@@ -121,6 +121,13 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 	if hidden != "" {
 		return refuse("git is told not to look for changes in %s: run `git update-index %s '%s'` in the worktree, then archive", hidden, flag, hidden)
 	}
+	submodule, err := gitdeps.FilledSubmodule(session.Worktree)
+	if err != nil {
+		return "", err
+	}
+	if submodule != "" {
+		return refuse("the submodule folder %s is not empty, and a worktree with a checked-out submodule cannot be archived. If you only put files there yourself, move them out, then archive", submodule)
+	}
 	changed, _, err := gitdeps.WorktreeChanges(session.Worktree)
 	if err != nil {
 		return "", err
@@ -128,7 +135,7 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 	if len(changed) > 0 {
 		return refuse("the worktree has uncommitted or untracked files, such as %s: move or delete them, then archive", changed[0])
 	}
-	if folder := lockedFolder(session.Worktree); folder != "" {
+	if folder := undeletableFolder(session.Worktree); folder != "" {
 		return refuse("Stile may not delete what is in %s: make it writable (`chmod -R u+w '%s'`) or delete it yourself, then archive", folder, session.Worktree)
 	}
 	return tip, nil
@@ -148,8 +155,8 @@ func (s *projectStore) archive(project Project, sessionID, shown string) error {
 	if session.Archived != nil {
 		return errArchived
 	}
-	branches, _ := gitdeps.Branches(project.Path)
-	if found := s.inspect(project, session, branches); found.Damaged != "" {
+	refs, _ := gitdeps.SessionRefs(project.Path)
+	if found := s.inspect(project, session, refs); found.Damaged != "" {
 		return &requestError{http.StatusConflict, fmt.Sprintf("Not archived: this session is damaged (%s). Fix that first, then archive", strings.TrimSuffix(found.Damaged, "."))}
 	}
 	tip, err := s.archivableTip(project, session, shown)
@@ -161,11 +168,11 @@ func (s *projectStore) archive(project Project, sessionID, shown string) error {
 		return err
 	}
 	if err := gitdeps.RemoveWorktree(project.Path, session.Worktree); err != nil {
-		worktrees, _ := gitdeps.Worktrees(project.Path)
+		worktrees, listErr := gitdeps.Worktrees(project.Path)
 		here := asGitListsIt(session.Worktree)
-		if errors.Is(err, gitdeps.ErrTooSlow) || !slices.ContainsFunc(worktrees, func(worktree gitdeps.Worktree) bool { return worktree.Path == here }) {
+		if errors.Is(err, gitdeps.ErrTooSlow) || listErr == nil && !slices.ContainsFunc(worktrees, func(worktree gitdeps.Worktree) bool { return worktree.Path == here }) {
 			os.Remove(filepath.Join(session.Worktree, ".git"))
-			return &applyFailure{Message: fmt.Sprintf("git removed only part of the worktree: delete what is left of %s yourself, then press Repair on this page", session.Worktree), Output: strings.TrimPrefix(err.Error(), "git said: ")}
+			return &gitFailure{Message: fmt.Sprintf("git removed only part of the worktree: delete what is left of %s yourself, then press Repair on this page", session.Worktree), Output: strings.TrimPrefix(err.Error(), "git said: ")}
 		}
 		return nothingChanged("git would not remove the worktree folder, so clear what it names, then archive again", err)
 	}

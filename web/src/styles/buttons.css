@@ -36,12 +36,11 @@
   opacity: 0.45;
 }
 
-a.button,
-a.button:hover {
+a.button:not(.secondary) {
   color: var(--on-accent);
 }
 
-button.secondary {
+:is(button, a).secondary {
   min-block-size: 2.25rem;
   padding: 0.35rem 0.8rem;
   color: var(--text);
@@ -52,7 +51,7 @@ button.secondary {
   border-radius: var(--r-sm);
 }
 
-button.secondary:hover:not(:disabled) {
+:is(button, a).secondary:hover:not(:disabled) {
   background: var(--hover);
 }
 

@@ -5,7 +5,6 @@ export type Project = {
 };
 
 export type ProjectSummary = Project & {
-  sessions: number;
   working: number;
   last_active: string;
   missing: boolean;
@@ -205,9 +204,18 @@ type ApplyFailure = {
   git_output?: string;
 };
 
+export type Sibling = {
+  id: string;
+  title: string;
+  files: string[];
+  conflicts: string[];
+  uncommitted: string[];
+};
+
 export type SessionOverview = {
   commits: OverviewCommit[];
   apply: ApplyStatus;
+  siblings: Sibling[];
   ignored?: string[];
   ignored_count?: number;
 };

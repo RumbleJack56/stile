@@ -47,17 +47,17 @@ type applyRequest struct {
 	Head     string `json:"head"`
 }
 
-type applyFailure struct {
+type gitFailure struct {
 	Message string `json:"error"`
 	Output  string `json:"git_output,omitempty"`
 }
 
-func (f *applyFailure) Error() string {
+func (f *gitFailure) Error() string {
 	return f.Message
 }
 
 func nothingChanged(cause string, err error) error {
-	failure := &applyFailure{Message: "Nothing was changed: " + cause + "."}
+	failure := &gitFailure{Message: "Nothing was changed: " + cause + "."}
 	if err != nil {
 		lines := slices.DeleteFunc(strings.Split(err.Error(), "\n"), func(line string) bool { return strings.HasPrefix(line, "hint:") })
 		text := strings.Join(lines, "\n")
@@ -319,7 +319,7 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 		return *landed, nil
 	}
 	if dirtyAfter, err := gitdeps.DirtyPaths(project.Path, files); err != nil || !slices.Equal(dirtyBefore, dirtyAfter) {
-		return Applied{}, &applyFailure{Message: fmt.Sprintf("git stopped part way: %s did not move, but run `git status` in %s before you apply again.", status.Branch, project.Path), Output: fmt.Sprint(failed)}
+		return Applied{}, &gitFailure{Message: fmt.Sprintf("git stopped part way: %s did not move, but run `git status` in %s before you apply again.", status.Branch, project.Path), Output: fmt.Sprint(failed)}
 	}
 	if errors.Is(failed, gitdeps.ErrTooSlow) {
 		return Applied{}, nothingChanged("git did not finish in time: apply again", failed)

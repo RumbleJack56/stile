@@ -137,6 +137,23 @@ func WorktreeChanges(worktree string) (changed, ignored []string, err error) {
 	return changed, ignored, nil
 }
 
+func FilledSubmodule(worktree string) (path string, err error) {
+	output, err := readOnly.run(worktree, "ls-files", "--stage", "-z")
+	if err != nil {
+		return "", fmt.Errorf("listing the files of %s: %w", worktree, err)
+	}
+	for _, entry := range splitNUL(output) {
+		if !strings.HasPrefix(entry, "160000 ") {
+			continue
+		}
+		_, path, _ := strings.Cut(entry, "\t")
+		if files, _ := os.ReadDir(filepath.Join(worktree, path)); len(files) > 0 {
+			return path, nil
+		}
+	}
+	return "", nil
+}
+
 func HiddenFromStatus(worktree string) (path, flag string, err error) {
 	output, err := readOnly.run(worktree, "ls-files", "-v", "-z")
 	if err != nil {
@@ -159,16 +176,16 @@ func HiddenFromStatus(worktree string) (path, flag string, err error) {
 	return "", "", nil
 }
 
-func Branches(repoRoot string) (map[string]bool, error) {
-	output, err := quick.run(repoRoot, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")
+func SessionRefs(repoRoot string) (map[string]bool, error) {
+	output, err := quick.run(repoRoot, "for-each-ref", "--format=%(refname)", "refs/heads/", "refs/stile/*/archived")
 	if err != nil {
 		return nil, fmt.Errorf("listing the branches of %s: %w", repoRoot, err)
 	}
-	branches := map[string]bool{}
+	refs := map[string]bool{}
 	for _, name := range strings.Fields(output) {
-		branches[name] = true
+		refs[name] = true
 	}
-	return branches, nil
+	return refs, nil
 }
 
 type Worktree struct {
@@ -608,6 +625,18 @@ func UncommittedFiles(worktree string) ([]string, error) {
 		return nil, fmt.Errorf("reading the status of %s: %w", worktree, err)
 	}
 	return strings.FieldsFunc(output, func(char rune) bool { return char == '\n' }), nil
+}
+
+func UncommittedPaths(worktree string) ([]string, error) {
+	output, err := glance.run(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--ignore-submodules=none")
+	if err != nil {
+		return nil, fmt.Errorf("reading the status of %s: %w", worktree, err)
+	}
+	paths := splitNUL(output)
+	for index, entry := range paths {
+		paths[index] = entry[3:]
+	}
+	return paths, nil
 }
 
 func HasUncommittedEdits(worktree string) (bool, error) {

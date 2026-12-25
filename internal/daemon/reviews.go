@@ -113,6 +113,13 @@ func (s *projectStore) readDraft(projectID, sessionID string) (Draft, error) {
 }
 
 func (s *projectStore) writeDraft(projectID, sessionID string, draft Draft) error {
+	session, err := s.getSession(projectID, sessionID)
+	if err != nil {
+		return err
+	}
+	if session.Archived != nil {
+		return errArchived
+	}
 	dir, err := s.reviewsDir(projectID, sessionID)
 	if err != nil {
 		return err

@@ -175,6 +175,7 @@ export function Shell() {
             id: `session-${session.id}`,
             group: "Sessions" as const,
             label: session.title,
+            detail: session.archived && "Archived",
             icon: "sessions" as const,
             run: () => navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId: project.id, sessionId: session.id } }),
           })),
