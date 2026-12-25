@@ -668,7 +668,7 @@ func (s *projectStore) behind(project Project, session Session) (*behindStatus, 
 
 func (s *projectStore) syncBlocker(project Project, session Session, written []string) (string, error) {
 	if s.readActivity(project.ID, session.ID).current().State == StateWorking {
-		return fmt.Sprintf("The agent is at work: wait until it is done. If none is running, run `stile work done` in %s.", session.Worktree), nil
+		return "The agent is at work: wait until it is done. If none is running, run `stile work done` in the worktree.", nil
 	}
 	operation, err := gitdeps.OperationOrBisect(session.Worktree)
 	if err != nil {
@@ -678,7 +678,7 @@ func (s *projectStore) syncBlocker(project Project, session Session, written []s
 		return fmt.Sprintf("The worktree is in the middle of %s: finish or abort it first.", operation), nil
 	}
 	if branch, err := gitdeps.CurrentBranch(session.Worktree); err != nil || branch != session.Branch {
-		return fmt.Sprintf("The worktree is not on %s: run `git switch %s` in %s.", session.Branch, session.Branch, session.Worktree), nil
+		return fmt.Sprintf("The worktree is not on %s: run `git switch %s` in it.", session.Branch, session.Branch), nil
 	}
 	hidden, flag, err := gitdeps.HiddenFromStatus(session.Worktree)
 	if err != nil {
