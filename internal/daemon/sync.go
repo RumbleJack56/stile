@@ -670,6 +670,13 @@ func (s *projectStore) syncBlocker(project Project, session Session, written []s
 	if s.readActivity(project.ID, session.ID).current().State == StateWorking {
 		return "The agent is at work: wait until it is done. If none is running, run `stile work done` in the worktree.", nil
 	}
+	lock, err := gitdeps.ExistingGitPath(session.Worktree, "index.lock")
+	if err != nil {
+		return "", err
+	}
+	if lock != "" {
+		return fmt.Sprintf("Another git command is working in the worktree: wait for it, or delete %s if none is running.", lock), nil
+	}
 	operation, err := gitdeps.OperationOrBisect(session.Worktree)
 	if err != nil {
 		return "", err
@@ -786,18 +793,21 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	}
 
 	failed := gitdeps.Rebase(session.Worktree, run.Onto, run.Upstream, emptied(lock))
-	said := saidIn(lock)
+	said, conflicted := saidIn(lock), failed != nil && gitdeps.HasUnmergedFiles(session.Worktree)
 	if err := s.finishSync(project, session.ID, lock); err != nil {
 		return err
 	}
 	if tip, err := gitdeps.ResolveCommit(project.Path, "refs/heads/"+session.Branch); err != nil || tip != run.Tip {
 		return err
 	}
-	cause := "git could not replay the commits, although Stile expected no conflict, so the update was undone"
-	if errors.Is(failed, gitdeps.ErrTooSlow) {
+	cause := "git would not replay the commits, so clear what it names, then try again"
+	switch {
+	case conflicted:
+		cause = "git hit a conflict that Stile did not predict, so the update was undone"
+	case errors.Is(failed, gitdeps.ErrTooSlow):
 		cause = "git did not finish in time, so the update was undone"
 	}
-	return &gitFailure{Message: "Nothing was changed: " + cause + ".", Output: said}
+	return nothingChanged(cause, errors.New(said))
 }
 
 func (s *projectStore) reportTested(project Project, sessionID, summary string) (TestReport, error) {

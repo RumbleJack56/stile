@@ -19,7 +19,7 @@ func rebasing(said *os.File) gitCommand {
 
 func Rebase(worktree, onto, upstream string, said *os.File) error {
 	_, err := rebasing(said).run(worktree, "rebase", "--merge", "--no-autostash", "--no-autosquash", "--no-update-refs", "--no-rebase-merges",
-		"--no-fork-point", "--no-gpg-sign", "--no-rerere-autoupdate", "--no-verify", "--no-stat", "--reapply-cherry-picks", "--empty=drop", "--onto", onto, upstream)
+		"--quiet", "--no-fork-point", "--no-gpg-sign", "--no-rerere-autoupdate", "--no-verify", "--no-stat", "--reapply-cherry-picks", "--empty=drop", "--onto", onto, upstream)
 	return err
 }
 
@@ -44,6 +44,11 @@ func RebaseState(worktree string) (onto, origHead string, found bool, err error)
 		return read("onto"), read("orig-head"), true, nil
 	}
 	return "", "", false, nil
+}
+
+func HasUnmergedFiles(worktree string) bool {
+	output, err := readOnly.run(worktree, "ls-files", "--unmerged")
+	return err == nil && output != ""
 }
 
 func TrackedFiles(worktree string) ([]string, error) {
