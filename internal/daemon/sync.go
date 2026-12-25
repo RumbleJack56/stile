@@ -284,7 +284,7 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 	if err != nil {
 		return nil
 	}
-	if !gitdeps.IsAncestor(project.Path, run.Onto, tip) || gitdeps.IsAncestor(project.Path, run.Tip, tip) {
+	if !gitdeps.IsAncestor(project.Path, run.Onto, tip) || gitdeps.IsAncestor(project.Path, run.Tip, tip) && !gitdeps.IsAncestor(project.Path, run.Tip, run.Onto) {
 		return forget()
 	}
 	return s.carryOver(project, session, record, tip)
