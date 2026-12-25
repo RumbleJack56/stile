@@ -117,12 +117,12 @@ func Serve() error {
 		return err
 	}
 	mux.Handle("GET /", uiHandler(uiFiles))
-	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	server := &http.Server{Handler: refuseOtherSites(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if strings.HasPrefix(req.URL.Path, apiPrefix) {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		mux.ServeHTTP(w, req)
-	})}
+	}))}
 
 	stopped := make(chan error, 1)
 	go func() {

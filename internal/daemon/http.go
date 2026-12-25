@@ -6,6 +6,7 @@ import (
 	"log"
 	"mime"
 	"net/http"
+	"net/url"
 )
 
 const maxJSONBody = 64 << 10
@@ -17,6 +18,23 @@ type requestError struct {
 
 func (e *requestError) Error() string {
 	return e.message
+}
+
+func refuseOtherSites(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		hostname := (&url.URL{Host: req.Host}).Hostname()
+		if hostname != host && hostname != "localhost" {
+			http.Error(w, "Stile only answers at 127.0.0.1 or localhost: use one of them in the address", http.StatusForbidden)
+			return
+		}
+		site := req.Header.Get("Sec-Fetch-Site")
+		opensPage := req.Header.Get("Sec-Fetch-Dest") == "document"
+		if (site == "cross-site" || site == "same-site") && !opensPage {
+			http.Error(w, "Stile does not work inside another site: open it in its own tab", http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, req)
+	})
 }
 
 func readJSON(w http.ResponseWriter, req *http.Request, into any) bool {

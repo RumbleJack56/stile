@@ -7,6 +7,9 @@ on 127.0.0.1 only, and writes its pid and port to daemon.json
 in $XDG_STATE_HOME/stile (default ~/.local/state/stile), next to daemon.log. Projects
 and sessions are files under $XDG_DATA_HOME/stile (default ~/.local/share/stile).
 
+It answers 403 when the address is not 127.0.0.1 or localhost, and when another
+site's page calls it or shows it in a frame. Links from other sites work.
+
 On SIGINT or SIGTERM it takes no new requests, finishes the running ones (an
 Apply can take minutes), removes daemon.json and exits.
 
