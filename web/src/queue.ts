@@ -230,10 +230,6 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
   }
 
   function toggle(change: Change) {
-    if (selected === UNCOMMITTED) {
-      announce("Only committed hunks can be accepted");
-      return;
-    }
     const was = accepted(change);
     if (!was && !mayAccept(change.id)) return;
     if (was) history.current = history.current.filter((entry) => entry.commit !== selected || entry.id !== change.id);
