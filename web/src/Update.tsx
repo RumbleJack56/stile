@@ -11,13 +11,13 @@ const request = "Your branch was updated. Run stile status and do what it says."
 export function Update({ session, overview, projectId }: { session: SessionDetail; overview: SessionOverview; projectId: string }) {
   const { kind } = useSessionActivity(projectId, session);
   const [failure, setFailure] = useState<Error>();
-  const { behind, tested, kept = [] } = overview;
+  const { behind, tested, kept = [], dropped = [] } = overview;
   const untested = session.sync?.state === "untested" ? session.sync : undefined;
   const clashes = session.sync?.state === "needed";
   const waiting = session.sync?.state === "syncing";
   useEffect(() => setFailure(undefined), [behind?.head, behind?.tip]);
   const line = clashes ? undefined : behind;
-  if (session.archived || (!line && !untested && !tested && !failure && kept.length === 0)) return null;
+  if (session.archived || (!line && !untested && !tested && !failure && kept.length === 0 && dropped.length === 0)) return null;
 
   return (
     <div className="update">
@@ -42,6 +42,17 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
             </button>
           </p>
         ))}
+      {dropped.map(({ subject, had }, at) =>
+        had ? (
+          <p className="muted" key={at}>
+            Already on your branch, so not repeated: “{subject}”.
+          </p>
+        ) : (
+          <p className="status-warn" key={at}>
+            Left out by the update, nothing of it was left to commit: “{subject}”.
+          </p>
+        ),
+      )}
       {!untested && !waiting && tested && overview.apply.commits > 0 && (
         <p className="muted update-tested">Re-tested after the update: {tested.summary}</p>
       )}

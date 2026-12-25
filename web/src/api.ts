@@ -33,6 +33,7 @@ export type Sync = {
   files?: string[];
   commit?: string;
   stuck?: boolean;
+  busy?: boolean;
 };
 
 export type Session = {
@@ -242,6 +243,7 @@ export type SessionOverview = {
   behind?: Behind;
   tested?: { summary: string; at: string };
   kept?: { ref: string; files: string[]; restore: string; cancelled?: boolean }[];
+  dropped?: { subject: string; had?: boolean }[];
   sync?: Sync;
   ignored?: string[];
   ignored_count?: number;

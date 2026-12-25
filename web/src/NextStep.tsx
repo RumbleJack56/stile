@@ -298,7 +298,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
     };
   }
 
-  function waitingForAgent({ branch, commit, files = [], stuck }: Sync): Step {
+  function waitingForAgent({ branch, commit, files = [], stuck, busy: gitWorking }: Sync): Step {
     const atWork = kind === "working" || kind === "stalled";
     return {
       sentence: (
@@ -307,10 +307,12 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
           {commit && `, stopped at “${commit}”`}
         </p>
       ),
-      extra: (
+      extra: gitWorking ? (
+        <p>git is still working on this update.</p>
+      ) : (
         <>
           {stuck ? (
-            <p className="status-warn">git was stopped part way and cannot go on: cancel, then bring up to date again.</p>
+            <p className="status-warn">The update cannot go on from here: cancel, then bring up to date again.</p>
           ) : (
             <>
               <p>{files.length > 0 ? `The agent has to resolve ${plural(files.length, "file")}:` : "No file is left to resolve. The agent has to continue the update."}</p>
@@ -340,7 +342,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
             </button>
             {atWork && (
               <p className="muted" id="cancel-reason">
-                The agent is at work: wait until it is done, or stop it.
+                The agent is at work: wait until it is done, or stop it. If none is running, run <code>stile work done</code> in the worktree.
               </p>
             )}
           </div>
