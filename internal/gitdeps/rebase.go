@@ -34,6 +34,11 @@ func RebaseContinue(worktree string, said *os.File) error {
 	return err
 }
 
+func ForceCheckout(worktree, branch string, said *os.File) error {
+	_, err := rebasing(said).run(worktree, "checkout", "--force", branch)
+	return err
+}
+
 func AbortRebase(worktree string, said *os.File) error {
 	_, err := rebasing(said).run(worktree, "rebase", "--abort")
 	return err
@@ -77,21 +82,27 @@ type Unmerged struct {
 	Path, Code string
 }
 
-func Unsettled(worktree string) (unmerged []Unmerged, unstaged []string, err error) {
-	output, err := readOnly.run(worktree, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=no", "--ignore-submodules=dirty")
+func unmergedCode(code string) bool {
+	return code[0] == 'U' || code[1] == 'U' || code == "AA" || code == "DD"
+}
+
+func Unsettled(worktree string) (unmerged []Unmerged, unstaged, untracked []string, err error) {
+	output, err := readOnly.run(worktree, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all", "--ignore-submodules=dirty")
 	if err != nil {
-		return nil, nil, fmt.Errorf("reading the status of %s: %w", worktree, err)
+		return nil, nil, nil, fmt.Errorf("reading the status of %s: %w", worktree, err)
 	}
 	for _, entry := range splitNUL(output) {
 		code, file := entry[:2], entry[3:]
 		switch {
-		case code[0] == 'U' || code[1] == 'U' || code == "AA" || code == "DD":
+		case unmergedCode(code):
 			unmerged = append(unmerged, Unmerged{Path: file, Code: code})
+		case code == "??":
+			untracked = append(untracked, file)
 		case code[1] != ' ':
 			unstaged = append(unstaged, file)
 		}
 	}
-	return unmerged, unstaged, nil
+	return unmerged, unstaged, untracked, nil
 }
 
 var conflictMarker = regexp.MustCompile(`^(<{7,}|>{7,}|\|{7,})( |\r?$)`)
@@ -123,12 +134,12 @@ func addedMarkers(worktree string, found func(file string, line int, text string
 }
 
 func LeftoverMarker(worktree, onto, upstream, tip string) (file string, line int, err error) {
-	committed := map[string]bool{}
-	if err := addedMarkers(worktree, func(_ string, _ int, text string) { committed[text] = true }, upstream, tip, "--"); err != nil {
+	committed := map[[2]string]bool{}
+	if err := addedMarkers(worktree, func(name string, _ int, text string) { committed[[2]string{name, text}] = true }, upstream, tip, "--"); err != nil {
 		return "", 0, err
 	}
 	err = addedMarkers(worktree, func(name string, number int, text string) {
-		if file == "" && !committed[text] {
+		if file == "" && !committed[[2]string{name, text}] {
 			file, line = name, number
 		}
 	}, "--cached", onto, "--")
@@ -184,9 +195,7 @@ func EditedDuringRebase(worktree, onto, orig string) ([]string, error) {
 		return nil, fmt.Errorf("listing what is uncommitted in %s: %w", worktree, err)
 	}
 	entries := splitNUL(output)
-	unmerged := func(entry string) bool {
-		return entry[0] == 'U' || entry[1] == 'U' || entry[:2] == "AA" || entry[:2] == "DD"
-	}
+	unmerged := func(entry string) bool { return unmergedCode(entry[:2]) }
 	merging := slices.ContainsFunc(entries, unmerged)
 	var edited []string
 	for _, entry := range entries {

@@ -16,6 +16,11 @@ export function conflictLabel({ branch, files = [] }: Sync): string {
   return `Conflicts with ${branch}${files.length > 0 ? ` in ${files[0]}${more}` : ""}`;
 }
 
+export function syncingLabel({ busy, stuck }: Sync): string {
+  if (busy) return "git is still working on an update";
+  return stuck ? "An update cannot go on: cancel it" : "An update is waiting for the agent";
+}
+
 export function ActivityMark({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity" | "damaged" | "sync"> }) {
   const { kind } = useSessionActivity(projectId, session);
   const mark = session.damaged
@@ -25,10 +30,10 @@ export function ActivityMark({ projectId, session }: { projectId: string; sessio
       : session.sync?.state === "needed"
         ? { kind: "sync", label: conflictLabel(session.sync), word: "Conflicts", icon: "conflict" as const }
         : session.sync?.state === "syncing"
-          ? { kind: "syncing", label: "An update is waiting for the agent", word: "Syncing", icon: "refresh" as const }
+          ? { kind: "syncing", label: syncingLabel(session.sync), word: "Syncing", icon: "refresh" as const }
           : session.sync?.state === "untested" && kind !== "working"
-          ? { kind: "untested", label: "Not re-tested since the update", word: "Not re-tested", icon: "refresh" as const }
-        : null;
+            ? { kind: "untested", label: "Not re-tested since the update", word: "Not re-tested", icon: "refresh" as const }
+            : null;
   if (mark) {
     return (
       <span className="activity-mark" data-kind={mark.kind} role="img" aria-label={mark.label} title={mark.label}>
