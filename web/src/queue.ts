@@ -10,11 +10,12 @@ import { commitIn, useWalk } from "./steps";
 import { subtaskNumber } from "./subtasks";
 
 const confirmAcceptMs = 4000;
-const reloadsAtMost = 3;
 
 type Change = { id: string; file: string; accepted: boolean };
 
 type Arrival = { commit: string; id?: string; direction: 1 | -1; lead: string; takeBack?: boolean };
+
+type Mark = { value: boolean; savedAt: number };
 
 type Decided = { commit: string; id: string };
 
@@ -25,7 +26,7 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
   const navigate = useNavigate();
   const binding = useBindings();
   const ready = useRouterState({ select: (state) => commitIn(state.location) === commitIn(state.resolvedLocation) });
-  const marks = useRef(new Map<string, boolean>());
+  const marks = useRef(new Map<string, Mark>());
   const [, setMarked] = useState(0);
   const saves = useRef(Promise.resolve());
   const unsaved = useRef(0);
@@ -37,13 +38,14 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
   const gone = useRef(false);
   const confirm = useRef<{ hunk: string; until: number } | null>(null);
   const dismissWarning = useRef(() => {});
-  const latest = useRef({ land, settle, outdated });
-  latest.current = { land, settle, outdated };
+  const latest = useRef({ land, settle });
+  latest.current = { land, settle };
 
   const items: Change[] = selected === UNCOMMITTED ? [] : [...hunks, ...fileChanges];
 
   function accepted(change: Change): boolean {
-    return marks.current.get(`${selected} ${change.id}`) ?? change.accepted;
+    const mark = marks.current.get(`${selected} ${change.id}`);
+    return mark && mark.savedAt > session.asked ? mark.value : change.accepted;
   }
 
   const open = (change: Change) => !accepted(change);
@@ -53,14 +55,16 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
 
   function save(commit: string, id: string, value: boolean) {
     const key = `${commit} ${id}`;
-    marks.current.set(key, value);
+    const mark = { value, savedAt: Infinity };
+    marks.current.set(key, mark);
     setMarked((count) => count + 1);
     unsaved.current += 1;
     saves.current = saves.current.then(async () => {
       try {
         await setAccepted(projectId, session.id, { [commit]: [id] }, value);
+        mark.savedAt = performance.now();
       } catch (failure) {
-        marks.current.delete(key);
+        if (marks.current.get(key) === mark) marks.current.delete(key);
         setMarked((count) => count + 1);
         history.current = history.current.filter((entry) => entry.commit !== commit || entry.id !== id);
         if (!failed.current) {
@@ -73,20 +77,8 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
       unsaved.current -= 1;
       if (unsaved.current > 0) return;
       failed.current = false;
-      reload(reloadsAtMost);
+      router.invalidate();
     });
-  }
-
-  function outdated(): boolean {
-    return items.some((change) => accepted(change) !== change.accepted);
-  }
-
-  async function reload(times: number) {
-    await router.invalidate();
-    if (unsaved.current > 0 || gone.current) return;
-    if (times > 1 && latest.current.outdated()) return reload(times - 1);
-    marks.current.clear();
-    setMarked((count) => count + 1);
   }
 
   function busy(): boolean {

@@ -114,7 +114,7 @@ export function Navigator({
       <p className="panel-keys muted">
         <KeyHint action="hunk-previous" />
         <KeyHint action="hunk-next" /> hunk <KeyHint action="commit-previous" />
-        <KeyHint action="commit-next" /> subtask <KeyHint action="accept" /> accept <KeyHint action="undecided-next" /> next left <KeyHint action="shortcuts" /> all keys
+        <KeyHint action="commit-next" /> subtask <KeyHint action="accept" /> accept <KeyHint action="shortcuts" /> all keys
       </p>
     </SidePanel>
   );
