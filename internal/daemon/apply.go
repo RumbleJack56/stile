@@ -21,6 +21,7 @@ type Applied struct {
 	Commits  []string  `json:"commits"`
 	Strategy string    `json:"strategy,omitempty"`
 	Tip      string    `json:"tip,omitempty"`
+	Base     string    `json:"base,omitempty"`
 	Pending  bool      `json:"pending,omitempty"`
 }
 
@@ -268,7 +269,7 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 		return Applied{}, nothingChanged(fmt.Sprintf("another git command is working in your checkout: wait for it, or delete %s if none is running", lock), nil)
 	}
 
-	applied := Applied{At: time.Now().UTC(), Branch: status.Branch, From: status.Head, Commits: result.commits, Strategy: request.Strategy, Tip: status.Tip, Pending: true}
+	applied := Applied{At: time.Now().UTC(), Branch: status.Branch, From: status.Head, Commits: result.commits, Strategy: request.Strategy, Tip: status.Tip, Base: status.from, Pending: true}
 	if err := s.writeApplied(project.ID, session.ID, append(slices.Clone(status.Applied), applied)); err != nil {
 		return Applied{}, nothingChanged("Stile could not record the Apply first: "+err.Error(), nil)
 	}

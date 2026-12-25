@@ -85,7 +85,13 @@ func (a applications) state(repo string, session Session, tip string) appliedSta
 	if last == "" {
 		last = tip
 	}
-	if lacks := a.lackingBranch(repo, last != tip); lacks != "" {
+	whole := 0
+	for index, applied := range a {
+		if applied.Base == session.BaseCommit {
+			whole = index
+		}
+	}
+	if lacks := a[whole:].lackingBranch(repo, last != tip); lacks != "" {
 		return appliedState{from: session.BaseCommit, lacks: lacks}
 	}
 	if gitdeps.IsAncestor(repo, session.BaseCommit, last) && gitdeps.IsAncestor(repo, last, tip) {
