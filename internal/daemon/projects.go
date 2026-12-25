@@ -51,7 +51,7 @@ type projectSummary struct {
 	Working    int               `json:"working"`
 	LastActive time.Time         `json:"last_active"`
 	Missing    bool              `json:"missing"`
-	Recent     []sessionListItem `json:"recent"`
+	Recent     []SessionListItem `json:"recent"`
 }
 
 const recentSessionsShown = 3
@@ -159,13 +159,13 @@ func (s *projectStore) summarize(project Project) projectSummary {
 	items := s.listItems(project.ID, sessions)
 	for _, item := range items {
 		if item.Activity.State == StateWorking {
-			summary.Working++
+			summary.Working += max(1, len(item.Activity.Agents))
 		}
 		if item.LastActive.After(summary.LastActive) {
 			summary.LastActive = item.LastActive
 		}
 	}
-	slices.SortStableFunc(items, func(a, b sessionListItem) int {
+	slices.SortStableFunc(items, func(a, b SessionListItem) int {
 		return b.LastActive.Compare(a.LastActive)
 	})
 	summary.Recent = items[:min(len(items), recentSessionsShown)]

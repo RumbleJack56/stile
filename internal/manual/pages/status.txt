@@ -15,24 +15,29 @@ output, text:
   base:     <base commit sha>
   worktree: <session worktree path>
   brief:    <the brief>           (or: none yet, and how to write one)
+  agent:    idle                  (or: working or stopped, last heard <time>)
+  warning:  another agent is live ...            (only when there is one)
   reviews:  pending: 1, 2 (run stile review)     (only when a review is waiting)
 
 output, --json:
   {"project":{"id","name","path","opened_at"},"session":null,
   "reviews_pending":[]}
   {"project":{...},"session":{"id","title","branch","base_commit","worktree",
-  "created_at","brief"},"reviews_pending":[1,2]}
+  "created_at","brief"},"activity":{"state",...},
+  "warning":"another agent is live ...","reviews_pending":[1,2]}
   "session" is null in the human's own checkout and an object inside a session
   worktree. That is how you tell which one you are in. "created_at" is an
   RFC 3339 UTC time and is absent for a session made before it was recorded.
   "brief" is absent until one is written with `stile brief`.
+  "activity" and "warning" are the ones `stile help work` describes. "activity"
+  is absent outside a session, "warning" unless another agent is live here.
   "reviews_pending" lists the numbers of the human's submitted reviews you have
   not closed. When it is not empty, run `stile review` and address them before
   any other work. It is always an array, empty outside a session.
 
 example:
   $ stile status --json
-  {"project":{"id":"4f2a...","name":"myapp","path":"/home/me/myapp","opened_at":"2026-12-20T09:12:40Z"},"session":{"id":"fix-login-3f9a2c","title":"Fix login","branch":"stile/fix-login-3f9a2c","base_commit":"9d8e7f...","worktree":"/home/me/.local/share/stile/projects/4f2a.../worktrees/fix-login-3f9a2c","created_at":"2026-12-20T09:14:03Z","brief":"Fix the login form, which posts the password in the URL."},"reviews_pending":[]}
+  {"project":{"id":"4f2a...","name":"myapp","path":"/home/me/myapp","opened_at":"2026-12-20T09:12:40Z"},"session":{"id":"fix-login-3f9a2c","title":"Fix login","branch":"stile/fix-login-3f9a2c","base_commit":"9d8e7f...","worktree":"/home/me/.local/share/stile/projects/4f2a.../worktrees/fix-login-3f9a2c","created_at":"2026-12-20T09:14:03Z","brief":"Fix the login form, which posts the password in the URL."},"activity":{"state":"idle"},"reviews_pending":[]}
 
 exit codes: 0 ok, 1 failure, 2 wrong usage (unknown flag or extra argument).
 On failure stdout is empty and stderr has one line; tell the human and stop:

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	"stile/internal/daemon"
 )
@@ -15,6 +16,11 @@ const (
 	workStart = "start"
 	workDone  = "done"
 )
+
+type workReport struct {
+	daemon.Activity
+	Warning string `json:"warning,omitempty"`
+}
 
 func Work(args []string) int {
 	if len(args) == 0 {
@@ -51,23 +57,47 @@ func Work(args []string) int {
 	if err != nil {
 		return failure("work "+args[0], err)
 	}
-	activity, err := ws.info.SetActivity(ws.project.ID, session.ID, state, *note)
+	agent := daemon.CurrentAgent()
+	activity, err := ws.info.SetActivity(ws.project.ID, session.ID, state, *note, agent)
 	if err != nil {
 		return failure("work "+args[0], err)
 	}
-	return printActivity(activity, *asJSON)
+	report := workReport{Activity: activity}
+	if state == daemon.StateWorking {
+		report.Warning = otherAgentWarning(activity, agent)
+	}
+	return report.print(state, *asJSON)
 }
 
-func printActivity(activity daemon.Activity, asJSON bool) int {
+func (r workReport) print(requested string, asJSON bool) int {
 	if asJSON {
-		if err := json.NewEncoder(os.Stdout).Encode(activity); err != nil {
+		if err := json.NewEncoder(os.Stdout).Encode(r); err != nil {
 			return failure("work", err)
 		}
 		return 0
 	}
-	fmt.Printf("state:   %s\n", activity.State)
-	if activity.Note != "" {
-		fmt.Printf("note:    %s\n", strings.TrimSpace(activity.Note))
+	switch {
+	case r.State == daemon.StateStopped:
+		fmt.Println("state:   stopped (you are done, another agent ended without finishing)")
+		return 0
+	case r.State != requested:
+		fmt.Printf("state:   %s (you are done, another agent is not)\n", r.State)
+		return 0
+	}
+	fmt.Printf("state:   %s\n", r.State)
+	if r.Note != "" {
+		fmt.Printf("note:    %s\n", strings.TrimSpace(r.Note))
+	}
+	if r.Warning != "" {
+		fmt.Printf("warning: %s\n", r.Warning)
 	}
 	return 0
+}
+
+func otherAgentWarning(activity daemon.Activity, agent daemon.Agent) string {
+	others := activity.OthersWorking(agent)
+	if len(others) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("another agent is live in this session since %s, and you would overwrite each other's files. Ask the human before editing, unless they already allowed two agents here.", others[0].Since.Local().Format(time.DateTime))
 }

@@ -215,6 +215,16 @@
   display: inline-flex;
   flex: none;
   align-items: center;
+  gap: 0.3rem;
+}
+
+.activity-mark[data-kind="stopped"] {
+  color: var(--warn-text);
+  font-weight: 500;
+}
+
+.rail-session .activity-mark-label {
+  display: none;
 }
 
 .activity-spinner {

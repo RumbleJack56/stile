@@ -97,6 +97,21 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 	flusher.Flush()
 	keepAlive := time.NewTicker(keepAliveInterval)
 	defer keepAlive.Stop()
+	agentCheck := time.NewTicker(sessionPollInterval)
+	defer agentCheck.Stop()
+
+	seenAgents := map[string]string{}
+	send := func(next event) {
+		if next.Activity != nil {
+			seenAgents[sessionKey(next.Project, next.Session)] = next.Activity.agentSummary()
+		}
+		data, err := json.Marshal(next)
+		if err != nil {
+			return
+		}
+		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", next.Type, data)
+		flusher.Flush()
+	}
 	for {
 		select {
 		case <-req.Context().Done():
@@ -107,12 +122,11 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 			if !open {
 				return
 			}
-			data, err := json.Marshal(next)
-			if err != nil {
-				continue
+			send(next)
+		case <-agentCheck.C:
+			for _, next := range s.changedAgents(seenAgents) {
+				send(next)
 			}
-			fmt.Fprintf(w, "event: %s\ndata: %s\n\n", next.Type, data)
-			flusher.Flush()
 		case <-keepAlive.C:
 			fmt.Fprint(w, ": keep-alive\n\n")
 			flusher.Flush()

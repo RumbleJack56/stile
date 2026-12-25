@@ -1,5 +1,6 @@
 import { Session } from "./api";
 import { ActivityKind, activityKind, useActivity, useNow } from "./activity";
+import { Icon } from "./Icons";
 import { Time } from "./Time";
 
 const clockTickMs = 60_000;
@@ -12,6 +13,14 @@ export function useSessionActivity(projectId: string, session: Pick<Session, "id
 
 export function ActivityMark({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity"> }) {
   const { kind } = useSessionActivity(projectId, session);
+  if (kind === "stopped") {
+    return (
+      <span className="activity-mark" data-kind={kind} role="img" aria-label="Agent stopped" title="Agent stopped">
+        <Icon name="stopped" size={14} />
+        <span className="activity-mark-label">Stopped</span>
+      </span>
+    );
+  }
   if (kind !== "working") return null;
   return (
     <span className="activity-mark" title="Agent working">
@@ -21,36 +30,35 @@ export function ActivityMark({ projectId, session }: { projectId: string; sessio
   );
 }
 
-export function ActivityTag({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity"> }) {
-  const { kind } = useSessionActivity(projectId, session);
-  if (kind !== "working") return null;
-  return (
-    <span className="tag working-tag">
-      <span className="activity-spinner" aria-hidden="true" />
-      Agent working
-    </span>
-  );
-}
-
 const headlines: Record<ActivityKind, string> = {
   working: "Agent working",
   stalled: "Agent quiet for a while",
+  stopped: "Agent stopped",
   idle: "Agent idle",
   none: "No agent has reported in yet",
 };
 
+const timeLabels: Partial<Record<ActivityKind, string>> = {
+  working: "started",
+  stalled: "started",
+  stopped: "last heard",
+  idle: "since",
+};
+
 export function ActivityStatus({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity"> }) {
   const { activity, kind } = useSessionActivity(projectId, session);
-  const since = activity.since;
+  const agents = activity.agents?.length ?? 0;
+  const shared = kind === "working" && agents > 1;
+  const note = shared ? "They can overwrite each other's files" : activity.note;
+  const time = kind === "stopped" ? activity.last_seen : activity.since;
   return (
-    <p className="activity" data-kind={kind} role="status">
-      <span className="activity-dot" aria-hidden="true" />
-      <span className="activity-headline">{headlines[kind]}</span>
-      {kind === "working" && activity.note && <span className="activity-note" title={activity.note}>{activity.note}</span>}
-      {since && kind !== "none" && (
+    <p className="activity" data-kind={shared ? "shared" : kind} role="status">
+      {kind === "stopped" ? <Icon name="stopped" size={14} /> : <span className="activity-dot" aria-hidden="true" />}
+      <span className="activity-headline">{shared ? `${agents} agents working` : headlines[kind]}</span>
+      {(kind === "working" || kind === "stopped") && note && <span className="activity-note" title={note}>{note}</span>}
+      {time && timeLabels[kind] && (
         <span className="activity-since">
-          {kind === "idle" ? "since " : "started "}
-          <Time iso={since} />
+          {timeLabels[kind]} <Time iso={time} />
         </span>
       )}
     </p>

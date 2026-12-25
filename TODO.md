@@ -4,7 +4,7 @@ The build list for v1, in order. Why this order, and what comes after v1: `docs/
 
 Groups A to I are approved. Each slice is one pull request, stacked on the one before (`handoff.md`, "How to work with this owner"). Stop before J.
 
-**Next: group C, stays up.**
+**Next: D3, hand over.**
 
 ## A. Housekeeping
 
@@ -49,7 +49,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 - [x] **D1 (S). Skill where agents look, and kept fresh.** Install it in `.agents/skills` and link it from `.claude/skills`. `stile init` says when a repo's copy is old and offers the update; it never overwrites an edited copy silently.
   - First in this group, because the slices below change the skill, and today no change reaches a repo that is already set up.
   - Files: `skills.go`, `init.go`, `init.txt`.
-- [ ] **D2 (M). Know whether the agent is alive.** `stile work start` records the agent's process id, its start time and the chat id.
+- [x] **D2 (M). Know whether the agent is alive.** `stile work start` records the agent's process id, its start time and the chat id.
   - Claude Code gives commands `CLAUDE_PID` and `CLAUDE_CODE_SESSION_ID` (seen in 2.1.358). For others, walk up from the command to the first process that is not a shell. If nothing can be seen, keep the 15-minute rule.
   - States: working, quiet (alive but silent), stopped (process gone). Stopped shows as a marker on the session wherever it is listed; later slices reuse that marker for other issues.
   - A second agent is warned, not refused: it is told another agent is live here, that two agents in one session overwrite each other, and that a separate session is preferred. The skill has it stop and ask the human first. The page shows both.

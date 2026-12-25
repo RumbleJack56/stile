@@ -38,7 +38,8 @@
   animation: pulse 1.6s var(--m-ease) infinite;
 }
 
-.activity[data-kind="stalled"] .activity-dot {
+.activity[data-kind="stalled"] .activity-dot,
+.activity[data-kind="shared"] .activity-dot {
   background: var(--warn-text);
 }
 
@@ -55,7 +56,7 @@
   color: var(--leaf);
 }
 
-.activity[data-kind="stalled"] .activity-headline {
+.activity:is([data-kind="stalled"], [data-kind="shared"], [data-kind="stopped"]) :is(.activity-headline, .icon) {
   color: var(--warn-text);
 }
 

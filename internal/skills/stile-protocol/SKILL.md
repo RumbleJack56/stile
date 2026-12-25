@@ -12,6 +12,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 - Run `stile status --json` at the start of every turn. `"session": null` means you are in the human's checkout: do not work there, tell them to run `stile open`.
 - If `status` shows no `brief`, write one as soon as you understand the task: `stile brief "<what the human asked for and why>"`. Rewrite it only when the human changes the task.
 - Right after `status`, run `stile work start --note <text>`, and make `stile work done` the last thing you run in a turn: the review page shows the agent working live.
+- If `status` or `work start` gives a `warning`, another agent is live in this session: do not edit. Run `stile work done`, tell the human and ask, unless they already agreed to two agents here.
 - If `reviews_pending` is not empty, run `stile review` and address it before anything else; look again after each commit and its explanations. Every comment applies to the whole diff, not only where it was written. Fix forward, answer each comment with `stile review reply --comment <id> --status addressed|wont_do --text <text>`, then `stile review done --summary <text>`. Ask the human in the chat when a comment is unclear.
 - Edit and commit only inside `session.worktree`, on `session.branch`, with plain git.
 - Never switch, reset, rebase or delete the shadow branch. Never `git push`. Never touch the human's branch.
@@ -26,7 +27,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 | Command | Use it when |
 |---|---|
 | `stile status --json` | the start of every turn |
-| `stile work start [--note <text>]` / `stile work done` | the start and the very end of every turn: the page shows you working, then idle |
+| `stile work start [--note <text>]` / `stile work done` | the start and the very end of every turn |
 | `stile brief "<text>"` | the session has no brief yet, or the human changed the task: one to three sentences, what and why |
 | `stile hunks [--json]` | right after every commit: lists its hunks and their ids, and file changes (binary, mode, empty): tell the human about those, they take no why |
 | `stile annotate --hunk <id> --why <text> [--order <n>]` | after `stile hunks`, once per hunk (chain with `&&`): a why, an optional `--alt` rejected alternative and an order |

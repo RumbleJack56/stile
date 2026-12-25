@@ -2,7 +2,10 @@ package daemon
 
 import (
 	"context"
+	"io/fs"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	"stile/internal/gitdeps"
@@ -77,6 +80,35 @@ func (s *projectStore) pollSession(ctx context.Context, projectID, sessionID str
 			}
 		}
 	}
+}
+
+func (s *projectStore) changedAgents(seen map[string]string) []event {
+	files, _ := fs.Glob(os.DirFS(s.dir), "*/sessions/*/"+activityFileName)
+	var sessions []event
+	var stored []Activity
+	for _, file := range files {
+		parts := strings.Split(file, "/")
+		if activity := s.readActivity(parts[0], parts[2]); len(activity.Agents) > 0 {
+			sessions = append(sessions, event{Type: activityEvent, Project: parts[0], Session: parts[2]})
+			stored = append(stored, activity)
+		}
+	}
+	current, err := currentActivities(stored...)
+	if err != nil {
+		return nil
+	}
+	var changed []event
+	for index, next := range sessions {
+		before, found := seen[sessionKey(next.Project, next.Session)]
+		if !found {
+			before = stored[index].agentSummary()
+		}
+		if current[index].agentSummary() != before {
+			next.Activity = &current[index]
+			changed = append(changed, next)
+		}
+	}
+	return changed
 }
 
 func (s *projectStore) sessionFingerprint(projectID, sessionID string) string {
