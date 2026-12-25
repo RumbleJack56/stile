@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Switch } from "./Segmented";
-import { ActivityStatus } from "./Activity";
+import { ActivityStatus, conflictLabel } from "./Activity";
 import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce, toast } from "./Announcer";
 import { placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
@@ -249,6 +249,12 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
 
       <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby="review-title">
         <header className="subtask-head">
+          {session.sync?.state === "needed" && (
+            <Link className="subtask-clash" to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }}>
+              <Icon name="conflict" size={14} />
+              {conflictLabel(session.sync)}
+            </Link>
+          )}
           <h2 id="review-title" tabIndex={-1}>
             {number && <Fraction value={number.number} total={number.total} spoken={`Subtask ${number.number} of ${number.total}:`} title={commit?.id} />}
             <span>{isUncommitted ? "Uncommitted changes" : (commit?.subject ?? "Nothing to review")}</span>

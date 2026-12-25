@@ -119,7 +119,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
 - Drafts and an open review also block it, because they point at commits that are about to change.
 
 - [x] **H1 (M). Siblings.** Which other sessions touch the same files, and which would conflict, on the overview and in `stile status`. The skill has the agent ask before editing a shared file. The page says that two changes can merge cleanly and still be wrong together.
-- [ ] **H2 (M). Sessions say when they need a sync.** When `main` moves, by an Apply or by hand, every session is checked again and says where it stands, without a refresh.
+- [ ] **H2 (M), built, in #35. Sessions say when they need a sync.** When `main` moves, by an Apply or by hand, every session is checked again and says where it stands, without a refresh.
   - *Needs sync:* it would conflict. Shown as a marker with words, not colour alone, on the rail, the home and Sessions tiles, the overview and while reviewing. It names the clashing files and links to "Bring up to date".
   - *Behind, applies cleanly:* a quiet line on the overview only. It is not an issue, so it gets no marker.
   - *Syncing:* waiting on the agent to resolve files. *Not re-tested:* updated, but not checked by the agent yet.
@@ -139,7 +139,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
   - Cancel puts everything back. Every hunk from a conflicted commit needs a new accept.
   - If the agent dies halfway, the handover (D3) says a rebase is in progress, and Cancel still works.
   - *Done when:* the `Round` clash from the acceptance test is resolved by the agent, and a second run is cancelled with the branch unchanged.
-- [ ] **H5 (M), built, in #34. Apply again.** Only the commits added since the last Apply.
+- [x] **H5 (M). Apply again.** Only the commits added since the last Apply.
 
 ## I. Review flow and skill
 

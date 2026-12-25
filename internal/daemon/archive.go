@@ -81,7 +81,7 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 	if err != nil {
 		return "", err
 	}
-	state := applied.state(project.Path, session, tip)
+	state := applied.state(project.Path, session, tip, "HEAD")
 	if state.lacks != "" {
 		return refuse("%s does not have all the commits Stile applied: apply them again, then archive", state.lacks)
 	}

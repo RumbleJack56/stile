@@ -42,6 +42,21 @@
   margin-block-end: 1.5rem;
 }
 
+.subtask-clash {
+  display: flex;
+  justify-self: start;
+  align-items: flex-start;
+  gap: 0.4rem;
+  color: var(--warn-text);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.subtask-clash .icon {
+  flex: none;
+  margin-block-start: 0.15em;
+}
+
 .subtask-head h2 {
   display: flex;
   align-items: baseline;

@@ -86,7 +86,8 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	if len(commits) > 0 {
 		status.Tip = commits[0].ID
 	}
-	state := applied.state(project.Path, session, status.Tip)
+	head, headErr := gitdeps.HeadCommit(project.Path)
+	state := applied.state(project.Path, session, status.Tip, cmp.Or(head, "HEAD"))
 	status.from, status.Lacks = state.from, state.lacks
 	waiting := commitsAfter(state.from, commits)
 	if state.rewritten {
@@ -118,7 +119,7 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	} else {
 		block("Your checkout is not on a branch: check out the branch to apply to.")
 	}
-	if head, err := gitdeps.HeadCommit(project.Path); err == nil {
+	if headErr == nil {
 		status.Head = head
 		status.Moved = head != session.BaseCommit && head != applied.lastCommit()
 	}

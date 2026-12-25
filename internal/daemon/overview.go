@@ -4,6 +4,7 @@ import (
 	"log"
 	"net/http"
 	"slices"
+	"sync"
 
 	"stile/internal/gitdeps"
 	"stile/internal/ledger"
@@ -41,6 +42,7 @@ type sessionOverview struct {
 	Behind       *behindStatus    `json:"behind,omitempty"`
 	Tested       *TestReport      `json:"tested,omitempty"`
 	Kept         []keptFiles      `json:"kept,omitempty"`
+	Sync         *Sync            `json:"sync,omitempty"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
 }
@@ -85,7 +87,6 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
-	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
 	if overview.Behind, err = s.behind(project, session); err != nil {
 		log.Printf("comparing session %q with your branch: %v", session.ID, err)
 	}
@@ -97,7 +98,19 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		overview.Tested = synced.Report
 	}
 	overview.Kept = synced.Kept
+	var found *Sync
+	var predictions map[string]mergePrediction
+	var checking sync.WaitGroup
+	refs := refsOf(project)
+	checking.Go(func() {
+		found, predictions = s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
+	})
 	overview.Siblings = slices.DeleteFunc(s.siblings(project, session), func(sibling Sibling) bool { return len(sibling.Files) == 0 })
+	checking.Wait()
+	overview.Sync = s.syncOf(project, session, found, refs)
+	if overview.Apply.Ready || found != nil {
+		overview.Apply.Prediction = predictions
+	}
 	if len(overview.Apply.Applied) > 0 && overview.Apply.Commits == 0 {
 		_, ignored, err := gitdeps.WorktreeChanges(session.Worktree)
 		if err != nil {

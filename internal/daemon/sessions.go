@@ -112,11 +112,10 @@ func (s *projectStore) listItems(project Project, sessions []Session) []SessionL
 	for index, session := range sessions {
 		activity := activities[index]
 		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt, Damage: s.inspect(project, session, refs)}
+		needed, _ := s.standingOf(project, session, item.Damage, refs, false)
+		item.Sync = s.syncOf(project, session, needed, refs)
 		if item.Damaged != "" {
 			item.Archived = nil
-		}
-		if session.Archived == nil {
-			item.Sync = s.untested(project.ID, session.ID)
 		}
 		for _, moment := range []time.Time{activity.Since, activity.LastSeen} {
 			if moment.After(item.LastActive) {
@@ -389,6 +388,8 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 
 	refs, _ := gitdeps.SessionRefs(project.Path)
 	detail.Damage = s.inspect(project, session, refs)
+	needed, _ := s.standingOf(project, session, detail.Damage, refs, false)
+	detail.Sync = needed
 	if detail.Refusal() != nil {
 		detail.Draft, detail.Reviews = Draft{Comments: []Comment{}}, []Review{}
 		return detail, nil
@@ -403,9 +404,7 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		return sessionDetail{}, err
 	}
 	synced.translate(detail.Reviews)
-	if session.Archived == nil {
-		detail.Sync = synced.Untested
-	}
+	detail.Sync = s.syncOf(project, session, needed, refs)
 
 	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {

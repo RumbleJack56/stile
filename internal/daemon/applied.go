@@ -78,7 +78,7 @@ type appliedState struct {
 	rewritten bool
 }
 
-func (a applications) state(repo string, session Session, tip string) appliedState {
+func (a applications) state(repo string, session Session, tip, head string) appliedState {
 	if len(a) == 0 || gitdeps.IsAncestor(repo, a.lastCommit(), session.BaseCommit) {
 		return appliedState{from: session.BaseCommit}
 	}
@@ -86,7 +86,7 @@ func (a applications) state(repo string, session Session, tip string) appliedSta
 	if last == "" {
 		last = tip
 	}
-	if lacks := a.current(session).lackingBranch(repo, last != tip); lacks != "" {
+	if lacks := a.current(session).lackingBranch(repo, head, last != tip); lacks != "" {
 		return appliedState{from: session.BaseCommit, lacks: lacks}
 	}
 	if gitdeps.IsAncestor(repo, session.BaseCommit, last) && gitdeps.IsAncestor(repo, last, tip) {
@@ -126,9 +126,9 @@ func (a applications) onAnotherBranch(repo string, session Session, head string)
 	return "", nil
 }
 
-func (a applications) lackingBranch(repo string, inCheckout bool) string {
+func (a applications) lackingBranch(repo, head string, inCheckout bool) string {
 	for _, applied := range a {
-		if applied.isIn(repo, "HEAD") {
+		if applied.isIn(repo, head) {
 			continue
 		}
 		if inCheckout {
@@ -153,7 +153,7 @@ func (a applications) unapplied(repo string, session Session, newestFirst []gitd
 	if len(a) == 0 || len(newestFirst) == 0 {
 		return newestFirst
 	}
-	return commitsAfter(a.state(repo, session, newestFirst[0].ID).from, newestFirst)
+	return commitsAfter(a.state(repo, session, newestFirst[0].ID, "HEAD").from, newestFirst)
 }
 
 func commitsAfter(from string, newestFirst []gitdeps.BranchCommit) []gitdeps.BranchCommit {

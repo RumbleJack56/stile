@@ -218,6 +218,12 @@ func (i Info) Siblings(projectID, sessionID string) ([]Sibling, error) {
 	return siblings, err
 }
 
+func (i Info) Standing(projectID, sessionID string) (*Sync, error) {
+	var found *Sync
+	err := i.sessionCall(http.MethodGet, projectID, sessionID, "/standing", nil, &found)
+	return found, err
+}
+
 func (i Info) Annotate(projectID, sessionID, ref string, annotations []AnnotationInput) (HunkReport, error) {
 	var report HunkReport
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/annotations", annotateRequest{Commit: ref, Annotations: annotations}, &report)

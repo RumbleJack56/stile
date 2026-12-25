@@ -18,8 +18,10 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
   const [failure, setFailure] = useState<Error>();
   const { behind, tested, kept = [] } = overview;
   const untested = session.sync?.state === "untested" ? session.sync : undefined;
+  const clashes = session.sync?.state === "needed";
   useEffect(() => setFailure(undefined), [behind?.head, behind?.tip]);
-  if (session.archived || (!behind && !untested && !tested && !failure && kept.length === 0)) return null;
+  const line = clashes ? undefined : behind;
+  if (session.archived || (!line && !untested && !tested && !failure && kept.length === 0)) return null;
 
   async function run() {
     if (!behind) return;
@@ -39,20 +41,20 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
 
   return (
     <div className="update">
-      {behind && (
+      {line && (
         <div className="update-behind">
           <p>
-            {behind.branch} has {plural(behind.commits, "new commit")}
-            {behind.conflicts && `. This session conflicts with ${behind.commits === 1 ? "it" : "them"}`}
+            {line.branch} has {plural(line.commits, "new commit")}
+            {line.conflicts && `. This session conflicts with ${line.commits === 1 ? "it" : "them"}`}
           </p>
-          {!behind.conflicts && (
-            <button type="button" className="secondary small" onClick={(event) => event.detail < 2 && run()} disabled={busy || Boolean(behind.blocker)} aria-describedby={behind.blocker ? reasonId : undefined}>
+          {!line.conflicts && (
+            <button type="button" className="secondary small" onClick={(event) => event.detail < 2 && run()} disabled={busy || Boolean(line.blocker)} aria-describedby={line.blocker ? reasonId : undefined}>
               {busy ? "Updating…" : "Bring up to date"}
             </button>
           )}
-          {!behind.conflicts && behind.blocker && (
+          {!line.conflicts && line.blocker && (
             <p className="muted" id={reasonId}>
-              {behind.blocker}
+              {line.blocker}
             </p>
           )}
         </div>

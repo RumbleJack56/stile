@@ -26,12 +26,6 @@ const (
 	syncUntested = "untested"
 )
 
-type Sync struct {
-	State  string   `json:"state"`
-	Branch string   `json:"branch"`
-	Files  []string `json:"files,omitempty"`
-}
-
 type TestReport struct {
 	Summary string    `json:"summary"`
 	At      time.Time `json:"at"`
@@ -577,7 +571,11 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 	record.Report, record.Kept = nil, nil
 	record.Done = append(record.Done, run)
 	record.Current = nil
-	return s.writeSync(project.ID, session.ID, record)
+	if err := s.writeSync(project.ID, session.ID, record); err != nil {
+		return err
+	}
+	s.announceStanding(project.ID)
+	return nil
 }
 
 func (m mergeInput) predictRebase() (rebasePrediction, error) {
@@ -668,11 +666,11 @@ func hiddenByGit(worktree string, written []string) (string, error) {
 	return "", nil
 }
 
-func syncUpstream(project Project, session Session, applied applications, tip string) appliedState {
+func syncUpstream(project Project, session Session, applied applications, tip, head string) appliedState {
 	if len(applied) > 0 && applied[len(applied)-1].Tip == "" {
 		return appliedState{from: session.BaseCommit}
 	}
-	return applied.state(project.Path, session, tip)
+	return applied.state(project.Path, session, tip, head)
 }
 
 func (s *projectStore) behind(project Project, session Session) (*behindStatus, error) {
@@ -707,7 +705,7 @@ func (s *projectStore) behind(project Project, session Session) (*behindStatus, 
 	if branchErr == nil {
 		status.Branch = branch
 	}
-	state := syncUpstream(project, session, applied, tip)
+	state := syncUpstream(project, session, applied, tip, head)
 	status.upstream = state.from
 	elsewhere, err := applied.onAnotherBranch(project.Path, session, head)
 	if err != nil {
@@ -843,7 +841,7 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	if session.Archived != nil {
 		return errArchived
 	}
-	refs, _ := gitdeps.SessionRefs(project.Path)
+	refs := refsOf(project)
 	if found := s.inspect(project, session, refs); found.Refusal() != nil {
 		return refuse("this session is damaged (%s). Fix that first.", strings.TrimSuffix(found.Damaged, "."))
 	}
@@ -975,5 +973,6 @@ func (s *projectStore) handleSyncDone(w http.ResponseWriter, req *http.Request) 
 		writeFailure(w, err, "record the report")
 		return
 	}
+	s.announceStanding(project.ID)
 	writeJSON(w, report)
 }

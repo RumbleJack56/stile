@@ -240,6 +240,7 @@ export type SessionOverview = {
   behind?: Behind;
   tested?: { summary: string; at: string };
   kept?: { ref: string; files: string[]; restore: string }[];
+  sync?: Sync;
   ignored?: string[];
   ignored_count?: number;
 };

@@ -68,6 +68,15 @@
   background: var(--leaf);
 }
 
+.next-clash {
+  color: var(--warn-text);
+  font-weight: var(--weight-strong);
+}
+
+.next-clash .icon {
+  vertical-align: -0.15em;
+}
+
 .next-blockers {
   display: grid;
   gap: 0.3rem;

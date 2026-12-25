@@ -1,11 +1,13 @@
 package commands
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"stile/internal/daemon"
@@ -48,7 +50,6 @@ func Status(args []string) int {
 	if inSession {
 		report.Session = &session.Session
 		report.Activity = &session.Activity
-		report.Sync = session.Sync
 		var agent daemon.Agent
 		if len(session.Activity.Agents) > 0 {
 			agent = daemon.CurrentAgent()
@@ -62,7 +63,12 @@ func Status(args []string) int {
 			return failure("status", err)
 		}
 		report.ReviewsPending = pendingNumbers(reviews)
-		if report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID); err != nil {
+		var checking sync.WaitGroup
+		var syncErr error
+		checking.Go(func() { report.Sync, syncErr = ws.info.Standing(ws.project.ID, session.ID) })
+		report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID)
+		checking.Wait()
+		if err := cmp.Or(err, syncErr); err != nil {
 			return failure("status", err)
 		}
 	}
@@ -102,6 +108,9 @@ func Status(args []string) int {
 	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
+	}
+	if report.Sync != nil && report.Sync.State == "needed" {
+		fmt.Printf("sync:     %s: conflicts with %s in %s\n", report.Sync.State, report.Sync.Branch, strings.Join(report.Sync.Files, ", "))
 	}
 	for _, sibling := range report.Siblings {
 		printSibling(sibling)
