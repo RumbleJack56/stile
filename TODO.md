@@ -41,7 +41,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 - [x] **C3 (S). Keep a typed comment when its commit is rewritten.** When the agent amends or drops the commit you are reading, the page is replaced by an error and a half-typed comment is lost. Keep the text and say that the commit changed.
   - *Done when:* amending the commit you are commenting on keeps the text, and you can still send it.
 
-- [ ] **C4 (S). Keys and hidden hunks you can trust.** In hunk view `j` and `k` always move one hunk; step view keeps reading to the end first. Fast presses are never lost, `h` and `l` included. The page always says when hunks are hidden.
+- [x] **C4 (S). Keys and hidden hunks you can trust.** In hunk view `j` and `k` always move one hunk; step view keeps reading to the end first. Fast presses are never lost, `h` and `l` included. The page always says when hunks are hidden.
   - *Done when:* `j` four times at 50 ms moves four hunks, and a subtask with 4 or 5 hunks says how many are hidden.
 
 ## D. Crash recovery

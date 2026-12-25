@@ -1,5 +1,6 @@
 import { useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { DiffLine, Hunk } from "./api";
 import { announce } from "./Announcer";
 import { usePref, reviewModeKey } from "./prefs";
@@ -21,6 +22,10 @@ function positiveInteger(value: unknown): number | undefined {
 export function parseStepSearch(search: Record<string, unknown>): StepSearch {
   const hunk = positiveInteger(search.hunk);
   return hunk === undefined ? {} : { hunk, step: positiveInteger(search.step) };
+}
+
+export function commitIn(location?: { search: unknown }): string | undefined {
+  return (location?.search as { commit?: string } | undefined)?.commit;
 }
 
 export function deriveSteps(lines: DiffLine[]): { stepOf: number[]; count: number } {
@@ -61,14 +66,12 @@ export function restoreWalk(search: StepSearch, counts: number[]): Walk | null {
   return clampWalk(search.hunk === undefined ? { hunk: 0, step: 1 } : { hunk: search.hunk - 1, step: search.step ?? 1 }, counts);
 }
 
-function bringIntoView(index: number) {
-  requestAnimationFrame(() => {
-    const element = hunkElement(index);
-    if (!element) return;
-    element.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true });
-    const { top } = element.getBoundingClientRect();
-    if (top < topbarClearancePx || top > window.innerHeight * hunkTopMaxOfWindow) element.scrollIntoView({ block: "start" });
-  });
+function bringIntoView({ hunk, step }: Walk) {
+  const element = hunkElement(hunk);
+  if (!element) return;
+  element.querySelector<HTMLElement>(".diff-scroll")?.focus({ preventScroll: true });
+  const { top } = element.getBoundingClientRect();
+  if (step === 1 && (top < topbarClearancePx || top > window.innerHeight * hunkTopMaxOfWindow)) element.scrollIntoView({ block: "start" });
 }
 
 export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], selected: string, replaced?: string) {
@@ -110,9 +113,14 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     place({ hunk, step: same === -1 ? 1 : (walkRef.current?.step ?? 1) });
   }
 
+  function subtaskIsLoading(): boolean {
+    return commitIn(router.state.location) !== commitIn(router.state.resolvedLocation);
+  }
+
   function goTo(next: Walk, inMode: ReviewMode = mode) {
-    place(next, inMode);
-    bringIntoView(next.hunk);
+    if (subtaskIsLoading()) return;
+    flushSync(() => place(next, inMode));
+    bringIntoView(next);
     announce(inMode === "steps" ? `Step ${next.step} of ${counts[next.hunk]}, hunk ${next.hunk + 1} of ${hunks.length}` : `Hunk ${next.hunk + 1} of ${hunks.length}`);
   }
 
@@ -140,28 +148,25 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
   }
 
   function scrollIfUnread(direction: 1 | -1): boolean {
-    const at = walkRef.current;
-    const element = at ? hunkElement(at.hunk) : null;
-    if (!element) return false;
-    const rows = mode === "steps" ? element.querySelectorAll<HTMLElement>("tr.current") : [];
-    const first = rows.length > 0 ? rows[0] : element;
-    const last = rows.length > 0 ? rows[rows.length - 1] : element;
+    const rows = document.querySelectorAll<HTMLElement>("tr.current");
+    if (rows.length === 0) return false;
+    const first = rows[0];
+    const last = rows[rows.length - 1];
     const distance = Math.round(window.innerHeight * scrollStepOfWindow);
     if (direction > 0 && last.getBoundingClientRect().bottom > window.innerHeight - scrollEdgePx) {
-      window.scrollBy({ top: distance, behavior: "instant" });
+      window.scrollBy(0, distance);
       return true;
     }
     if (direction < 0 && first.getBoundingClientRect().top < topbarClearancePx - scrollEdgePx) {
-      window.scrollBy({ top: -distance, behavior: "instant" });
+      window.scrollBy(0, -distance);
       return true;
     }
     return false;
   }
 
   function move(direction: 1 | -1) {
-    if (scrollIfUnread(direction)) return;
-    if (mode === "steps") stepBy(direction);
-    else moveHunk(direction);
+    if (mode === "hunks") moveHunk(direction);
+    else if (!scrollIfUnread(direction)) stepBy(direction);
   }
 
   function moveFile(direction: 1 | -1) {

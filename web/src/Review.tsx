@@ -14,7 +14,7 @@ import { HunkRow, Navigator } from "./Navigator";
 import { Fraction } from "./Fraction";
 import { Prose } from "./Prose";
 import { usePaletteItems } from "./palette";
-import { ReviewMode, deriveSteps, useWalk } from "./steps";
+import { ReviewMode, commitIn, deriveSteps, useWalk } from "./steps";
 import { subtaskNumber } from "./subtasks";
 import { useRefresh } from "./useRefresh";
 
@@ -225,7 +225,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   ]);
 
   useEffect(() => {
-    if (!selected || (router.state.location.search as { commit?: string }).commit) return;
+    if (!selected || commitIn(router.state.location)) return;
     navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id }, search: (previous) => ({ ...previous, commit: selected }), replace: true, resetScroll: false, viewTransition: false });
   }, [selected, session.id]);
 
@@ -301,7 +301,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
           </ol>
         )}
 
-        {(hidden > 0 || showAll) && hunks.length > nearHunks * 2 + 1 && (
+        {(hidden > 0 || (showAll && hunks.length > 1)) && (
           <p className="stack-more">
             <button type="button" className="text-button" onClick={toggleShowAll}>
               {showAll ? "Focus on the current hunk" : `Show all ${hunks.length} hunks`} <KeyHint action="show-all" />
