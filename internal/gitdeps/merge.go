@@ -1,6 +1,7 @@
 package gitdeps
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -31,17 +32,7 @@ func NamesOf(file string, newestFirst []CommitChanges) []string {
 	return names
 }
 
-func MaybePresent(repoRoot, onto, base, tip string) ([]string, error) {
-	output, err := quick.run(repoRoot, "cherry", onto, tip, base)
-	if err != nil {
-		return nil, fmt.Errorf("comparing the commits of %s with %s: %w", tip, onto, err)
-	}
-	commits, err := RevList(repoRoot, base, tip)
-	if err != nil {
-		return nil, err
-	}
-	return slices.DeleteFunc(commits, func(commit string) bool { return strings.Contains(output, "+ "+commit) }), nil
-}
+var ErrSigning = errors.New("git could not sign a commit")
 
 type TrialMerge struct {
 	Tree       string
@@ -49,23 +40,48 @@ type TrialMerge struct {
 	Conflicted bool
 }
 
-func TryMerge(repoRoot, base, onto, tip string) (TrialMerge, error) {
+type Merger struct {
+	repoRoot string
+	git      gitCommand
+	sign     []string
+	scratch  string
+}
+
+func NewMerger(repoRoot string) (Merger, error) {
+	output, err := quick.run(repoRoot, "config", "--type=bool", "--default=false", "--get", "commit.gpgsign")
+	if err != nil {
+		return Merger{}, fmt.Errorf("reading commit.gpgsign: %w", err)
+	}
+	merger := Merger{repoRoot: repoRoot, git: slow}
+	if strings.TrimSpace(output) == "true" {
+		merger.sign = []string{"-S"}
+	}
+	return merger, nil
+}
+
+func NewScratchMerger(repoRoot string) (Merger, error) {
 	gitDir, err := CommonDir(repoRoot)
 	if err != nil {
-		return TrialMerge{}, err
+		return Merger{}, err
 	}
-	scratchObjects, err := os.MkdirTemp("", "stile-merge-*")
+	scratch, err := os.MkdirTemp("", "stile-merge-*")
 	if err != nil {
-		return TrialMerge{}, err
+		return Merger{}, err
 	}
-	defer os.RemoveAll(scratchObjects)
-
 	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(filepath.Join(gitDir, "objects"))
-	leavingNoObjects := gitCommand{limit: quickLimit, env: []string{
-		"GIT_OBJECT_DIRECTORY=" + scratchObjects,
+	return Merger{repoRoot: repoRoot, scratch: scratch, git: gitCommand{limit: quickLimit, env: []string{
+		"GIT_OBJECT_DIRECTORY=" + scratch,
 		`GIT_ALTERNATE_OBJECT_DIRECTORIES="` + quoted + `"`,
-	}}
-	output, err := leavingNoObjects.run(repoRoot, "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", "--merge-base="+base, onto, tip)
+		"GIT_COMMITTER_NAME=Stile", "GIT_COMMITTER_EMAIL=stile@localhost",
+	}}}, nil
+}
+
+func (m Merger) Close() {
+	os.RemoveAll(m.scratch)
+}
+
+func (m Merger) Merge(base, onto, tip string) (TrialMerge, error) {
+	output, err := m.git.run(m.repoRoot, "merge-tree", "--write-tree", "-z", "--name-only", "--no-messages", "--merge-base="+base, onto, tip)
 	if output == "" || err != nil && !foundNothing(err) {
 		return TrialMerge{}, fmt.Errorf("trying to merge %s into %s: %w", tip, onto, err)
 	}
@@ -77,6 +93,17 @@ func TryMerge(repoRoot, base, onto, tip string) (TrialMerge, error) {
 	slices.Sort(merged.Files)
 	merged.Files = slices.Compact(merged.Files)
 	return merged, nil
+}
+
+func (m Merger) Commit(tree, parent string, author SourceCommit, message string) (string, error) {
+	writing := m.git
+	writing.input = message
+	writing.env = slices.Concat(m.git.env, []string{"GIT_AUTHOR_NAME=" + author.AuthorName, "GIT_AUTHOR_EMAIL=" + author.AuthorEmail, "GIT_AUTHOR_DATE=" + author.AuthorDate})
+	output, err := writing.run(m.repoRoot, "commit-tree", slices.Concat(m.sign, []string{tree, "-p", parent, "-F", "-"})...)
+	if err != nil && m.sign != nil && !errors.Is(err, ErrTooSlow) {
+		return "", fmt.Errorf("%w: %w", ErrSigning, err)
+	}
+	return strings.TrimSpace(output), err
 }
 
 func ListChanges(repoRoot, base, tip string) ([]CommitChanges, error) {

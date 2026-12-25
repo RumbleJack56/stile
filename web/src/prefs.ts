@@ -59,6 +59,7 @@ export const projectsOpenKey = "stile.projectsOpen";
 export const keysKey = "stile.keys";
 export const codeFontKey = "stile.codeFont";
 export const reviewModeKey = "stile.reviewMode";
+export const applyStrategyKey = "stile.applyStrategy";
 
 const darkQuery = "(prefers-color-scheme: dark)";
 

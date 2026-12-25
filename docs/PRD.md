@@ -234,9 +234,9 @@ The agent never blocks waiting for you. It ends its turn.
 ### F15. Apply
 
 - R15.1 Apply takes the whole session. It needs every hunk accepted, no open review, no unsent draft, nothing uncommitted in the worktree and no merge commit. The page lists everything that blocks it. A session can be applied once. **v1 (H5):** later commits can be applied too.
-- R15.2 It copies the commits onto the branch your checkout is on, oldest first. **v1 (E2):** squash by default, with replay as a choice. Not scheduled: leaving a rebased branch for a pull request.
-- R15.3 Your checkout must be on a branch, with no merge or rebase in progress, and the files Apply touches must be clean. A conflict aborts and changes nothing. **v1 (E2):** the result is built off the checkout and lands in one step, so a crash leaves your branch untouched or fully applied.
-- R15.4 Each commit keeps its message, plus the line `git cherry-pick -x` adds to name the shadow commit. No `Stile-` trailers.
+- R15.2 It copies the session onto the branch your checkout is on, as one commit (the default) or commit by commit, skipping those that change nothing. A session of one commit keeps that commit. Not scheduled: leaving a rebased branch for a pull request.
+- R15.3 Your checkout must be on a branch, with no merge or rebase in progress, and the files Apply touches must be clean. The result is built off the checkout and lands in one step, so a conflict or a crash leaves your branch untouched or fully applied.
+- R15.4 The original author is kept and you are the committer. A commit copied on its own keeps its message, plus the `(cherry picked from commit …)` line that names the shadow commit. A single combined commit has the session's title, its brief and the subjects. No `Stile-` trailers.
 - R15.5 Apply never pushes and never rewrites existing history.
 
 ### F17. Event log, tags and categories *(after v1)*
@@ -292,7 +292,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
 
 | Part | Responsibility | State it holds | When it fails |
 |---|---|---|---|
-| Daemon | Serves the page and the API | Locks and open streams only | A restart loses nothing saved. A crash during Apply can leave it half done (**v1**, E2) |
+| Daemon | Serves the page and the API | Locks and open streams only | A restart loses nothing saved, and a crash during Apply leaves your branch untouched or fully applied |
 | Session files | Titles, explanations, reviews, accepts | JSON files (7.1) | The session stays listed and says what is wrong, with Repair or Remove |
 | Git layer | Worktrees, diffs, pins, Apply | Repo objects and refs | git's message is passed on. There is no time limit yet (**v1**, C1) |
 | CLI | Calls the daemon over HTTP | None | No daemon: it starts one. A daemon of another build: exit 1, and it says to run `stile open` |
@@ -393,7 +393,7 @@ UI settings (theme, motion, code font, keys, layout) live in the browser. `STILE
 
 Installing and the first run are in the [README](../README.md).
 
-- Needs Go 1.26, git 2.38 (**v1**, E2: 2.40), and Node with pnpm to build the page.
+- Needs Go 1.26, git 2.40, and Node with pnpm to build the page.
 - Go: the standard library only. Web: Vite, React, TypeScript and TanStack Router. A library is added when a screen needs it, after the owner has chosen it.
 - `make web`, `make build` and `make install`. The page is embedded in the binary, so it is built first.
 - After v1: prebuilt binaries and a macOS check.

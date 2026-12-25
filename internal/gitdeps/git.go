@@ -4,7 +4,9 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -355,6 +357,57 @@ func UpdateRef(repoRoot, ref, commit string) error {
 	return err
 }
 
+type SourceCommit struct {
+	Commit
+	Message     string
+	AuthorName  string
+	AuthorEmail string
+	AuthorDate  string
+}
+
+func SourceCommits(repoRoot, base, tip string) ([]SourceCommit, error) {
+	output, err := quick.run(repoRoot, "log", "--reverse", "--no-show-signature", "-z", "--format=%x01%H%x00%s%x00%an%x00%ae%x00%aI%x00%B", base+".."+tip, "--")
+	if err != nil {
+		return nil, fmt.Errorf("reading the commits since %s: %w", base, err)
+	}
+	commits := []SourceCommit{}
+	for _, record := range strings.Split("\x00"+output, "\x00\x01")[1:] {
+		fields := strings.Split(record, "\x00")
+		commits = append(commits, SourceCommit{Commit: Commit{ID: fields[0], Subject: fields[1]}, AuthorName: fields[2], AuthorEmail: fields[3], AuthorDate: fields[4], Message: fields[5]})
+	}
+	return commits, nil
+}
+
+func CheckCommitter(repoRoot string) error {
+	_, err := quick.run(repoRoot, "var", "GIT_COMMITTER_IDENT")
+	return err
+}
+
+func IsAncestor(repoRoot, commit, ref string) bool {
+	_, err := quick.run(repoRoot, "merge-base", "--is-ancestor", commit, ref)
+	return err == nil
+}
+
+func FastForward(repoRoot, commit string) error {
+	said, err := os.CreateTemp("", "stile-apply-*")
+	if err != nil {
+		return err
+	}
+	defer said.Close()
+	os.Remove(said.Name())
+
+	outlivingUs := gitCommand{limit: SlowLimit, output: said}
+	_, err = outlivingUs.run(repoRoot, "merge", "--ff-only", "--no-autostash", "--no-overwrite-ignore", "--quiet", commit)
+	if err == nil || errors.Is(err, ErrTooSlow) {
+		return err
+	}
+	said.Seek(0, io.SeekStart)
+	if words, _ := io.ReadAll(said); len(words) > 0 {
+		return fmt.Errorf("git said: %s", strings.TrimSpace(string(words)))
+	}
+	return err
+}
+
 func ReadCommit(repoRoot, ref string) (Commit, error) {
 	output, err := quick.run(repoRoot, "log", "-1", "--no-show-signature", "--format=%H%x00%B", ref, "--")
 	if err != nil {
@@ -525,12 +578,4 @@ func HasStagedChanges(repoRoot string) (bool, error) {
 		return false, fmt.Errorf("reading the staged changes of %s: %w", repoRoot, err)
 	}
 	return output != "", nil
-}
-
-func RevList(repoRoot, from, to string) ([]string, error) {
-	output, err := quick.run(repoRoot, "rev-list", "--reverse", from+".."+to)
-	if err != nil {
-		return nil, fmt.Errorf("listing the commits since %s: %w", from, err)
-	}
-	return strings.Fields(output), nil
 }
