@@ -49,7 +49,6 @@ type projectStore struct {
 
 type projectSummary struct {
 	Project
-	Sessions   int               `json:"sessions"`
 	Working    int               `json:"working"`
 	LastActive time.Time         `json:"last_active"`
 	Missing    bool              `json:"missing"`
@@ -157,7 +156,6 @@ func (s *projectStore) summarize(project Project) projectSummary {
 	if err != nil {
 		log.Printf("listing the sessions of project %q: %v", project.ID, err)
 	}
-	summary.Sessions = len(sessions)
 	items := s.listItems(project, sessions)
 	for _, item := range items {
 		if item.Activity.State == StateWorking && time.Since(item.Activity.LastSeen) < quietAfter {
@@ -167,12 +165,11 @@ func (s *projectStore) summarize(project Project) projectSummary {
 			summary.LastActive = item.LastActive
 		}
 	}
+	items = slices.DeleteFunc(items, func(item SessionListItem) bool { return item.Damaged != "" })
 	slices.SortStableFunc(items, func(a, b SessionListItem) int {
 		return b.LastActive.Compare(a.LastActive)
 	})
-	shown := min(len(items), recentSessionsShown)
-	damaged := slices.DeleteFunc(slices.Clone(items[shown:]), func(item SessionListItem) bool { return item.Damaged == "" })
-	summary.Recent = append(items[:shown], damaged...)
+	summary.Recent = items[:min(len(items), recentSessionsShown)]
 	return summary
 }
 

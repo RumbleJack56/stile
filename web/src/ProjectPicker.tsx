@@ -9,7 +9,7 @@ export function ProjectPicker({ projects, to, icon, label, trigger }: { projects
       <ul>
         {projects.map((project) => (
           <li key={project.id}>
-            <Link to={to} params={{ projectId: project.id }}>
+            <Link to={to} params={{ projectId: project.id }} onClick={(event) => event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}>
               <span className="picker-name">{project.name}</span>
               <span className={project.missing ? "picker-path status-warn" : "picker-path"}>{project.missing ? "Folder not found" : project.path}</span>
             </Link>

@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ActivityMark, useSessionActivity } from "./Activity";
+import { activityKind } from "./activity";
 import { ProjectSummary, Session } from "./api";
 import markUrl from "./assets/mark.webp";
 import { Command } from "./GetStarted";
@@ -20,11 +21,11 @@ type Recent = { project: ProjectSummary; session: Session };
 const sessionLink = ({ project, session }: Recent) => ({ to: "/p/$projectId/s/$sessionId", params: { projectId: project.id, sessionId: session.id } }) as const;
 
 function latestSessions(projects: ProjectSummary[]): Recent[] {
-  const working = ({ session }: Recent) => Number(session.activity.state === "working");
+  const working = ({ session }: Recent) => Number(activityKind(session.activity, Date.now()) === "working");
   const active = ({ session }: Recent) => session.last_active ?? "";
   return projects
     .filter((project) => !project.missing)
-    .flatMap((project) => project.recent.filter((session) => !session.damaged).map((session) => ({ project, session })))
+    .flatMap((project) => project.recent.map((session) => ({ project, session })))
     .sort((a, b) => working(b) - working(a) || active(b).localeCompare(active(a)))
     .slice(0, sessionsShown);
 }
@@ -96,7 +97,7 @@ export function Home({ projects }: { projects: ProjectSummary[] }) {
     );
   }
 
-  const start = recents.length > 0 ? "secondary" : "";
+  const startTrigger = recents.length > 0 ? "secondary" : "button";
   return (
     <Page>
       <div className="home">
@@ -112,11 +113,11 @@ export function Home({ projects }: { projects: ProjectSummary[] }) {
           </ul>
         )}
         <div className="home-actions">
-          {present.length > 0 && <ProjectPicker projects={present} to="/p/$projectId" icon="plus" label="Start new session" trigger={start} />}
+          {present.length > 0 && <ProjectPicker projects={present} to="/p/$projectId" icon="plus" label="Start new session" trigger={startTrigger} />}
           <ProjectPicker projects={projects} to="/p/$projectId/sessions" icon="folder" label="Open project" />
           <Popover icon="help" label="Don't see your project?" className="help-pop">
             <p className="pop-title">Don't see your project?</p>
-            <p className="muted">Run this in its folder, which has to be a git repo.</p>
+            <p className="muted">Run this in its git repo.</p>
             <Command text="stile open" />
           </Popover>
         </div>
