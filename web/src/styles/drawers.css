@@ -51,11 +51,33 @@
     gap: 0.5rem;
     padding-inline: 0.5rem 0.75rem;
   }
+
+  .topbar:has(h1) .wordmark {
+    display: none;
+  }
 }
 
 @media (max-width: 47.99rem) {
-  .search-trigger kbd {
+  .search-trigger kbd,
+  .submit-rest {
     display: none;
+  }
+
+  .topbar-slot {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 0.5rem;
+  }
+
+  .topbar-slot .activity {
+    grid-column: 1;
+    grid-row: 2;
+    gap: 0.4rem;
+    font-size: var(--text-xs);
+  }
+
+  .topbar-slot .submit-button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
   }
 
   .setting {

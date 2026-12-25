@@ -57,10 +57,10 @@ export function ActivityStatus({ projectId, session }: { projectId: string; sess
   const note = shared ? "They can overwrite each other's files" : activity.note;
   const time = kind === "stopped" ? activity.last_seen : activity.since;
   return (
-    <p className="activity" data-kind={shared ? "shared" : kind} role="status">
+    <p className="activity" data-kind={shared ? "shared" : kind} role="status" title={note || undefined}>
       {kind === "stopped" ? <Icon name="stopped" size={14} /> : <span className="activity-dot" aria-hidden="true" />}
       <span className="activity-headline">{shared ? `${agents} agents working` : headlines[kind]}</span>
-      {(kind === "working" || kind === "stopped") && note && <span className="activity-note" title={note}>{note}</span>}
+      {(kind === "working" || kind === "stopped") && note && <span className="activity-note">{note}</span>}
       {time && timeLabels[kind] && (
         <span className="activity-since">
           {timeLabels[kind]} <Time iso={time} />

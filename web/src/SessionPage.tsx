@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 import { useWatchedSession } from "./activity";
 import { ActivityStatus } from "./Activity";
 import { Brief } from "./Brief";
@@ -61,6 +62,12 @@ export function SessionPage({
   useWatchedSession(project.id, session?.id);
   const startCommand = useStartCommand(project.id, session);
   const unusable = Boolean(session?.remove);
+  const reviewing = Boolean(session) && !unusable && !overview;
+  const wasReviewing = useRef(reviewing);
+  useEffect(() => {
+    if (wasReviewing.current && !reviewing && document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus();
+    wasReviewing.current = reviewing;
+  }, [reviewing]);
   useShortcuts(session && !unusable ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
   useDocumentTitle(session ? `${session.title}: ${unusable ? "Damaged" : overview ? "Overview" : viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
 
@@ -84,15 +91,17 @@ export function SessionPage({
   return (
     <Page>
       <section className="session">
-        <header className="session-head">
-          <div className="session-title">
-            <PageHeading>{session.title}</PageHeading>
-            {!unusable && <SessionDetails session={session} overview={overview} />}
-            {started && <StartAgentButton projectId={project.id} session={session} />}
-            {started && <ActivityStatus projectId={project.id} session={session} />}
-          </div>
-          {!unusable && <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} compact={started && !overview} />}
-        </header>
+        {!reviewing && (
+          <header className="session-head">
+            <div className="session-title">
+              <PageHeading>{session.title}</PageHeading>
+              {!unusable && <SessionDetails session={session} overview={overview} />}
+              {started && <StartAgentButton projectId={project.id} session={session} />}
+              {started && <ActivityStatus projectId={project.id} session={session} />}
+            </div>
+            {!unusable && <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} />}
+          </header>
+        )}
         {session.damaged && <DamageCard key={session.id} projectId={project.id} session={session} />}
         {unusable ? null : !started && overview ? (
           <GetStarted worktree={session.worktree} />

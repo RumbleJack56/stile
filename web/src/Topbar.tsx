@@ -9,7 +9,7 @@ import { railKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
 
 export function Topbar({ project }: { project?: Project }) {
-  const { narrow, hasPanel, panelOpen, togglePanel, openDrawer, drawer } = useShell();
+  const { narrow, hasPanel, panelOpen, togglePanel, openDrawer, drawer, setTopSlot } = useShell();
   const modifier = modifierName();
   const binding = useBindings();
   const loading = useRouterState({ select: (state) => state.isLoading });
@@ -45,6 +45,7 @@ export function Topbar({ project }: { project?: Project }) {
           <span className="sr-only">{panelShown ? "Hide the review panel" : "Show the review panel"}</span>
         </button>
       )}
+      <div className="topbar-slot" ref={setTopSlot} />
       <button type="button" className="search-trigger" onClick={showPalette} title="Search" aria-keyshortcuts="Control+K Meta+K">
         <Icon name="search" size={16} />
         <span className="sr-only">Search</span>

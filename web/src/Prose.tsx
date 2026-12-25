@@ -1,4 +1,4 @@
-import { ReactNode, Ref } from "react";
+import { ReactNode } from "react";
 
 type Block = { kind: "text"; lines: string[] } | { kind: "list"; items: string[]; ordered: boolean; start: number } | { kind: "code"; lines: string[] };
 
@@ -28,7 +28,7 @@ function blocksOf(paragraph: string): Block[] {
   return blocks;
 }
 
-export function Prose({ text, className, ref }: { text: string; className: string; ref?: Ref<HTMLDivElement> }) {
+export function Prose({ text, className }: { text: string; className: string }) {
   const paragraphs = text
     .replace(/\r\n?/g, "\n")
     .split(/\n\s*\n/)
@@ -52,7 +52,7 @@ export function Prose({ text, className, ref }: { text: string; className: strin
     }),
   );
   return (
-    <div className={className} ref={ref}>
+    <div className={className}>
       {nodes}
     </div>
   );

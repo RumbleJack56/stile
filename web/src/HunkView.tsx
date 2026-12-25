@@ -1,6 +1,7 @@
-import { Fragment, useEffect, useId, useMemo, useRef } from "react";
+import { Fragment, ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { Hunk, Side } from "./api";
 import { CommentActions, CommentBlock, Composer, Composing, Placed } from "./Comments";
+import { AcceptedMark, CommentCount, SizeCounts } from "./Commits";
 import { anchorOf, capitalize, rangeLabel, sitsOn } from "./diffLines";
 import { deriveSteps, rowInStep } from "./steps";
 import { Fraction } from "./Fraction";
@@ -41,6 +42,7 @@ export function HunkView({
   stepping,
   stepCount,
   missingWhy,
+  modeSwitch,
   placed,
   composing,
   onCompose,
@@ -58,7 +60,8 @@ export function HunkView({
   focus: HunkFocus;
   stepping?: number;
   stepCount: number;
-  missingWhy: "warn" | "quiet" | null;
+  missingWhy: boolean;
+  modeSwitch?: ReactNode;
   placed: Placed[];
   composing: Composing | null;
   onCompose: (line: number, side: Side) => void;
@@ -112,7 +115,7 @@ export function HunkView({
           )}
         </div>
       ) : (
-        missingWhy === "warn" && <p className="hunk-why missing">The agent gave no reason for this hunk.</p>
+        missingWhy && <p className="hunk-why missing">The agent gave no reason for this hunk.</p>
       )}
       <div className="hunk-card">
         <div className="hunk-head" id={headingId}>
@@ -128,18 +131,19 @@ export function HunkView({
               change {stepping}/{stepCount}
             </span>
           )}
-          {hunk.oversized && <span className="tag warn-tag">oversized</span>}
-          {missingWhy && <span className={`tag${missingWhy === "warn" ? " warn-tag" : ""}`}>no why</span>}
-          {near && placed.length > 0 && <span className="muted hunk-notes">{placed.length === 1 ? "1 comment" : `${placed.length} comments`}</span>}
-          {near && hunk.accepted && <span className="status-done hunk-notes">accepted</span>}
+          {near && placed.length > 0 && <CommentCount count={placed.length} />}
+          {near && hunk.accepted && <AcceptedMark />}
           <span className="hunk-size" title={`Hunk id ${hunk.id}`}>
-            <span className="add-text">+{hunk.added}</span> <span className="remove-text">−{hunk.removed}</span>
+            <SizeCounts added={hunk.added} removed={hunk.removed} />
           </span>
-          {!near && onAccept && <AcceptButton what="hunk" accepted={hunk.accepted} onAccept={onAccept} />}
           {!near && (
-            <button type="button" className="secondary small hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
-              Comment
-            </button>
+            <div className="hunk-tools">
+              {modeSwitch}
+              {onAccept && <AcceptButton what="hunk" accepted={hunk.accepted} onAccept={onAccept} />}
+              <button type="button" className="secondary small hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
+                Comment
+              </button>
+            </div>
           )}
         </div>
         {!near && (onHunk.length > 0 || composing?.line === 0) && (
@@ -172,7 +176,7 @@ export function HunkView({
                     <td className={onOldSide ? "num" : "num commentable"} onClick={onOldSide ? undefined : commentOnLine} title={onOldSide ? undefined : "Comment on this line"}>
                       {line.new}
                     </td>
-                    <td className="mark">
+                    <td className="mark" onClick={commentOnLine} title="Comment on this line">
                       <span aria-hidden="true">{row.kind === "add" ? "+" : row.kind === "remove" ? "−" : ""}</span>
                       {changed && <span className="sr-only">{row.kind === "add" ? "added" : "removed"}</span>}
                     </td>

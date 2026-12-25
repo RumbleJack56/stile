@@ -1,6 +1,6 @@
 import { ReactNode, RefObject } from "react";
 import { Hunk, SessionDetail } from "./api";
-import { AcceptedMark, Commits, SizeCounts } from "./Commits";
+import { AcceptedMark, CommentCount, Commits, SizeCounts } from "./Commits";
 import { capitalize, fileName, rangeLabel } from "./diffLines";
 import { Icon } from "./Icons";
 import { KeyHint } from "./KeyHint";
@@ -92,13 +92,7 @@ export function Navigator({
                           <span className="hunk-link-flags">
                             {row.hunk.accepted && <AcceptedMark />}
                             {row.missingWhy && <span className="tag warn-tag">no why</span>}
-                            {row.comments > 0 && (
-                              <span className="comment-count" title={`${row.comments} ${row.comments === 1 ? "comment" : "comments"}`}>
-                                <Icon name="message" size={13} />
-                                <span className="sr-only">{row.comments} comments, </span>
-                                {row.comments}
-                              </span>
-                            )}
+                            {row.comments > 0 && <CommentCount count={row.comments} />}
                           </span>
                           <SizeCounts added={row.hunk.added} removed={row.hunk.removed} />
                         </button>

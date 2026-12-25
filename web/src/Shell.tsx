@@ -18,6 +18,8 @@ type Drawer = "rail" | "panel" | null;
 
 type ShellState = {
   panelSlot: HTMLElement | null;
+  topSlot: HTMLElement | null;
+  setTopSlot: (element: HTMLElement | null) => void;
   hasPanel: boolean;
   setHasPanel: (value: boolean) => void;
   panelOpen: boolean;
@@ -48,6 +50,11 @@ export function SidePanel({ children }: { children: ReactNode }) {
   return panelSlot ? createPortal(<div className="panel">{children}</div>, panelSlot) : null;
 }
 
+export function TopSlot({ children }: { children: ReactNode }) {
+  const { topSlot } = useShell();
+  return topSlot && createPortal(children, topSlot);
+}
+
 function skipToMain(event: React.MouseEvent) {
   event.preventDefault();
   document.getElementById("main")?.focus();
@@ -73,6 +80,7 @@ export function Shell() {
   const narrow = useMedia("(max-width: 63.99rem)");
   const [panelSlot, setPanelSlot] = useState<HTMLElement | null>(null);
   const [hasPanel, setHasPanel] = useState(false);
+  const [topSlot, setTopSlot] = useState<HTMLElement | null>(null);
   const [drawer, setDrawer] = useState<Drawer>(null);
   const [rail, setRail] = usePref<"expanded" | "collapsed">(railKey, "expanded");
   const [panel, setPanel] = usePref<"open" | "closed">(panelKey, "open");
@@ -178,7 +186,7 @@ export function Shell() {
     ...themeChoices.map((choice) => ({ id: `theme-${choice.theme}`, group: "Appearance" as const, label: choice.label, icon: choice.icon, run: () => changeTheme(choice.theme) })),
   ]);
 
-  const state: ShellState = { panelSlot, hasPanel, setHasPanel, panelOpen, togglePanel, drawer, openDrawer, closeDrawer, narrow };
+  const state: ShellState = { panelSlot, topSlot, setTopSlot, hasPanel, setHasPanel, panelOpen, togglePanel, drawer, openDrawer, closeDrawer, narrow };
   const panelHidden = !hasPanel || (!narrow && !panelOpen);
   const widths = { "--rail-open": `${railWidth}px`, "--panel-w": `${panelWidth}px` } as CSSProperties;
 
