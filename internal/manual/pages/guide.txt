@@ -8,7 +8,7 @@ Split the work into commits, each one understandable on its own. Order the commi
 
 ### Hunks: what the human will see
 
-- One hunk is one change in one file. Nearby edits in the same file (within 8 lines) merge into one hunk. A hunk longer than 40 lines is split, and one unbroken change longer than 40 lines is flagged **oversized**.
+- One hunk is one change in one file. Nearby edits in the same file (within 8 lines) merge into one hunk, unless a new function or section (a blank line, then an unindented line with an indented one below it) starts between them. A change longer than 40 lines is cut at such starts, else at any blank line. One with no blank line to cut at stays whole and is flagged **oversized**.
 - Every commit shows its size. Over about 250 changed lines it is flagged **large** (yellow), and the human may ask for it to be split. Stile reads only git, so it shows the branch's own history whoever made it, and a merge appears as one entry that shows what it brought in.
 - Every hunk needs a **why**: the reason for the change, not a description of the code. Where a real alternative existed, add the one you rejected and why. Save them with `stile annotate`; hunks without a why are flagged on the page.
 - The page lists hunks by the **order** number you give them, then the rest in git's order. The human can also step through each hunk's changes one block at a time.

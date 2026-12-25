@@ -294,7 +294,7 @@ func (s *projectStore) moveBase(project Project, sessionID, ref string) (Session
 }
 
 func uncommittedHunks(session Session, snapshot string) ([]reviewHunk, []ledger.FileChange, error) {
-	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines)
+	patch, err := gitdeps.DiffPatch(session.Worktree, "HEAD", snapshot, ledger.ContextLines, ledger.SectionStart.String())
 	if err != nil {
 		return nil, nil, err
 	}

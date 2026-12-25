@@ -77,7 +77,7 @@ The agent reads the same words in `stile help terms`.
 | Git hunk | One hunk of raw `git diff` output. |
 | Hunk | One reviewable unit of change in one file, derived by Stile from a commit or from the uncommitted changes (R3.2). |
 | Hunk id | 8 hex characters made from the file and its changed lines. An edited hunk is a new hunk. |
-| Oversized, large | A hunk that is one unbroken change over 40 lines; a commit over about 250 changed lines. Both are flags, never blocks. |
+| Oversized, large | A hunk over 40 lines with no blank line to cut at; a commit over about 250 changed lines. Both are flags, never blocks. |
 | Why, alternative rejected, order | The agent's explanation of a hunk, the real alternative it rejected, and the hunk's place in the reading order. |
 | Step | The smallest change block inside a hunk. The unit you move through in step mode. |
 | Comment | A direction from the human, written on a hunk or one line. It applies to the whole diff. |
@@ -142,7 +142,7 @@ One daemon per machine serves all projects and sessions.
 ### F3. Commits as hunks
 
 - R3.1 Each subtask is one commit on the shadow branch. Any commit since the base can be opened on its own, whoever made it, and so can the uncommitted changes.
-- R3.2 Stile derives the hunks from `git diff` with 4 lines of context, so changes at most 8 lines apart in one file form one group. A group over 40 lines is split between its change blocks. One block over 40 lines stays whole and is flagged oversized. **v1 (slices F1 to F3):** long blocks split at blank lines, lockfiles and generated files fold into one card, and a rename shows as a rename.
+- R3.2 Stile derives the hunks from `git diff` with 4 lines of context, so changes at most 8 lines apart in one file form one group. A group is split where a section starts between two changes (a blank line, then an unindented line with an indented one below it), and between its change blocks when it is over 40 lines. A block over 40 lines is cut where a section starts, else at any blank line, and after 8 or more removed lines that something replaces; with no such place it stays whole and is flagged oversized. Each hunk shows the function or section it is in. **v1 (slices F2 and F3):** lockfiles and generated files fold into one card, and a rename shows as a rename.
 - R3.3 A hunk's id is the first 8 hex characters of the sha256 of its file and changed lines, without context, line numbers or trailing whitespace, so it survives moving. Identical hunks in one commit get `-2`, `-3`.
 - R3.4 A hunk with no why is flagged on the page. It blocks nothing.
 - R3.5 Hunks are ordered for comprehension, not by path (10.5 items 10 and 12). `stile annotate` gives each an order number; those come first, and the rest follow in git's order.

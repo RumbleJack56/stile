@@ -92,7 +92,7 @@ Details, and what must not get lost: `docs/design-page.md`.
 
 ## F. Better hunks
 
-- [ ] **F1 (M). Split where a reader would.** A block over 40 lines is cut at a blank line before an unindented line, else at any blank line. A group is also cut where that boundary falls between two changes. Show git's function heading. No language parsing.
+- [x] **F1 (M). Split where a reader would.** A block over 40 lines is cut where a section starts (a blank line, then an unindented line with an indented one below it), else at any blank line, and between long removed code and what replaces it. A group is also cut where a section starts between two changes. Show the enclosing heading. No language parsing.
   - *Done when:* a new file with ten functions gives about ten hunks, and an import edit no longer merges with the function below it.
 - [ ] **F2 (M). Generated files.** `linguist-generated` in `.gitattributes`, plus a short list of known lockfiles, folds a file into one card with its size. One accept per file, no why needed. Read the attributes from the session's base commit, so an agent cannot hide its own code.
 - [ ] **F3 (S). Renames.** A rename shows as a rename plus its real edits.

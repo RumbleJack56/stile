@@ -245,8 +245,8 @@ func ReadCommit(repoRoot, ref string) (Commit, error) {
 	return Commit{ID: id, Subject: subject, Body: strings.TrimSpace(body)}, nil
 }
 
-func DiffPatch(repoRoot, from, to string, contextLines int) (string, error) {
-	plainPaths := gitCommand{limit: quickLimit, options: []string{"-c", "core.quotePath=false"}}
+func DiffPatch(repoRoot, from, to string, contextLines int, headingPattern string) (string, error) {
+	plainPaths := gitCommand{limit: quickLimit, options: []string{"-c", "core.quotePath=false", "-c", "diff.default.xfuncname=" + headingPattern}}
 	return plainPaths.run(repoRoot, "diff", "--full-index", "--no-renames", "--submodule=short", "--ignore-submodules=none", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--src-prefix=a/", "--dst-prefix=b/", "--inter-hunk-context=0", "--unified="+strconv.Itoa(contextLines), from, to, "--")
 }

@@ -22,7 +22,9 @@ const (
 	LineRemove  = "remove"
 )
 
-var gitHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@`)
+var (
+	gitHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)`)
+)
 
 var modeReasons = map[[2]string]string{
 	{"100644", "100755"}: "made executable (100644 to 100755)",
@@ -42,6 +44,7 @@ type Line struct {
 type Hunk struct {
 	ID        string `json:"id"`
 	File      string `json:"file"`
+	Heading   string `json:"heading"`
 	OldStart  int    `json:"old_start"`
 	OldCount  int    `json:"old_count"`
 	NewStart  int    `json:"new_start"`
@@ -72,11 +75,6 @@ type fileHeader struct {
 	oldBlob string
 	newBlob string
 	binary  bool
-}
-
-type span struct {
-	start int
-	end   int
 }
 
 type parser struct {
@@ -186,12 +184,17 @@ func (h fileHeader) changeReason(hasHunks bool) string {
 func (p *parser) parseFile(file string, result *Result) error {
 	header := p.parseFileHeader(file)
 	hasHunks := false
+	var earlier []Line
 	for p.pos < len(p.lines) && strings.HasPrefix(p.lines[p.pos], "@@ ") {
-		group, err := p.parseGitHunk()
+		heading, group, err := p.parseGitHunk()
 		if err != nil {
 			return fmt.Errorf("%s: %w", file, err)
 		}
-		result.Hunks = append(result.Hunks, split(file, group)...)
+		if !stillAbove(heading, earlier) {
+			heading = ""
+		}
+		earlier = append(earlier, group...)
+		result.Hunks = append(result.Hunks, split(file, heading, group)...)
 		hasHunks = true
 	}
 
@@ -201,10 +204,10 @@ func (p *parser) parseFile(file string, result *Result) error {
 	return nil
 }
 
-func (p *parser) parseGitHunk() ([]Line, error) {
+func (p *parser) parseGitHunk() (string, []Line, error) {
 	header := gitHunkHeader.FindStringSubmatch(p.lines[p.pos])
 	if header == nil {
-		return nil, fmt.Errorf("cannot read the hunk header %q", p.lines[p.pos])
+		return "", nil, fmt.Errorf("cannot read the hunk header %q", p.lines[p.pos])
 	}
 	p.pos++
 
@@ -233,12 +236,12 @@ func (p *parser) parseGitHunk() ([]Line, error) {
 		}
 	}
 	if oldLeft > 0 || newLeft > 0 {
-		return nil, fmt.Errorf("a hunk ends before its line counts are reached")
+		return "", nil, fmt.Errorf("a hunk ends before its line counts are reached")
 	}
 	for p.pos < len(p.lines) && strings.HasPrefix(p.lines[p.pos], "\\") {
 		p.pos++
 	}
-	return lines, nil
+	return strings.ToValidUTF8(header[5], ""), lines, nil
 }
 
 func number(digits string, whenMissing int) int {
@@ -261,65 +264,4 @@ func pathOf(diffLine string) string {
 		return rest
 	}
 	return rest[len("a/") : len("a/")+pathLength]
-}
-
-func split(file string, lines []Line) []Hunk {
-	var parts []span
-	for _, block := range changeBlocks(lines) {
-		last := len(parts) - 1
-		if last >= 0 && block.end-parts[last].start <= MaxHunkLines {
-			parts[last].end = block.end
-		} else {
-			parts = append(parts, block)
-		}
-	}
-
-	hunks := make([]Hunk, 0, len(parts))
-	for _, part := range parts {
-		hunks = append(hunks, newHunk(file, lines, part))
-	}
-	return hunks
-}
-
-func changeBlocks(lines []Line) []span {
-	var blocks []span
-	for index, line := range lines {
-		if line.Kind == LineContext {
-			continue
-		}
-		last := len(blocks) - 1
-		if last >= 0 && blocks[last].end == index {
-			blocks[last].end++
-		} else {
-			blocks = append(blocks, span{index, index + 1})
-		}
-	}
-	return blocks
-}
-
-func newHunk(file string, lines []Line, body span) Hunk {
-	hunk := Hunk{File: file, Size: body.end - body.start}
-	hunk.Oversized = hunk.Size > MaxHunkLines
-	for _, line := range lines[body.start:body.end] {
-		switch line.Kind {
-		case LineAdd:
-			hunk.Added++
-		case LineRemove:
-			hunk.Removed++
-		}
-		if line.Old > 0 {
-			if hunk.OldCount == 0 {
-				hunk.OldStart = line.Old
-			}
-			hunk.OldCount++
-		}
-		if line.New > 0 {
-			if hunk.NewCount == 0 {
-				hunk.NewStart = line.New
-			}
-			hunk.NewCount++
-		}
-	}
-	hunk.Lines = lines[max(0, body.start-ContextLines):min(len(lines), body.end+ContextLines)]
-	return hunk
 }
