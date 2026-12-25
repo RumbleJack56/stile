@@ -3,7 +3,8 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { changesOf, heldNote, toAccept, useAcceptChanges } from "./accept";
 import { useSessionActivity } from "./Activity";
 import { toast } from "./Announcer";
-import { ApplyConflict, ApplyPrediction, applySession, archiveSession, ApplyStrategy, Commit, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
+import { ApplyConflict, ApplyPrediction, applySession, archiveSession, ApplyStrategy, cancelUpdate, Commit, SessionDetail, SessionOverview, Sync, UNCOMMITTED } from "./api";
+import { BringUp } from "./BringUp";
 import { SubmitDialog, useCommentActions } from "./Comments";
 import { copyToClipboard } from "./CopyButton";
 import { plural } from "./diffLines";
@@ -36,6 +37,7 @@ function Blockers({ blockers }: { blockers: string[] }) {
 }
 
 const CONFLICTS_SHOWN = 5;
+const updateRequest = "Run stile status and do what it says.";
 const COMMITS_SHOWN = 3;
 
 function applicable(outcome?: ApplyPrediction): boolean {
@@ -137,6 +139,8 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   usePaletteItems(action ? [{ id: "act-next-step", group: "Actions", label: action.label, keys: "Enter", run: action.run }] : []);
 
   function decide(): Step | null {
+    if (overview.sync?.state === "syncing") return waitingForAgent(overview.sync);
+
     if (done) {
       if (archiving && !session.archived) return confirmArchive();
       const readAgain = tip && (
@@ -294,6 +298,73 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
     };
   }
 
+  function waitingForAgent({ branch, commit, files = [], stuck }: Sync): Step {
+    const atWork = kind === "working" || kind === "stalled";
+    return {
+      sentence: (
+        <p>
+          Updating onto {branch}
+          {commit && `, stopped at “${commit}”`}
+        </p>
+      ),
+      extra: (
+        <>
+          {stuck ? (
+            <p className="status-warn">git was stopped part way and cannot go on: cancel, then bring up to date again.</p>
+          ) : (
+            <>
+              <p>{files.length > 0 ? `The agent has to resolve ${plural(files.length, "file")}:` : "No file is left to resolve. The agent has to continue the update."}</p>
+              {files.length > 0 && (
+                <ul className="next-files">
+                  {files.map((file) => (
+                    <li key={file}>
+                      <code>{file}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {!atWork && (
+                <p>
+                  Tell the agent in its terminal: “{updateRequest}”
+                  <button type="button" className="icon-button small" title="Copy" onClick={() => copyToClipboard(updateRequest, true)}>
+                    <Icon name="copy" size={15} />
+                    <span className="sr-only">Copy “{updateRequest}”</span>
+                  </button>
+                </p>
+              )}
+            </>
+          )}
+          <div className="next-buttons">
+            <button type="button" className="secondary" onClick={(event) => event.detail < 2 && runCancelUpdate()} disabled={busy || atWork} aria-describedby={atWork ? "cancel-reason" : undefined}>
+              {busy ? "Cancelling…" : "Cancel update"}
+            </button>
+            {atWork && (
+              <p className="muted" id="cancel-reason">
+                The agent is at work: wait until it is done, or stop it.
+              </p>
+            )}
+          </div>
+        </>
+      ),
+      hidesBlockers: true,
+    };
+  }
+
+  async function runCancelUpdate() {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await cancelUpdate(projectId, session.id, apply.tip);
+      await router.invalidate();
+      toast("Update cancelled");
+      focusOverview();
+    } catch (caught) {
+      setFailure(caught as Error);
+      await router.invalidate();
+    }
+    setBusy(false);
+  }
+
   function confirmArchive(): Step {
     const { ignored = [], ignored_count: ignoredCount = 0 } = overview;
     return {
@@ -375,6 +446,12 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
 
   if (!step) return null;
 
+  const bringUp = overview.behind && (
+    <div className="next-buttons">
+      <BringUp projectId={projectId} sessionId={session.id} behind={overview.behind} onFailure={setFailure} />
+    </div>
+  );
+
   return (
     <div className="next-step">
       {step.sentence && <div className="next-sentence">{step.sentence}</div>}
@@ -391,6 +468,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
       {conflicts && conflicts.length > 0 && (
         <Conflicts conflicts={notOwn(conflicts)} branch={apply.branch} projectId={projectId} sessionId={session.id} />
       )}
+      {conflicts && overview.sync?.state === "needed" && bringUp}
       {step.progress && (
         <div className="next-progress">
           <progress max={changes.length} value={accepted} aria-labelledby="next-count" />
@@ -418,6 +496,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
             <Icon name="conflict" size={16} /> Conflicts with {clash.branch}
           </p>
           <Conflicts conflicts={notOwn(apply.prediction.squash.conflicts)} branch={clash.branch} projectId={projectId} sessionId={session.id} />
+          {bringUp}
         </>
       )}
       {failure && !session.archived && (

@@ -105,7 +105,7 @@ func syncingNow(project Project, session Session, run *syncRun) *Sync {
 	found.Steps = []string{headline}
 	switch {
 	case !resumable:
-		found.Steps = append(found.Steps, tornStop)
+		found.Steps, found.Stuck = append(found.Steps, tornStop), true
 		return found
 	case len(listed) > 0:
 		found.Steps = append(found.Steps, fmt.Sprintf("1. Resolve these files, keeping what both sides meant (in conflict markers, HEAD is %s and the other side is your commit):", run.Branch))

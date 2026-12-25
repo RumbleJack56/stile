@@ -255,6 +255,12 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
               {conflictLabel(session.sync)}
             </Link>
           )}
+          {session.sync?.state === "syncing" && (
+            <Link className="subtask-clash" to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }}>
+              <Icon name="refresh" size={14} />
+              An update is waiting for the agent
+            </Link>
+          )}
           <h2 id="review-title" tabIndex={-1}>
             {number && <Fraction value={number.number} total={number.total} spoken={`Subtask ${number.number} of ${number.total}:`} title={commit?.id} />}
             <span>{isUncommitted ? "Uncommitted changes" : (commit?.subject ?? "Nothing to review")}</span>

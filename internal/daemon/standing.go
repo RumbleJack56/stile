@@ -31,6 +31,7 @@ type Sync struct {
 	Files  []string `json:"files,omitempty"`
 	Commit string   `json:"commit,omitempty"`
 	Steps  []string `json:"steps,omitempty"`
+	Stuck  bool     `json:"stuck,omitempty"`
 }
 
 type standingInput struct {

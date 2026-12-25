@@ -31,6 +31,8 @@ export type Sync = {
   state: "needed" | "untested" | "syncing";
   branch: string;
   files?: string[];
+  commit?: string;
+  stuck?: boolean;
 };
 
 export type Session = {
@@ -239,7 +241,7 @@ export type SessionOverview = {
   siblings: Sibling[];
   behind?: Behind;
   tested?: { summary: string; at: string };
-  kept?: { ref: string; files: string[]; restore: string }[];
+  kept?: { ref: string; files: string[]; restore: string; cancelled?: boolean }[];
   sync?: Sync;
   ignored?: string[];
   ignored_count?: number;
@@ -380,6 +382,10 @@ export function applySession(projectId: string, sessionId: string, seen: { strat
 
 export function bringUpToDate(projectId: string, sessionId: string, seen: { tip: string; branch: string; head: string }): Promise<void> {
   return write(`${sessionPath(projectId, sessionId)}/sync`, "POST", seen);
+}
+
+export function cancelUpdate(projectId: string, sessionId: string, tip: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/sync/cancel`, "POST", { tip });
 }
 
 export function archiveSession(projectId: string, sessionId: string, tip: string): Promise<void> {

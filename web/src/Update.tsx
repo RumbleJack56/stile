@@ -1,43 +1,23 @@
-import { useRouter } from "@tanstack/react-router";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSessionActivity } from "./Activity";
-import { toast } from "./Announcer";
-import { bringUpToDate, SessionDetail, SessionOverview } from "./api";
+import { SessionDetail, SessionOverview } from "./api";
+import { BringUp } from "./BringUp";
 import { copyToClipboard } from "./CopyButton";
 import { plural } from "./diffLines";
 import { Icon } from "./Icons";
-import { focusOverview } from "./Page";
 
 const request = "Your branch was updated. Run stile status and do what it says.";
 
 export function Update({ session, overview, projectId }: { session: SessionDetail; overview: SessionOverview; projectId: string }) {
-  const router = useRouter();
-  const reasonId = useId();
   const { kind } = useSessionActivity(projectId, session);
-  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Error>();
   const { behind, tested, kept = [] } = overview;
   const untested = session.sync?.state === "untested" ? session.sync : undefined;
   const clashes = session.sync?.state === "needed";
+  const waiting = session.sync?.state === "syncing";
   useEffect(() => setFailure(undefined), [behind?.head, behind?.tip]);
   const line = clashes ? undefined : behind;
   if (session.archived || (!line && !untested && !tested && !failure && kept.length === 0)) return null;
-
-  async function run() {
-    if (!behind) return;
-    setBusy(true);
-    setFailure(undefined);
-    try {
-      await bringUpToDate(projectId, session.id, { tip: behind.tip, branch: behind.branch, head: behind.head });
-      await router.invalidate();
-      toast(`Up to date with ${behind.branch}`);
-      focusOverview();
-    } catch (caught) {
-      setFailure(caught as Error);
-      await router.invalidate();
-    }
-    setBusy(false);
-  }
 
   return (
     <div className="update">
@@ -47,16 +27,7 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
             {line.branch} has {plural(line.commits, "new commit")}
             {line.conflicts && `. This session conflicts with ${line.commits === 1 ? "it" : "them"}`}
           </p>
-          {!line.conflicts && (
-            <button type="button" className="secondary small" onClick={(event) => event.detail < 2 && run()} disabled={busy || Boolean(line.blocker)} aria-describedby={line.blocker ? reasonId : undefined}>
-              {busy ? "Updating…" : "Bring up to date"}
-            </button>
-          )}
-          {!line.conflicts && line.blocker && (
-            <p className="muted" id={reasonId}>
-              {line.blocker}
-            </p>
-          )}
+          <BringUp projectId={projectId} sessionId={session.id} behind={line} onFailure={setFailure} />
         </div>
       )}
       {untested &&
@@ -71,13 +42,13 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
             </button>
           </p>
         ))}
-      {!untested && tested && overview.apply.commits > 0 && (
+      {!untested && !waiting && tested && overview.apply.commits > 0 && (
         <p className="muted update-tested">Re-tested after the update: {tested.summary}</p>
       )}
-      {kept.map(({ ref, files, restore }) => (
+      {kept.map(({ ref, files, restore, cancelled }) => (
         <div className="alert" role="alert" key={ref}>
           <p>
-            An update was undone while files in the worktree were changing. {plural(files.length, "file")} kept: <code>{files.join(", ")}</code>. Bring {files.length === 1 ? "it" : "them"} back with:
+            {cancelled ? "The update was cancelled" : "An update was undone while files in the worktree were changing"}. {plural(files.length, "file")} kept: <code>{files.join(", ")}</code>. Bring {files.length === 1 ? "it" : "them"} back with:
           </p>
           <pre className="git-said">{restore}</pre>
           <button type="button" className="secondary small" onClick={() => copyToClipboard(restore, true)}>
