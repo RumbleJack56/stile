@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -13,10 +12,7 @@ import (
 	"stile/internal/gitdeps"
 )
 
-const (
-	appliedFileName  = "applied.json"
-	dirtyFilesListed = 5
-)
+const dirtyFilesListed = 5
 
 type Applied struct {
 	At       time.Time `json:"at"`
@@ -25,6 +21,7 @@ type Applied struct {
 	Commits  []string  `json:"commits"`
 	Strategy string    `json:"strategy,omitempty"`
 	Tip      string    `json:"tip,omitempty"`
+	Base     string    `json:"base,omitempty"`
 	Pending  bool      `json:"pending,omitempty"`
 }
 
@@ -36,8 +33,10 @@ type applyStatus struct {
 	Commits    int                        `json:"commits"`
 	Ready      bool                       `json:"ready"`
 	Blockers   []string                   `json:"blockers"`
-	Applied    *Applied                   `json:"applied"`
+	Applied    applications               `json:"applied,omitempty"`
+	Lacks      string                     `json:"lacks,omitempty"`
 	Prediction map[string]mergePrediction `json:"prediction,omitempty"`
+	from       string
 }
 
 type applyRequest struct {
@@ -69,39 +68,6 @@ func nothingChanged(cause string, err error) error {
 	return failure
 }
 
-func (s *projectStore) readApplied(projectID, sessionID string) (*Applied, error) {
-	dir, err := s.sessionDir(projectID, sessionID)
-	if err != nil {
-		return nil, err
-	}
-	var applied Applied
-	found, err := readJSONFile(filepath.Join(dir, appliedFileName), &applied)
-	if err != nil || !found {
-		return nil, err
-	}
-	return &applied, nil
-}
-
-func (s *projectStore) writeApplied(projectID, sessionID string, applied Applied) error {
-	dir, err := s.sessionDir(projectID, sessionID)
-	if err != nil {
-		return err
-	}
-	return writeJSONFile(filepath.Join(dir, appliedFileName), applied)
-}
-
-func (s *projectStore) settleApplied(project Project, sessionID string) (*Applied, error) {
-	applied, err := s.readApplied(project.ID, sessionID)
-	if err != nil || applied == nil || !applied.Pending {
-		return applied, err
-	}
-	if len(applied.Commits) == 0 || !gitdeps.IsAncestor(project.Path, applied.Commits[len(applied.Commits)-1], "refs/heads/"+applied.Branch) {
-		return nil, nil
-	}
-	applied.Pending = false
-	return applied, s.writeApplied(project.ID, sessionID, *applied)
-}
-
 func (s *projectStore) applyCheck(project Project, session Session, commits []gitdeps.BranchCommit, generated map[string]bool) (applyStatus, error) {
 	status := applyStatus{Blockers: []string{}}
 	block := func(format string, values ...any) {
@@ -113,20 +79,27 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 		return applyStatus{}, err
 	}
 	status.Applied = applied
-	if applied != nil {
-		block("This session is already applied to %s.", applied.Branch)
-	}
-
-	status.Commits = len(commits)
-	if len(commits) == 0 {
-		block("There are no commits to apply yet.")
-	} else {
+	if len(commits) > 0 {
 		status.Tip = commits[0].ID
+	}
+	state := applied.state(project.Path, session, status.Tip)
+	status.from, status.Lacks = state.from, state.lacks
+	waiting := commitsAfter(state.from, commits)
+	if state.rewritten {
+		last := applied[len(applied)-1].Tip
+		block("The agent rewrote commits that are already applied, so Stile cannot tell what is new. Keep the new work on another branch, run `git reset --keep %.7s` in %s, and have the agent add its fix as a new commit.", last, session.Worktree)
+	}
+	status.Commits = len(waiting)
+	switch {
+	case len(applied) > 0 && len(waiting) == 0:
+		block("This session is already applied to %s.", applied[len(applied)-1].Branch)
+	case len(commits) == 0:
+		block("There are no commits to apply yet.")
 	}
 	if version, err := gitdeps.DetectVersion(); err != nil || !version.AtLeast(2, 40) {
 		block("Apply needs git 2.40 or newer: upgrade git, then run `stile doctor`.")
 	}
-	for _, commit := range commits {
+	for _, commit := range waiting {
 		if commit.Merge {
 			block("Commit %s is a merge, which Apply cannot copy yet.", commit.ID[:7])
 		}
@@ -139,7 +112,7 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	}
 	if head, err := gitdeps.HeadCommit(project.Path); err == nil {
 		status.Head = head
-		status.Moved = head != session.BaseCommit
+		status.Moved = head != cmp.Or(applied.lastCommit(), session.BaseCommit)
 	}
 
 	uncommitted, err := gitdeps.HasUncommittedChanges(session.Worktree, ".")
@@ -164,7 +137,7 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	}
 
 	total, accepted := 0, 0
-	for _, commit := range commits {
+	for _, commit := range waiting {
 		hunks, fileChanges, err := s.commitHunks(project, session, commit, generated)
 		if err != nil {
 			return applyStatus{}, err
@@ -202,7 +175,7 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	}
 
 	if len(commits) > 0 {
-		files, err := gitdeps.ChangedFiles(project.Path, session.BaseCommit, commits[0].ID)
+		files, err := gitdeps.ChangedFiles(project.Path, status.from, commits[0].ID)
 		if err != nil {
 			return applyStatus{}, err
 		}
@@ -247,7 +220,7 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 	if !status.Ready {
 		return Applied{}, &requestError{http.StatusConflict, "cannot apply yet: " + strings.Join(status.Blockers, " ")}
 	}
-	if len(commits) == 1 {
+	if status.Commits == 1 {
 		request.Strategy = replayStrategy
 	}
 	if request.Strategy != squashStrategy && request.Strategy != replayStrategy {
@@ -261,7 +234,7 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 	if err != nil {
 		return Applied{}, err
 	}
-	input := mergeInput{repo: project.Path, base: session.BaseCommit, onto: status.Head, tip: status.Tip}
+	input := mergeInput{repo: project.Path, base: status.from, onto: status.Head, tip: status.Tip}
 	result, err := input.build(merger, request.Strategy, session)
 	switch {
 	case errors.Is(err, gitdeps.ErrTooSlow):
@@ -296,8 +269,8 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 		return Applied{}, nothingChanged(fmt.Sprintf("another git command is working in your checkout: wait for it, or delete %s if none is running", lock), nil)
 	}
 
-	applied := Applied{At: time.Now().UTC(), Branch: status.Branch, From: status.Head, Commits: result.commits, Strategy: request.Strategy, Tip: status.Tip, Pending: true}
-	if err := s.writeApplied(project.ID, session.ID, applied); err != nil {
+	applied := Applied{At: time.Now().UTC(), Branch: status.Branch, From: status.Head, Commits: result.commits, Strategy: request.Strategy, Tip: status.Tip, Base: status.from, Pending: true}
+	if err := s.writeApplied(project.ID, session.ID, append(slices.Clone(status.Applied), applied)); err != nil {
 		return Applied{}, nothingChanged("Stile could not record the Apply first: "+err.Error(), nil)
 	}
 	target := result.commits[len(result.commits)-1]
@@ -315,8 +288,8 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 	switch {
 	case err != nil:
 		return Applied{}, fmt.Errorf("check the page: Stile could not tell whether the commits reached %s: %w", status.Branch, err)
-	case landed != nil:
-		return *landed, nil
+	case len(landed) > len(status.Applied):
+		return landed[len(landed)-1], nil
 	}
 	if dirtyAfter, err := gitdeps.DirtyPaths(project.Path, files); err != nil || !slices.Equal(dirtyBefore, dirtyAfter) {
 		return Applied{}, &gitFailure{Message: fmt.Sprintf("git stopped part way: %s did not move, but run `git status` in %s before you apply again.", status.Branch, project.Path), Output: fmt.Sprint(failed)}

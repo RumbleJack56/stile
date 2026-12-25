@@ -39,6 +39,7 @@ type projectStore struct {
 	sessionLocks  keyedLock
 	activityLocks keyedLock
 	applyLocks    keyedLock
+	appliedLocks  keyedLock
 	dir           string
 	events        *eventHub
 	pollersMu     sync.Mutex

@@ -107,12 +107,17 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const outcome = predicted?.[strategy];
   const conflicts = outcome?.conflicted ? outcome.conflicts : undefined;
   const choosable = count > 1 && (!predicted || (applicable(predicted.squash) && applicable(predicted.replay)));
-  const commits = plural(count, "commit");
   const asOne = strategy === "squash" && count > 1 ? " as one commit" : "";
   const oldestFirst = [...overview.commits].reverse();
-  const changes = oldestFirst.flatMap(changesOf);
+  const unapplied = oldestFirst.filter((commit) => !commit.applied);
+  const last = apply.applied?.at(-1);
+  const done = !!last && apply.commits === 0;
+  const earlier = oldestFirst.length - unapplied.length;
+  const commits = plural(count, earlier > 0 ? "new commit" : "commit");
+  const changes = unapplied.flatMap(changesOf);
   const accepted = changes.filter((change) => change.accepted).length;
-  const waiting = oldestFirst.map((commit) => ({ commit: commit.id, ...toAccept(commit, session) }));
+  const waiting = unapplied.map((commit) => ({ commit: commit.id, ...toAccept(commit, session) }));
+  const own = new Set(apply.applied?.flatMap((application) => application.commits));
   const free = waiting.reduce((sum, commit) => sum + commit.free.length, 0);
   const held = waiting.reduce((sum, commit) => sum + commit.held, 0);
   const toSession = { to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id } } as const;
@@ -122,7 +127,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
     setConfirming(false);
     setArchiving(false);
   }, [tip, apply.ready, apply.branch, apply.head]);
-  useEffect(() => setFailure(undefined), [Boolean(apply.applied)]);
+  useEffect(() => setFailure(undefined), [apply.applied?.length]);
 
   const step = decide();
   const action = step?.action;
@@ -130,7 +135,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   usePaletteItems(action ? [{ id: "act-next-step", group: "Actions", label: action.label, keys: "Enter", run: action.run }] : []);
 
   function decide(): Step | null {
-    if (apply.applied) {
+    if (done) {
       if (archiving && !session.archived) return confirmArchive();
       const readAgain = (
         <Link {...toSession} search={{ commit: oldestFirst[0]?.id }}>
@@ -140,7 +145,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
       return {
         sentence: (
           <p className="status-done">
-            <Icon name="check" size={18} /> Applied to <code>{apply.applied.branch}</code> as {apply.applied.commits.length === 1 ? "one commit" : plural(apply.applied.commits.length, "commit")}, <Time iso={apply.applied.at} />
+            <Icon name="check" size={18} /> Applied to <code>{last.branch}</code> as {last.commits.length === 1 ? "one commit" : plural(last.commits.length, "commit")}, <Time iso={last.at} />
             {session.archived && ". Archived."}
           </p>
         ),
@@ -192,20 +197,20 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
     }
 
     const answered = session.reviews.at(-1);
-    const fresh = answered ? commitsSince(oldestFirst, answered.tip, session.base_commit) : [];
-    const firstNew = nextUnaccepted(fresh);
+    const since = answered ? commitsSince(oldestFirst, answered.tip, session.base_commit).filter((commit) => !commit.applied) : [];
+    const firstNew = nextUnaccepted(since);
     if (answered && firstNew) {
       return {
         sentence: (
           <p>
-            Review {answered.number} answered: {plural(fresh.length, "new subtask")}
+            Review {answered.number} answered: {plural(since.length, "new subtask")}
           </p>
         ),
         action: { label: "Review what is new", run: read(firstNew) },
       };
     }
 
-    const next = nextUnaccepted(oldestFirst);
+    const next = nextUnaccepted(unapplied);
     if (next) return { progress: true, action: { label: accepted > 0 ? "Continue review" : "Start review", run: read(next) } };
 
     if (!apply.ready) return { sentence: <Blockers blockers={apply.blockers} />, hidesBlockers: true };
@@ -240,7 +245,8 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
           <p>
             Copies {commits} onto {apply.branch}
             {asOne}
-            {skipped > 0 && ` and skips ${skipped} that ${skipped === 1 ? "changes" : "change"} nothing there`}. Nothing has reached {apply.branch} yet
+            {skipped > 0 && ` and skips ${skipped} that ${skipped === 1 ? "changes" : "change"} nothing there`}
+            {!last && `. Nothing has reached ${apply.branch} yet`}
           </p>
         ),
         action: { label: `Apply to ${apply.branch}`, run: () => setConfirming(true) },
@@ -266,8 +272,12 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
               onChange={setPreferred}
             />
           )}
-          {apply.commits === 1 && <p className="muted">{oldestFirst[0]?.subject}</p>}
-          {apply.moved && <p className="muted">{apply.branch} has new commits since this session started.</p>}
+          {apply.commits === 1 && <p className="muted">{unapplied[0]?.subject}</p>}
+          {apply.moved && !apply.lacks && (
+            <p className="muted">
+              {apply.branch} has new commits since {last ? "the last Apply" : "this session started"}.
+            </p>
+          )}
           <div className="next-buttons">
             <button type="button" onClick={(event) => event.detail < 2 && runApply()} disabled={busy}>
               {busy ? "Applying…" : "Apply"}
@@ -365,7 +375,19 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   return (
     <div className="next-step">
       {step.sentence && <div className="next-sentence">{step.sentence}</div>}
-      {conflicts && conflicts.length > 0 && <Conflicts conflicts={conflicts} branch={apply.branch} projectId={projectId} sessionId={session.id} />}
+      {last && !done && apply.lacks && (
+        <p className="status-warn">
+          {apply.lacks} does not have all the commits Stile applied (last <Time iso={last.at} />), so Apply copies the whole session again
+        </p>
+      )}
+      {last && !done && earlier > 0 && (
+        <p className="muted">
+          {plural(earlier, "earlier subtask")} applied to {last.branch} <Time iso={last.at} />
+        </p>
+      )}
+      {conflicts && conflicts.length > 0 && (
+        <Conflicts conflicts={conflicts.map((conflict) => ({ ...conflict, branch: conflict.branch.filter((commit) => !own.has(commit.id)) }))} branch={apply.branch} projectId={projectId} sessionId={session.id} />
+      )}
       {step.progress && (
         <div className="next-progress">
           <progress max={changes.length} value={accepted} aria-labelledby="next-count" />

@@ -48,7 +48,8 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
     return mark && mark.savedAt > session.asked ? mark.value : change.accepted;
   }
 
-  const open = (change: Change) => !accepted(change);
+  const applied = session.commits.some((commit) => commit.id === selected && commit.applied);
+  const open = (change: Change) => !applied && !accepted(change);
   const shown = <T extends Change>(change: T): T => ({ ...change, accepted: accepted(change) });
   const commits = session.commits.map((commit) => (commit.id === selected && items.length > 0 ? { ...commit, left: items.filter(open).length } : commit));
   const left = session.archived ? 0 : commits.reduce((sum, commit) => sum + (commit.left ?? 0), 0);

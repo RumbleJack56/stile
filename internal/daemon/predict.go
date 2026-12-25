@@ -177,7 +177,7 @@ func (s *projectStore) predictApply(project Project, session Session, status app
 	if !status.Ready {
 		return nil
 	}
-	input := mergeInput{repo: project.Path, base: session.BaseCommit, onto: status.Head, tip: status.Tip}
+	input := mergeInput{repo: project.Path, base: status.from, onto: status.Head, tip: status.Tip}
 	once, _ := s.predictions.LoadOrStore(input, sync.OnceValues(input.predict))
 	predictions, err := once.(func() (map[string]mergePrediction, error))()
 	if err != nil {
