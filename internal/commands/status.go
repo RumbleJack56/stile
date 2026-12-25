@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 	"time"
 
 	"stile/internal/daemon"
@@ -19,6 +21,7 @@ type statusReport struct {
 	Warning        string           `json:"warning,omitempty"`
 	Unfinished     bool             `json:"unfinished,omitempty"`
 	ReviewsPending []int            `json:"reviews_pending"`
+	Siblings       []daemon.Sibling `json:"siblings,omitempty"`
 }
 
 func Status(args []string) int {
@@ -57,6 +60,9 @@ func Status(args []string) int {
 			return failure("status", err)
 		}
 		report.ReviewsPending = pendingNumbers(reviews)
+		if report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID); err != nil {
+			return failure("status", err)
+		}
 	}
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
@@ -92,7 +98,22 @@ func Status(args []string) int {
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
 	}
+	for _, sibling := range report.Siblings {
+		printSibling(sibling)
+	}
 	return 0
+}
+
+func printSibling(sibling daemon.Sibling) {
+	line := fmt.Sprintf("sibling:  %s (%s) %q shares %s", sibling.ID, sibling.State, sibling.Title, strings.Join(sibling.Files, ", "))
+	if len(sibling.Conflicts) > 0 {
+		line += "; would conflict in " + strings.Join(sibling.Conflicts, ", ")
+	}
+	unchecked := slices.DeleteFunc(slices.Clone(sibling.Uncommitted), func(file string) bool { return slices.Contains(sibling.Conflicts, file) })
+	if len(unchecked) > 0 {
+		line += "; not committed, so not checked: " + strings.Join(unchecked, ", ")
+	}
+	fmt.Println(line)
 }
 
 func printAgentState(activity daemon.Activity) {

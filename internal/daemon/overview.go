@@ -34,6 +34,7 @@ const ignoredListed = 3
 type sessionOverview struct {
 	Commits      []overviewCommit `json:"commits"`
 	Apply        applyStatus      `json:"apply"`
+	Siblings     []Sibling        `json:"siblings"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
 }
@@ -43,7 +44,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if err != nil {
 		return sessionOverview{}, err
 	}
-	overview := sessionOverview{Commits: make([]overviewCommit, 0, len(commits))}
+	overview := sessionOverview{Commits: make([]overviewCommit, 0, len(commits)), Siblings: []Sibling{}}
 	for _, branchCommit := range commits {
 		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit, generated)
 		if err != nil {
@@ -74,6 +75,9 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		return sessionOverview{}, err
 	}
 	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
+	if overview.Apply.Applied == nil {
+		overview.Siblings = s.siblings(project, session)
+	}
 	if overview.Apply.Applied != nil {
 		_, ignored, err := gitdeps.WorktreeChanges(session.Worktree)
 		if err != nil {
