@@ -89,7 +89,7 @@ export type CommitSummary = {
   added: number;
   removed: number;
   large: boolean;
-  accepted?: boolean;
+  left?: number;
 };
 
 export type Uncommitted = {
@@ -143,6 +143,7 @@ export type NewComment = {
 };
 
 export type SessionDetail = Session & {
+  asked: number;
   commits_ahead: number;
   commits: CommitSummary[];
   uncommitted: Uncommitted;
@@ -273,6 +274,7 @@ export async function fetchOverview(projectId: string, sessionId: string): Promi
 }
 
 export async function fetchSession(projectId: string, sessionId: string, commit?: string): Promise<SessionDetail | null> {
+  const asked = performance.now();
   const query = commit ? `?commit=${encodeURIComponent(commit)}` : "";
   const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions/${encodeURIComponent(sessionId)}${query}`);
   if (response.status === 404 && !commit) {
@@ -281,7 +283,7 @@ export async function fetchSession(projectId: string, sessionId: string, commit?
   if (!response.ok) {
     throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);
   }
-  return response.json();
+  return { ...(await response.json()), asked };
 }
 
 export async function createSession(projectId: string, title: string): Promise<Omit<Session, "activity">> {

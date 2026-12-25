@@ -7,7 +7,7 @@ export function FileChanges({ changes, onAccept }: { changes: FileChange[]; onAc
       <h3 id="file-changes-title">File changes</h3>
       <ul className="hunk-stack">
         {changes.map((change) => (
-          <li key={change.id} className={`hunk${change.accepted ? " accepted" : ""}`}>
+          <li key={change.id} className={`hunk${change.accepted ? " accepted" : ""}`} data-change={change.id}>
             <div className="hunk-card hunk-head">
               <p className="hunk-title">
                 <FilePath file={change.file} />

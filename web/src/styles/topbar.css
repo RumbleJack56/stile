@@ -126,8 +126,29 @@
   }
 }
 
-.topbar-slot .submit-button {
+.topbar-actions {
+  display: flex;
   grid-column: 3;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.topbar-slot .left-button {
+  min-block-size: 2.25rem;
+  padding: 0.35rem 0.6rem;
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--muted);
+  background: none;
+}
+
+.topbar-slot .left-button:hover {
+  color: var(--text);
+}
+
+.topbar-slot .submit-button {
   min-block-size: 2.25rem;
   padding: 0.35rem 0.8rem;
   font-size: var(--text-md);
