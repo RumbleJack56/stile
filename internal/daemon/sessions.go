@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"stile/internal/gitdeps"
 	"stile/internal/ledger"
@@ -26,6 +27,8 @@ const (
 	slugMaxLength   = 40
 	slugFallback    = "session"
 	sessionIDBytes  = 3
+	maxTitle        = 200
+	leftOutListed   = 3
 )
 
 var (
@@ -59,6 +62,16 @@ type uncommittedSummary struct {
 	Removed int    `json:"removed"`
 	Large   bool   `json:"large"`
 	Error   string `json:"error,omitempty"`
+	LeftOut
+}
+
+type LeftOut struct {
+	LeftOutPaths []string `json:"left_out,omitempty"`
+	LeftOutCount int      `json:"left_out_count,omitempty"`
+}
+
+func firstLeftOut(paths []string) LeftOut {
+	return LeftOut{LeftOutPaths: paths[:min(len(paths), leftOutListed)], LeftOutCount: len(paths)}
 }
 
 type sessionDetail struct {
@@ -341,7 +354,7 @@ func uncommittedHunks(session Session, snapshot string, generated map[string]boo
 
 func (s *projectStore) viewHunks(project Project, session Session, selection string) ([]reviewHunk, error) {
 	if selection == uncommittedSelection {
-		snapshot, err := gitdeps.SnapshotWorktree(session.Worktree)
+		snapshot, _, err := gitdeps.SnapshotWorktree(session.Worktree)
 		if err != nil {
 			return nil, err
 		}
@@ -374,7 +387,7 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 	detail.CommitsAhead = len(commits)
 
 	var uncommitted []gitdeps.FileLines
-	snapshot, snapshotErr := gitdeps.SnapshotWorktree(session.Worktree)
+	snapshot, leftOut, snapshotErr := gitdeps.SnapshotWorktree(session.Worktree)
 	if snapshotErr == nil {
 		uncommitted, snapshotErr = gitdeps.FileLinesBetween(session.Worktree, "HEAD", snapshot)
 	}
@@ -386,7 +399,7 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		detail.Commits = append(detail.Commits, summarizeCommit(commit, generated))
 	}
 	added, removed := countedLines(uncommitted, generated)
-	detail.Uncommitted = uncommittedSummary{Files: len(uncommitted), Added: added, Removed: removed, Large: ledger.IsLargeCommit(added, removed)}
+	detail.Uncommitted = uncommittedSummary{Files: len(uncommitted) + len(leftOut), Added: added, Removed: removed, Large: ledger.IsLargeCommit(added, removed), LeftOut: firstLeftOut(leftOut)}
 	if snapshotErr != nil {
 		log.Printf("reading the uncommitted changes of session %q: %v", session.ID, snapshotErr)
 		detail.Uncommitted.Error = snapshotErr.Error()
@@ -478,6 +491,10 @@ func (s *projectStore) handleCreateSession(w http.ResponseWriter, req *http.Requ
 	title := strings.TrimSpace(request.Title)
 	if title == "" {
 		http.Error(w, "invalid session: title is required", http.StatusBadRequest)
+		return
+	}
+	if utf8.RuneCountInString(title) > maxTitle {
+		http.Error(w, fmt.Sprintf("invalid session: the title is limited to %d characters", maxTitle), http.StatusBadRequest)
 		return
 	}
 

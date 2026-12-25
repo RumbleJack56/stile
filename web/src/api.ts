@@ -97,6 +97,8 @@ export type Uncommitted = {
   removed: number;
   large: boolean;
   error?: string;
+  left_out?: string[];
+  left_out_count?: number;
 };
 
 export type Side = "" | "new" | "old";

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 
 	"stile/internal/daemon"
 )
@@ -127,6 +128,13 @@ func printHandover(handover daemon.Handover) {
 	}
 	if handover.Snapshot != "" {
 		printSnapshot(handover.Snapshot)
+	}
+	if handover.LeftOutCount > 0 {
+		more := ""
+		if rest := handover.LeftOutCount - len(handover.LeftOutPaths); rest > 0 {
+			more = fmt.Sprintf(" and %d more", rest)
+		}
+		fmt.Printf("not in the snapshot, only in the worktree: %s%s\n", strings.Join(handover.LeftOutPaths, ", "), more)
 	}
 
 	if handover.IndexLock != "" {

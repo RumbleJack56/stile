@@ -7,7 +7,10 @@ import (
 	"unicode"
 )
 
-const smallSection = 8
+const (
+	smallSection    = 8
+	gitHeadingBytes = 80
+)
 
 var SectionStart = regexp.MustCompile("^[^] \t\r)}{].*")
 
@@ -165,18 +168,29 @@ func (h Hunk) headingIn(lines []Line, part span, groupHeading string) string {
 	return groupHeading
 }
 
-func stillAbove(gitHeading string, earlier []Line) bool {
-	for index := len(earlier) - 1; index >= 0; index-- {
-		line := earlier[index]
-		isHeading := strings.HasPrefix(strings.TrimSpace(line.Text), gitHeading)
-		switch {
-		case line.Kind == LineContext && isHeading:
-			return true
-		case line.Kind == LineRemove && isHeading:
-			return false
-		case line.Kind == LineAdd && SectionStart.MatchString(line.Text) && hasBody(earlier[index+1:]):
-			return false
+type linesAbove struct {
+	kept         map[string]bool
+	sectionAdded bool
+}
+
+func headingKey(text string) string {
+	text = strings.TrimSpace(text)
+	return strings.TrimSpace(strings.ToValidUTF8(text[:min(len(text), gitHeadingBytes)], ""))
+}
+
+func (a *linesAbove) stillHas(gitHeading string) bool {
+	if kept, found := a.kept[gitHeading]; found {
+		return kept
+	}
+	return !a.sectionAdded
+}
+
+func (a *linesAbove) add(group []Line) {
+	for index, line := range group {
+		if line.Kind != LineAdd {
+			a.kept[headingKey(line.Text)] = line.Kind == LineContext
+		} else if SectionStart.MatchString(line.Text) && hasBody(group[index+1:]) {
+			a.kept, a.sectionAdded = map[string]bool{}, true
 		}
 	}
-	return true
 }

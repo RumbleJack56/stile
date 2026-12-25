@@ -17,6 +17,8 @@ output, text (a part with nothing in it is left out):
   open reviews: the number, and how many comments have no answer
   uncommitted files, with the two status letters of `git status --porcelain`,
             and the ref that keeps a stopped agent's files as you found them
+  not in the snapshot: new files that ref does not hold, because it takes at
+            most 2,000 new files and 64 MB of them: the first 3 and a count
   leftover git lock: <path of index.lock>
   half done in git: a merge, rebase, cherry-pick, revert, am or bisect
   do this first: a numbered list, made from what was found
@@ -24,6 +26,7 @@ output, text (a part with nothing in it is left out):
 output, --json:
   {"session":{...},"activity":{...},"chat_log":"<path>",
   "calls":["<time> work start"],"snapshot":"refs/stile/<session>/crash",
+  "left_out":["big.bin"],"left_out_count":1,
   "commits":[{"id","subject","body","unexplained":[<hunk>]}],
   "reviews":[{"number","unanswered"}],"uncommitted":["?? new.txt"],
   "index_lock":"<path>","operation":"a rebase","do_first":["..."]}

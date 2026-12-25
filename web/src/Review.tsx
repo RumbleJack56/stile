@@ -189,6 +189,9 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
 
   const isUncommitted = selected === UNCOMMITTED;
   const hasChanges = hunks.length > 0 || fileChanges.length > 0;
+  const { left_out: leftOut = [], left_out_count: leftOutCount = 0 } = session.uncommitted;
+  const unnamed = leftOutCount - leftOut.length;
+  const notShown = isUncommitted && leftOutCount > 0 ? `${leftOut.join(", ")}${unnamed > 0 ? ` and ${plural(unnamed, "more new file")}` : ""}` : "";
   const summary = commit ? session.commits.find((candidate) => candidate.id === commit.id) : undefined;
   const changedLines = isUncommitted ? session.uncommitted.added + session.uncommitted.removed : summary ? summary.added + summary.removed : 0;
   const large = isUncommitted ? session.uncommitted.large : (summary?.large ?? false);
@@ -204,7 +207,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   const oldestFirst = [...session.commits].reverse();
   const position = commit ? oldestFirst.findIndex((candidate) => candidate.id === commit.id) : -1;
   const next = position === -1 ? undefined : oldestFirst[position + 1];
-  const nextIsUncommitted = position === oldestFirst.length - 1 && showsUncommitted(session);
+  const nextIsUncommitted = !isUncommitted && position === oldestFirst.length - 1 && showsUncommitted(session);
 
   const centre = current?.hunk ?? 0;
   const centreId = hunks[centre]?.id;
@@ -276,7 +279,11 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
           ) : (
             !isUncommitted && <p className="muted subtask-goal">The agent wrote no description for this commit.</p>
           )}
-          {isUncommitted && <p className="muted subtask-goal">Work in the worktree that is not committed yet.</p>}
+          {isUncommitted && (
+            <p className="muted subtask-goal">
+              Work in the worktree that is not committed yet.{notShown && ` Not shown: ${notShown}, too big or too many to read here.`}
+            </p>
+          )}
           {summary?.merge && <p className="muted">A merge commit. It shows what the merge brought into this branch, compared with the branch before the merge.</p>}
           {large && (
             <p className="note">
@@ -285,7 +292,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
           )}
         </header>
 
-        {!hasChanges && (
+        {!hasChanges && !notShown && (
           <div className="empty">
             <p className="empty-title">{isUncommitted ? "Nothing uncommitted" : "No line changes to show"}</p>
             <p className="muted">{isUncommitted ? "The worktree matches its latest commit." : "This commit changes no lines that can be shown as hunks."}</p>
