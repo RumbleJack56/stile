@@ -1,13 +1,13 @@
 import { FileChange } from "./api";
 import { AcceptButton, FilePath } from "./HunkView";
 
-export function FileChanges({ changes, onAccept, onFocus }: { changes: FileChange[]; onAccept?: (change: FileChange) => void; onFocus: (change: FileChange) => void }) {
+export function FileChanges({ changes, onAccept }: { changes: FileChange[]; onAccept?: (change: FileChange) => void }) {
   return (
     <section className="file-changes" aria-labelledby="file-changes-title">
       <h3 id="file-changes-title">File changes</h3>
       <ul className="hunk-stack">
         {changes.map((change) => (
-          <li key={change.id} className={`hunk${change.accepted ? " accepted" : ""}`} data-change={change.id} onFocus={() => onFocus(change)}>
+          <li key={change.id} className={`hunk${change.accepted ? " accepted" : ""}`} data-change={change.id}>
             <div className="hunk-card hunk-head">
               <p className="hunk-title">
                 <FilePath file={change.file} />

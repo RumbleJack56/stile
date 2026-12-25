@@ -134,8 +134,8 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   useShortcuts([
     queue.held("file-previous", () => leaveFile(-1)),
     queue.held("file-next", () => leaveFile(1)),
-    queue.held("hunk-next", () => move(1)),
-    queue.held("hunk-previous", () => move(-1)),
+    queue.held("hunk-next", queue.offCard(() => move(1))),
+    queue.held("hunk-previous", queue.offCard(() => move(-1))),
     queue.held("undecided-next", () => queue.seek(1)),
     queue.held("undecided-previous", () => queue.seek(-1)),
     { id: "step", run: () => switchMode(stepping ? "hunks" : "steps") },
@@ -272,7 +272,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
         )}
 
         {hunks.length > 0 && (
-          <ol className={`hunk-stack${showAll ? " all" : ""}`} aria-label={`Hunks, ${hunks.length} in all`} onFocus={queue.leaveCard}>
+          <ol className={`hunk-stack${showAll ? " all" : ""}`} aria-label={`Hunks, ${hunks.length} in all`}>
             {visible.map(({ hunk, index }) => (
               <HunkView
                 key={hunk.id}
@@ -313,7 +313,6 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
           <FileChanges
             changes={fileChanges.map(queue.shown)}
             onAccept={isUncommitted || archived ? undefined : queue.toggle}
-            onFocus={(change) => queue.focusCard(change.id)}
           />
         )}
 

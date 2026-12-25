@@ -10,6 +10,7 @@ import { commitIn, useWalk } from "./steps";
 import { subtaskNumber } from "./subtasks";
 
 const confirmAcceptMs = 4000;
+const reloadsAtMost = 3;
 
 type Change = { id: string; file: string; accepted: boolean };
 
@@ -19,7 +20,7 @@ type Decided = { commit: string; id: string };
 
 export function useQueue(projectId: string, session: SessionDetail, walk: ReturnType<typeof useWalk>, placed: Map<string, Placed[]>) {
   const { selected, hunks, file_changes: fileChanges } = session;
-  const { walkRef, unseen, jumpToHunk, subtaskIsLoading } = walk;
+  const { walkRef, unseen, counts, stepping, jumpToHunk, subtaskIsLoading } = walk;
   const router = useRouter();
   const navigate = useNavigate();
   const binding = useBindings();
@@ -33,11 +34,11 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
   const arrival = useRef<Arrival | null>(null);
   const kept = useRef<ActionId[]>([]);
   const playing = useRef(false);
-  const card = useRef<{ commit: string; id: string; at: object | null } | null>(null);
+  const gone = useRef(false);
   const confirm = useRef<{ hunk: string; until: number } | null>(null);
   const dismissWarning = useRef(() => {});
-  const latest = useRef({ land, settle });
-  latest.current = { land, settle };
+  const latest = useRef({ land, settle, outdated });
+  latest.current = { land, settle, outdated };
 
   const items: Change[] = selected === UNCOMMITTED ? [] : [...hunks, ...fileChanges];
 
@@ -71,16 +72,21 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
       }
       unsaved.current -= 1;
       if (unsaved.current > 0) return;
-      if (failed.current) {
-        failed.current = false;
-        return;
-      }
-      router.invalidate().then(() => {
-        if (unsaved.current > 0) return;
-        marks.current.clear();
-        setMarked((count) => count + 1);
-      });
+      failed.current = false;
+      reload(reloadsAtMost);
     });
+  }
+
+  function outdated(): boolean {
+    return items.some((change) => accepted(change) !== change.accepted);
+  }
+
+  async function reload(times: number) {
+    await router.invalidate();
+    if (unsaved.current > 0 || gone.current) return;
+    if (times > 1 && latest.current.outdated()) return reload(times - 1);
+    marks.current.clear();
+    setMarked((count) => count + 1);
   }
 
   function busy(): boolean {
@@ -104,21 +110,19 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
   }
 
   function onCard(): string | undefined {
-    const on = card.current;
-    return on && on.commit === selected && on.at === walkRef.current ? on.id : undefined;
+    return document.activeElement?.closest<HTMLElement>("[data-change]")?.dataset.change;
   }
 
-  function focusCard(id: string) {
-    card.current = { commit: selected, id, at: walkRef.current };
+  function offCard(run: () => void): () => void {
+    return () => {
+      if (onCard() && hunks.length > 0) jumpToHunk(position(true));
+      else run();
+    };
   }
 
-  function leaveCard() {
-    card.current = null;
-  }
-
-  function position(): number {
+  function position(ofHunk = false): number {
     const id = onCard();
-    if (id) return items.findIndex((change) => change.id === id);
+    if (id && !ofHunk) return items.findIndex((change) => change.id === id);
     return walkRef.current && hunks.length > 0 ? Math.min(walkRef.current.hunk, hunks.length - 1) : -1;
   }
 
@@ -152,6 +156,7 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
   }
 
   async function arrive(next: Arrival) {
+    if (gone.current) return;
     arrival.current = next;
     if (latest.current.land() || commitIn(router.state.location) === next.commit) return;
     const number = subtaskNumber(session.commits, next.commit);
@@ -176,12 +181,10 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
       next.lead += "Taken back. ";
     }
     if (index < hunks.length) {
-      card.current = null;
       jumpToHunk(index, next.lead);
       return true;
     }
     if (hunks.length > 0) jumpToHunk(hunks.length - 1);
-    focusCard(change.id);
     const element = document.querySelector<HTMLElement>(`[data-change="${CSS.escape(change.id)}"] button`);
     element?.focus();
     element?.scrollIntoView({ block: "nearest" });
@@ -206,6 +209,14 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
     });
     return () => cancelAnimationFrame(frame);
   }, [ready, selected]);
+
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+      arrival.current = null;
+    };
+  }, []);
 
   function mayAccept(id: string): boolean {
     const comments = (placed.get(id) ?? []).filter(isOpen).length;
@@ -254,6 +265,11 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
       return;
     }
     const was = accepted(change);
+    const at = walkRef.current;
+    if (!was && stepping && at && hunks[at.hunk]?.id === change.id && at.step < counts[at.hunk]) {
+      toast(`Press ${binding("hunk-next")} to see the rest of this hunk first`, confirmAcceptMs);
+      return;
+    }
     if (!was) {
       if (!mayAccept(change.id)) return;
       history.current.push({ commit: selected, id: change.id });
@@ -264,8 +280,11 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
 
   function undo() {
     if (stillLoading()) return;
-    let last = history.current.pop();
-    while (last && !session.commits.some((commit) => commit.id === last!.commit)) last = history.current.pop();
+    const last = history.current.pop();
+    if (last && !session.commits.some((commit) => commit.id === last.commit)) {
+      toast("The agent rewrote the subtask you accepted last, so that accept is gone already", confirmAcceptMs);
+      return;
+    }
     if (last) {
       arrive({ ...last, direction: 1, lead: "", takeBack: true });
       return;
@@ -284,5 +303,5 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
     [centre === undefined ? undefined : hunks[centre]?.id, selected],
   );
 
-  return { shown, commits, left, held, seek, accept, undo, toggle, focusCard, leaveCard };
+  return { shown, commits, left, held, seek, accept, undo, toggle, offCard };
 }
