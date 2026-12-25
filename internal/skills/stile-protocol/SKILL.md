@@ -5,7 +5,7 @@ description: Load before any other step of any task when the git branch starts w
 
 # Stile protocol
 
-Stile is a local review gate. You work in a git worktree on a shadow branch, the human reviews your commits in a browser, and their real branch changes only when they press Apply. `stile help` is the manual and `stile help guide` has the code rules: believe them over this file. Only the commands and flags it lists exist.
+Stile is a local review gate. You work in a git worktree on a shadow branch, the human reviews your commits in a browser, and their real branch changes only when they press Apply. `stile help` is the manual and `stile help guide` has the code rules: believe them over this file. Only the commands and flags `stile help` lists exist.
 
 ## Every turn
 
