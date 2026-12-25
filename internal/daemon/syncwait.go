@@ -93,7 +93,7 @@ func syncingNow(project Project, session Session, run *syncRun) *Sync {
 	var listed []string
 	for _, file := range unmerged {
 		found.Files = append(found.Files, file.Path)
-		listed = append(listed, described(session.Worktree, file))
+		listed = append(listed, "   - "+described(session.Worktree, file))
 	}
 	headline := fmt.Sprintf("Stile is bringing this session up to date with %s.", run.Branch)
 	if commit != "" {
@@ -108,8 +108,9 @@ func syncingNow(project Project, session Session, run *syncRun) *Sync {
 		found.Steps = append(found.Steps, tornStop)
 		return found
 	case len(listed) > 0:
+		found.Steps = append(found.Steps, fmt.Sprintf("1. Resolve these files, keeping what both sides meant (in conflict markers, HEAD is %s and the other side is your commit):", run.Branch))
+		found.Steps = append(found.Steps, listed...)
 		found.Steps = append(found.Steps,
-			fmt.Sprintf("1. Resolve these files, keeping what both sides meant (in conflict markers, HEAD is %s and the other side is your commit): %s", run.Branch, strings.Join(listed, ", ")),
 			"2. `git add` them (`git rm` one that should be gone), and `git add` any other file you edit for this.",
 			"3. Run `stile sync --continue`. It may stop again at a later commit.")
 	default:
