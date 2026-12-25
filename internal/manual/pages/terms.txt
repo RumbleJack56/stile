@@ -9,6 +9,7 @@ Available now:
 - **Subtask**: what the page calls one of your commits on the shadow branch, numbered from the oldest.
 - **Worktree**: a separate checkout of the shadow branch. It is the only place you edit.
 - **Sibling**: another session of this project that changed a file yours also changed, and is not applied. `stile status` lists them with the files that would conflict. A clean merge does not mean both changes work together.
+- **Needs sync**: your commits that are not applied yet conflict with what the branch the human's checkout is on has now. The page marks the session Conflicts, and `stile status` shows `sync: needed` with the files. Say so when you end your turn; never rebase by yourself.
 - **Base commit** (`base_commit`): the commit the shadow branch started from, which is HEAD of the human's checkout when the session was created. `stile base set` moves it.
 - **Git hunk**: one hunk of raw `git diff` output.
 - **Hunk**: one reviewable unit of change in one file, built by Stile from a commit on the shadow branch (or from the uncommitted changes), never written by you, and shown to the human on the session page. One over 40 lines with no place to cut it is flagged **oversized**. A commit over about 250 changed lines, not counting generated files, is flagged **large**. Each hunk has an id (8 hex characters made from the file and the changed lines), listed by `stile hunks`.
