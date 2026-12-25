@@ -42,6 +42,7 @@ type sessionOverview struct {
 	Behind       *behindStatus    `json:"behind,omitempty"`
 	Tested       *TestReport      `json:"tested,omitempty"`
 	Kept         []keptFiles      `json:"kept,omitempty"`
+	Dropped      []droppedCommit  `json:"dropped,omitempty"`
 	Sync         *Sync            `json:"sync,omitempty"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
@@ -95,6 +96,9 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		overview.Tested = synced.Report
 	}
 	overview.Kept = synced.Kept
+	if len(synced.Done) > 0 && (synced.Report == nil || overview.Apply.Commits > 0) {
+		overview.Dropped = synced.Done[len(synced.Done)-1].Dropped
+	}
 	var found *Sync
 	var predictions map[string]mergePrediction
 	var checking sync.WaitGroup

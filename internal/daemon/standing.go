@@ -32,6 +32,7 @@ type Sync struct {
 	Commit string   `json:"commit,omitempty"`
 	Steps  []string `json:"steps,omitempty"`
 	Stuck  bool     `json:"stuck,omitempty"`
+	Busy   bool     `json:"busy,omitempty"`
 }
 
 type standingInput struct {
@@ -126,7 +127,7 @@ func (s *projectStore) syncOf(project Project, session Session, needed *Sync, re
 		return nil
 	}
 	if run := s.waiting(project, session); run != nil {
-		return syncingNow(project, session, run)
+		return s.syncingNow(project, session, run)
 	}
 	if needed != nil {
 		return needed

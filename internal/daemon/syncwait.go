@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"net/http"
@@ -9,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"stile/internal/gitdeps"
 )
@@ -21,6 +21,7 @@ var errMidSync = &requestError{http.StatusConflict, "an update of this session i
 type syncStop struct {
 	Head   string `json:"head"`
 	Commit string `json:"commit,omitempty"`
+	Said   string `json:"said,omitempty"`
 }
 
 func waitingRun(project Project, session Session, record syncRecord) *syncRun {
@@ -29,8 +30,21 @@ func waitingRun(project Project, session Session, record syncRecord) *syncRun {
 		return nil
 	}
 	onto, origHead, found, err := gitdeps.RebaseState(session.Worktree)
-	if err != nil || !found || onto != run.Onto || !gitdeps.IsAncestor(project.Path, run.Tip, origHead) {
+	switch {
+	case err != nil:
 		return nil
+	case found:
+		if onto != run.Onto || !gitdeps.IsAncestor(project.Path, run.Tip, origHead) {
+			return nil
+		}
+	default:
+		tip, err := gitdeps.ResolveCommit(project.Path, "refs/heads/"+session.Branch)
+		if err != nil || tip != run.Tip {
+			return nil
+		}
+		if _, err := gitdeps.CurrentBranch(session.Worktree); err == nil {
+			return nil
+		}
 	}
 	return run
 }
@@ -78,15 +92,34 @@ func described(worktree string, file gitdeps.Unmerged) string {
 	return file.Path + " (" + note + ")"
 }
 
-const tornStop = "git was stopped in the middle of replaying a commit, so going on could drop it. Ask the human to press Cancel on the session page, then Bring up to date again. Do not run git rebase yourself."
+const (
+	askToCancel = "Ask the human to press Cancel on the session page, then Bring up to date again. Do not run git rebase, switch or commit yourself."
+	tornStop    = "git was stopped in the middle of replaying a commit, so going on could drop it. " + askToCancel
+	quitStop    = "the rebase was quit part way, so the update cannot go on. " + askToCancel
+)
 
-func syncingNow(project Project, session Session, run *syncRun) *Sync {
+func upTo10(files []string) string {
+	if len(files) > 10 {
+		return fmt.Sprintf("%s and %d more", strings.Join(files[:10], ", "), len(files)-10)
+	}
+	return strings.Join(files, ", ")
+}
+
+func (s *projectStore) syncingNow(project Project, session Session, run *syncRun) *Sync {
 	found := &Sync{State: syncSyncing, Branch: run.Branch}
+	_, _, midway, err := gitdeps.RebaseState(session.Worktree)
+	if err != nil {
+		return found
+	}
 	commit, resumable, err := gitdeps.RebaseStop(session.Worktree)
 	if err != nil {
 		return found
 	}
-	unmerged, _, err := gitdeps.Unsettled(session.Worktree)
+	if !resumable && s.syncBusy(project.ID, session.ID) {
+		found.Busy, found.Steps = true, []string{"git is still working on this update: wait a moment, then run `stile status` again."}
+		return found
+	}
+	unmerged, unstaged, untracked, err := gitdeps.Unsettled(session.Worktree)
 	if err != nil {
 		return found
 	}
@@ -104,26 +137,63 @@ func syncingNow(project Project, session Session, run *syncRun) *Sync {
 	}
 	found.Steps = []string{headline}
 	switch {
+	case !midway:
+		found.Steps, found.Stuck = append(found.Steps, quitStop), true
+		return found
 	case !resumable:
 		found.Steps, found.Stuck = append(found.Steps, tornStop), true
 		return found
 	case len(listed) > 0:
-		found.Steps = append(found.Steps, fmt.Sprintf("1. Resolve these files, keeping what both sides meant (in conflict markers, HEAD is %s and the other side is your commit):", run.Branch))
+		head := run.Branch
+		if at, err := gitdeps.ResolveCommit(session.Worktree, "HEAD"); err == nil && at != run.Onto {
+			head += " plus your commits replayed so far"
+		}
+		found.Steps = append(found.Steps, fmt.Sprintf("1. Resolve these files, keeping what both sides meant (in conflict markers, HEAD is %s, and the other side is your commit):", head))
 		found.Steps = append(found.Steps, listed...)
 		found.Steps = append(found.Steps,
 			"2. `git add` them (`git rm` one that should be gone), and `git add` any other file you edit for this.",
 			"3. Run `stile sync --continue`. It may stop again at a later commit.")
 	default:
-		found.Steps = append(found.Steps, "Nothing is unmerged: `git add` anything you still edit, then run `stile sync --continue`.")
+		var blocks []string
+		if len(unstaged) > 0 {
+			blocks = append(blocks, "   - changed but not staged: "+upTo10(unstaged))
+		}
+		if len(untracked) > 0 {
+			blocks = append(blocks, "   - new and not added: "+upTo10(untracked))
+		}
+		if marked, line, err := gitdeps.LeftoverMarker(session.Worktree, run.Onto, run.Upstream, run.Tip); err == nil && marked != "" {
+			blocks = append(blocks, fmt.Sprintf("   - %s:%d still has a conflict marker", marked, line))
+		}
+		if run.Waiting.Said != "" {
+			blocks = append(blocks, "   - git could not go on last time, and said: "+strings.ReplaceAll(run.Waiting.Said, "\n", "\n     "))
+		}
+		if len(blocks) == 0 {
+			found.Steps = append(found.Steps, "Nothing is unmerged: `git add` anything you still edit, then run `stile sync --continue`.")
+			break
+		}
+		found.Steps = append(found.Steps, "Nothing is unmerged, but these can stop the update:")
+		found.Steps = append(found.Steps, blocks...)
+		found.Steps = append(found.Steps, "Clear them (`git add` what belongs to the resolution, delete or move the rest), then run `stile sync --continue`.")
 	}
 	found.Steps = append(found.Steps, "If both sides changed the same behaviour, ask the human first. Do not commit, rebase or abort yourself.")
 	return found
 }
 
 func (s *projectStore) updatedNow(project Project, session Session, record syncRecord) (*Sync, error) {
+	var left []string
+	if len(record.Done) > 0 {
+		run := record.Done[len(record.Done)-1]
+		for _, commit := range run.Dropped {
+			if commit.Had {
+				left = append(left, fmt.Sprintf("Already on %s, so not repeated: %q.", run.Branch, commit.Subject))
+			} else {
+				left = append(left, fmt.Sprintf("Left out by the update, nothing of it was left to commit: %q. Tell the human.", commit.Subject))
+			}
+		}
+	}
 	found := &Sync{State: syncUntested}
 	if record.Untested == nil {
-		found.State, found.Steps = "", []string{"The update is finished. Nothing is left to do for it."}
+		found.State, found.Steps = "", append([]string{"The update is finished. Nothing is left to do for it."}, left...)
 		return found, nil
 	}
 	*found = *record.Untested
@@ -150,7 +220,7 @@ func (s *projectStore) updatedNow(project Project, session Session, record syncR
 		steps = append(steps, fmt.Sprintf("Explain the hunks that have no explanation, in commits %s: `stile hunks --commit <sha>` lists them, `stile annotate --commit <sha>` explains them.", strings.Join(unexplained, ", ")))
 	}
 	steps = append(steps, "Run the tests.", "Run `stile sync done --summary \"<what you ran>\"`.")
-	found.Steps = []string{fmt.Sprintf("The update onto %s is finished, your work on it is not.", found.Branch)}
+	found.Steps = append([]string{fmt.Sprintf("The update onto %s is finished, your work on it is not.", found.Branch)}, left...)
 	for index, step := range steps {
 		found.Steps = append(found.Steps, fmt.Sprintf("%d. %s", index+1, step))
 	}
@@ -163,16 +233,66 @@ func (r *syncRun) stoppedAt(commit string) {
 	}
 }
 
+func notContinued(format string, values ...any) error {
+	return &requestError{http.StatusConflict, "Not continued: " + fmt.Sprintf(format, values...)}
+}
+
+const thenContinue = "then run `stile sync --continue`."
+
+func unready(project Project, session Session, run *syncRun) error {
+	held, err := gitdeps.ExistingGitPath(session.Worktree, "index.lock")
+	if err != nil {
+		return err
+	}
+	if held != "" {
+		return notContinued("another git command is working in the worktree: wait for it, or delete %s if none is running, %s", held, thenContinue)
+	}
+	_, _, midway, err := gitdeps.RebaseState(session.Worktree)
+	if err != nil {
+		return err
+	}
+	if !midway {
+		return notContinued("%s", quitStop)
+	}
+	if _, resumable, err := gitdeps.RebaseStop(session.Worktree); err != nil || !resumable {
+		return cmp.Or(err, notContinued("%s", tornStop))
+	}
+	unmerged, unstaged, untracked, err := gitdeps.Unsettled(session.Worktree)
+	if err != nil {
+		return err
+	}
+	if len(unmerged) > 0 {
+		var files []string
+		for _, file := range unmerged {
+			files = append(files, described(session.Worktree, file))
+		}
+		return notContinued("still unmerged: %s. Resolve them, `git add` or `git rm` them, %s", strings.Join(files, ", "), thenContinue)
+	}
+	if len(unstaged) > 0 {
+		return notContinued("changed but not staged: %s. `git add` what belongs to the resolution, `git restore` the rest, %s", upTo10(unstaged), thenContinue)
+	}
+	if len(untracked) > 0 {
+		return notContinued("new files that are not added, so they would be left out: %s. `git add` what belongs to the resolution, delete the rest, %s", upTo10(untracked), thenContinue)
+	}
+	marked, line, err := gitdeps.LeftoverMarker(session.Worktree, run.Onto, run.Upstream, run.Tip)
+	if err != nil {
+		return err
+	}
+	if marked != "" {
+		return notContinued("%s:%d still has a conflict marker: finish resolving it, `git add` it, %s", marked, line, thenContinue)
+	}
+	if err := gitdeps.CheckCommitter(project.Path); err != nil {
+		return notContinued("git does not know who you are: ask the human to set user.name and user.email, %s", thenContinue)
+	}
+	return nil
+}
+
 func (s *projectStore) continueSync(project Project, sessionID string) (*Sync, error) {
 	defer s.applyLocks.lock(project.ID)()
 	defer s.lockSession(project.ID, sessionID)()
 
-	refuse := func(format string, values ...any) (*Sync, error) {
-		return nil, &requestError{http.StatusConflict, "Not continued: " + fmt.Sprintf(format, values...)}
-	}
-	const again = "then run `stile sync --continue`."
 	if s.serving.Err() != nil {
-		return refuse("Stile is stopping: run the command again.")
+		return nil, notContinued("Stile is stopping: run the command again.")
 	}
 	lock, err := s.holdSync(project.ID, sessionID)
 	if err != nil {
@@ -195,48 +315,16 @@ func (s *projectStore) continueSync(project Project, sessionID string) (*Sync, e
 		if record.Untested != nil {
 			return s.updatedNow(project, session, record)
 		}
-		return refuse("no update is waiting in this session: run `stile status`.")
+		return nil, notContinued("no update is waiting in this session: run `stile status`.")
+	}
+	if err := unready(project, session, run); err != nil {
+		return nil, err
 	}
 
-	held, err := gitdeps.ExistingGitPath(session.Worktree, "index.lock")
+	stopped, _, err := gitdeps.RebaseStop(session.Worktree)
 	if err != nil {
 		return nil, err
 	}
-	if held != "" {
-		return refuse("another git command is working in the worktree: wait for it, or delete %s if none is running, %s", held, again)
-	}
-	stopped, resumable, err := gitdeps.RebaseStop(session.Worktree)
-	if err != nil {
-		return nil, err
-	}
-	if !resumable {
-		return refuse("%s", tornStop)
-	}
-	unmerged, unstaged, err := gitdeps.Unsettled(session.Worktree)
-	if err != nil {
-		return nil, err
-	}
-	if len(unmerged) > 0 {
-		var files []string
-		for _, file := range unmerged {
-			files = append(files, described(session.Worktree, file))
-		}
-		return refuse("still unmerged: %s. Resolve them, `git add` or `git rm` them, %s", strings.Join(files, ", "), again)
-	}
-	if len(unstaged) > 0 {
-		return refuse("changed but not staged: %s. `git add` what belongs to the resolution, `git restore` the rest, %s", strings.Join(unstaged, ", "), again)
-	}
-	marked, line, err := gitdeps.LeftoverMarker(session.Worktree, run.Onto, run.Upstream, run.Tip)
-	if err != nil {
-		return nil, err
-	}
-	if marked != "" {
-		return refuse("%s:%d still has a conflict marker: finish resolving it, `git add` it, %s", marked, line, again)
-	}
-	if err := gitdeps.CheckCommitter(project.Path); err != nil {
-		return refuse("git does not know who you are: ask the human to set user.name and user.email, %s", again)
-	}
-
 	head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
 	if err != nil {
 		return nil, err
@@ -259,27 +347,7 @@ func (s *projectStore) continueSync(project Project, sessionID string) (*Sync, e
 		return nil, err
 	}
 	if midway {
-		next, resumable, err := gitdeps.RebaseStop(session.Worktree)
-		if err != nil {
-			return nil, err
-		}
-		if head, err = gitdeps.ResolveCommit(session.Worktree, "HEAD"); err != nil {
-			return nil, err
-		}
-		run.Waiting = &syncStop{Head: head, Commit: next}
-		run.Blind = blind || !resumable
-		run.stoppedAt(next)
-		if err := s.writeSync(project.ID, session.ID, record); err != nil {
-			return nil, err
-		}
-		s.announceStanding(project.ID)
-		if !resumable {
-			return refuse("%s", tornStop)
-		}
-		if next != "" && next != stopped {
-			return syncingNow(project, session, run), nil
-		}
-		return refuse("git could not go on. Clear what it names, %s git said: %s", again, said)
+		return s.stoppedAgain(project, session, record, stopped, said)
 	}
 
 	run.Waiting = nil
@@ -305,20 +373,44 @@ func (s *projectStore) continueSync(project Project, sessionID string) (*Sync, e
 	return s.updatedNow(project, session, record)
 }
 
-func cancelledFiles(session Session, run *syncRun, origHead, head, snapshot string) ([]string, error) {
-	current, _, err := gitdeps.RebaseStop(session.Worktree)
+func (s *projectStore) stoppedAgain(project Project, session Session, record syncRecord, stopped, said string) (*Sync, error) {
+	run := record.Current
+	next, resumable, err := gitdeps.RebaseStop(session.Worktree)
 	if err != nil {
 		return nil, err
 	}
+	head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	onward := resumable && next != "" && next != stopped
+	run.Waiting = &syncStop{Head: head, Commit: next}
+	if resumable && !onward {
+		run.Waiting.Said = said
+	}
+	run.Blind = run.Blind || !resumable
+	run.stoppedAt(next)
+	if err := s.writeSync(project.ID, session.ID, record); err != nil {
+		return nil, err
+	}
+	s.announceStanding(project.ID)
+	switch {
+	case !resumable:
+		return nil, notContinued("%s", tornStop)
+	case onward:
+		return s.syncingNow(project, session, run), nil
+	}
+	return nil, notContinued("git could not go on. Clear what it names, %s git said: %s", thenContinue, said)
+}
+
+func cancelledFiles(session Session, run *syncRun, origHead, head, snapshot string) ([]string, error) {
 	asGitLeftIt, err := gitdeps.TreeID(session.Worktree, "AUTO_MERGE")
 	if err != nil {
 		asGitLeftIt = head
 	}
-	spans := [][2]string{{asGitLeftIt, snapshot}, {run.Waiting.Head, head}}
-	for _, commit := range run.Conflicted {
-		if commit != current {
-			spans = append(spans, [2]string{commit + "^", commit})
-		}
+	spans := [][2]string{{asGitLeftIt, snapshot}}
+	if len(run.Conflicted) > 1 || run.Blind || head != run.Waiting.Head {
+		spans = append(spans, [2]string{run.Onto, head})
 	}
 	var files []string
 	for _, span := range spans {
@@ -382,39 +474,13 @@ func (s *projectStore) cancelSync(project Project, sessionID, shown string) erro
 		return refuse("another git command is working in the worktree: wait for it, or delete %s if none is running, then cancel again.", held)
 	}
 
-	_, origHead, _, err := gitdeps.RebaseState(session.Worktree)
+	err = s.putBack(project, session, &record, lock, "cancelled", func(origHead, head, snapshot string) ([]string, error) {
+		return cancelledFiles(session, run, origHead, head, snapshot)
+	})
+	if errors.Is(err, errNotAborted) {
+		return &gitFailure{Message: "Not cancelled: git would not undo the update. Move what it names out of the worktree, then cancel again.", Output: saidIn(lock)}
+	}
 	if err != nil {
-		return err
-	}
-	head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
-	if err != nil {
-		return err
-	}
-	snapshot, _, err := gitdeps.SnapshotWorktree(session.Worktree)
-	if err != nil {
-		return refuse("Stile could not save the files first, so it left everything as it is: %v", err)
-	}
-	files, err := cancelledFiles(session, run, origHead, head, snapshot)
-	if err != nil {
-		return err
-	}
-	keptBefore := record.Kept
-	if len(files) > 0 {
-		ref := sessionRef(session.ID, fmt.Sprintf("pre-sync-%d-cancelled-%d", len(record.Done)+1, time.Now().UnixNano()))
-		if _, err := pinTree(project.Path, ref, head, snapshot, "Stile: files of a cancelled update"); err != nil {
-			return err
-		}
-		record.Kept = append(slices.Clip(record.Kept), keptFiles{Ref: ref, Files: files, Restore: restoreCommand(session.Worktree, ref, files), Cancelled: true})
-		if err := s.writeSync(project.ID, session.ID, record); err != nil {
-			return err
-		}
-	}
-	onto := run.Onto
-	if err := gitdeps.AbortRebase(session.Worktree, emptied(lock)); err != nil {
-		record.Kept = keptBefore
-		return errors.Join(s.writeSync(project.ID, session.ID, record), &gitFailure{Message: "Not cancelled: git would not undo the update. Move what it names out of the worktree, then cancel again.", Output: saidIn(lock)})
-	}
-	if err := gitdeps.UndoCheckout(session.Worktree, origHead, onto); err != nil {
 		return err
 	}
 	record.Current = nil
