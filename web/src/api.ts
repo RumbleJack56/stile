@@ -90,7 +90,7 @@ export type CommitSummary = {
   added: number;
   removed: number;
   large: boolean;
-  accepted?: boolean;
+  left?: number;
 };
 
 export type Uncommitted = {
