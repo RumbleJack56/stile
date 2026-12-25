@@ -106,6 +106,79 @@ func AddWorktree(repoRoot, worktreePath, branch, baseCommit string) error {
 	return err
 }
 
+func RestoreWorktree(repoRoot, worktreePath, branch string) error {
+	quick.run(repoRoot, "worktree", "remove", worktreePath)
+	_, err := slow.run(repoRoot, "worktree", "add", worktreePath, branch)
+	return err
+}
+
+func Branches(repoRoot string) (map[string]bool, error) {
+	output, err := quick.run(repoRoot, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")
+	if err != nil {
+		return nil, fmt.Errorf("listing the branches of %s: %w", repoRoot, err)
+	}
+	branches := map[string]bool{}
+	for _, name := range strings.Fields(output) {
+		branches[name] = true
+	}
+	return branches, nil
+}
+
+type Worktree struct {
+	Path   string
+	Branch string
+	Locked bool
+}
+
+func Worktrees(repoRoot string) ([]Worktree, error) {
+	output, err := quick.run(repoRoot, "worktree", "list", "--porcelain")
+	if err != nil {
+		return nil, fmt.Errorf("listing the worktrees of %s: %w", repoRoot, err)
+	}
+	worktrees := []Worktree{}
+	for _, line := range strings.Split(output, "\n") {
+		key, value, _ := strings.Cut(line, " ")
+		switch key {
+		case "worktree":
+			worktrees = append(worktrees, Worktree{Path: value})
+		case "branch":
+			worktrees[len(worktrees)-1].Branch = strings.TrimPrefix(value, "refs/heads/")
+		case "locked":
+			worktrees[len(worktrees)-1].Locked = true
+		}
+	}
+	return worktrees, nil
+}
+
+func WorktreeHead(repoRoot, name, branch string) (tip string, detached bool) {
+	common, err := CommonDir(repoRoot)
+	if err != nil {
+		return "", false
+	}
+	admin := filepath.Join(common, "worktrees", name)
+	head, err := os.ReadFile(filepath.Join(admin, "HEAD"))
+	if err != nil {
+		return "", false
+	}
+	ref := strings.TrimSpace(string(head))
+	if !strings.HasPrefix(ref, "ref: ") {
+		return "", true
+	}
+	if ref != "ref: refs/heads/"+branch {
+		return "", false
+	}
+	log, err := os.ReadFile(filepath.Join(admin, "logs", "HEAD"))
+	if err != nil {
+		return "", false
+	}
+	lines := strings.Split(strings.TrimSpace(string(log)), "\n")
+	fields := strings.Fields(lines[len(lines)-1])
+	if len(fields) < 2 {
+		return "", false
+	}
+	return fields[1], false
+}
+
 func HasUncommittedChanges(repoRoot, path string) (bool, error) {
 	output, err := quick.run(repoRoot, "status", "--porcelain", "--", path)
 	if err != nil {

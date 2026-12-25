@@ -51,7 +51,7 @@ func (w *workspace) session() (daemon.SessionListItem, bool, error) {
 	here := resolvedPath(w.repoRoot)
 	for _, session := range sessions {
 		if resolvedPath(session.Worktree) == here {
-			return session, true, nil
+			return session, true, session.Refusal()
 		}
 	}
 	return daemon.SessionListItem{}, false, nil

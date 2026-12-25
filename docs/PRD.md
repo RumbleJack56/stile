@@ -293,7 +293,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
 | Part | Responsibility | State it holds | When it fails |
 |---|---|---|---|
 | Daemon | Serves the page and the API | Locks and open streams only | A restart loses nothing saved. A crash during Apply can leave it half done (**v1**, E2) |
-| Session files | Titles, explanations, reviews, accepts | JSON files (7.1) | A corrupt file gives an error or hides the session (**v1**, G1) |
+| Session files | Titles, explanations, reviews, accepts | JSON files (7.1) | The session stays listed and says what is wrong, with Repair or Remove |
 | Git layer | Worktrees, diffs, pins, Apply | Repo objects and refs | git's message is passed on. There is no time limit yet (**v1**, C1) |
 | CLI | Calls the daemon over HTTP | None | No daemon: it starts one. A daemon of another build: exit 1, and it says to run `stile open` |
 | Agent and skill | All reasoning | The agent's own chat | Its state becomes stopped within seconds; if its process is unknown, the page shows it as quiet (**v1**, D3 and D4) |
@@ -317,6 +317,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
     activity.json               working or idle, note, times, the agents at work
     applied.json                branch, its commit before, the new commits
   worktrees/<session>/          the git worktree
+  removed/<session>/            a damaged session's files after Remove
 ~/.local/state/stile/
   daemon.json, daemon.log       pid and port; log
 <repo>

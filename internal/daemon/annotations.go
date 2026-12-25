@@ -133,7 +133,7 @@ func (s *projectStore) commitHunks(project Project, session Session, commitID st
 	if err != nil {
 		return nil, nil, err
 	}
-	accepted, err := s.readAccepted(project.ID, session.ID)
+	accepted, _, err := s.readAccepted(project.ID, session.ID)
 	if err != nil {
 		return nil, nil, err
 	}

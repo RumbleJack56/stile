@@ -156,7 +156,7 @@ func (s *projectStore) summarize(project Project) projectSummary {
 		log.Printf("listing the sessions of project %q: %v", project.ID, err)
 	}
 	summary.Sessions = len(sessions)
-	items := s.listItems(project.ID, sessions)
+	items := s.listItems(project, sessions)
 	for _, item := range items {
 		if item.Activity.State == StateWorking {
 			summary.Working += max(1, len(item.Activity.Agents))
@@ -168,7 +168,9 @@ func (s *projectStore) summarize(project Project) projectSummary {
 	slices.SortStableFunc(items, func(a, b SessionListItem) int {
 		return b.LastActive.Compare(a.LastActive)
 	})
-	summary.Recent = items[:min(len(items), recentSessionsShown)]
+	shown := min(len(items), recentSessionsShown)
+	damaged := slices.DeleteFunc(slices.Clone(items[shown:]), func(item SessionListItem) bool { return item.Damaged == "" })
+	summary.Recent = append(items[:shown], damaged...)
 	return summary
 }
 

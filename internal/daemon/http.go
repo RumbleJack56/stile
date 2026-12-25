@@ -7,6 +7,8 @@ import (
 	"mime"
 	"net/http"
 	"net/url"
+
+	"stile/internal/gitdeps"
 )
 
 const maxJSONBody = 64 << 10
@@ -71,5 +73,13 @@ func (s *projectStore) sessionRequest(w http.ResponseWriter, req *http.Request) 
 		return Project{}, Session{}, false
 	}
 	session, ok := s.sessionFor(w, req, project)
-	return project, session, ok
+	if !ok {
+		return Project{}, Session{}, false
+	}
+	branches, _ := gitdeps.Branches(project.Path)
+	if err := s.inspect(project, session, branches).Refusal(); err != nil {
+		writeFailure(w, err, "use the session")
+		return Project{}, Session{}, false
+	}
+	return project, session, true
 }

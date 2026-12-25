@@ -117,6 +117,10 @@
   -webkit-line-clamp: 2;
 }
 
+.tile-damage {
+  color: var(--warn-text);
+}
+
 .tile-foot {
   display: flex;
   align-items: center;

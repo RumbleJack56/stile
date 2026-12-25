@@ -73,24 +73,27 @@ type sessionDetail struct {
 	Draft        Draft               `json:"draft"`
 	Reviews      []Review            `json:"reviews"`
 	Activity     Activity            `json:"activity"`
+	Damage
 }
 
 type SessionListItem struct {
 	Session
 	Activity   Activity  `json:"activity"`
-	LastActive time.Time `json:"last_active"`
+	LastActive time.Time `json:"last_active,omitzero"`
+	Damage
 }
 
-func (s *projectStore) listItems(projectID string, sessions []Session) []SessionListItem {
+func (s *projectStore) listItems(project Project, sessions []Session) []SessionListItem {
 	activities := make([]Activity, len(sessions))
 	for index, session := range sessions {
-		activities[index] = s.readActivity(projectID, session.ID)
+		activities[index] = s.readActivity(project.ID, session.ID)
 	}
 	activities, _ = currentActivities(activities...)
+	branches, _ := gitdeps.Branches(project.Path)
 	items := make([]SessionListItem, len(sessions))
 	for index, session := range sessions {
 		activity := activities[index]
-		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt}
+		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt, Damage: s.inspect(project, session, branches)}
 		for _, moment := range []time.Time{activity.Since, activity.LastSeen} {
 			if moment.After(item.LastActive) {
 				item.LastActive = moment
@@ -124,6 +127,15 @@ func (s *projectStore) sessionDir(projectID, sessionID string) (string, error) {
 	return filepath.Join(projectDir, "sessions", sessionID), nil
 }
 
+type unreadableFile struct {
+	path  string
+	cause error
+}
+
+func (u *unreadableFile) Error() string {
+	return fmt.Sprintf("cannot read %s: %v", u.path, u.cause)
+}
+
 func writeJSONFile(path string, value any) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -133,10 +145,22 @@ func writeJSONFile(path string, value any) error {
 		return err
 	}
 	temporary := path + ".tmp"
-	if err := os.WriteFile(temporary, data, 0o600); err != nil {
+	file, err := os.OpenFile(temporary, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	if err != nil {
 		return err
 	}
-	return os.Rename(temporary, path)
+	_, err = file.Write(data)
+	if err := errors.Join(err, file.Sync(), file.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(temporary, path); err != nil {
+		return err
+	}
+	folder, err := os.Open(filepath.Dir(path))
+	if err != nil {
+		return err
+	}
+	return errors.Join(folder.Sync(), folder.Close())
 }
 
 func readJSONFile(path string, into any) (bool, error) {
@@ -145,10 +169,10 @@ func readJSONFile(path string, into any) (bool, error) {
 		return false, nil
 	}
 	if err != nil {
-		return false, err
+		return false, &unreadableFile{path, err}
 	}
 	if err := json.Unmarshal(data, into); err != nil {
-		return true, fmt.Errorf("%s is corrupt: %w", path, err)
+		return true, &unreadableFile{path, err}
 	}
 	return true, nil
 }
@@ -178,6 +202,18 @@ func (s *projectStore) getSession(projectID, sessionID string) (Session, error) 
 	return session, nil
 }
 
+func (s *projectStore) findSession(projectID, sessionID string) (Session, error) {
+	session, err := s.getSession(projectID, sessionID)
+	if err == nil || errors.Is(err, fs.ErrNotExist) || errors.Is(err, errInvalidSessionID) {
+		return session, err
+	}
+	return Session{ID: sessionID, Title: sessionID, Worktree: s.worktreePath(projectID, sessionID)}, nil
+}
+
+func (s *projectStore) worktreePath(projectID, sessionID string) string {
+	return filepath.Join(s.dir, projectID, "worktrees", sessionID)
+}
+
 func (s *projectStore) listSessions(projectID string) ([]Session, error) {
 	projectDir, err := s.projectDir(projectID)
 	if err != nil {
@@ -196,7 +232,7 @@ func (s *projectStore) listSessions(projectID string) ([]Session, error) {
 		if !entry.IsDir() {
 			continue
 		}
-		session, err := s.getSession(projectID, entry.Name())
+		session, err := s.findSession(projectID, entry.Name())
 		if err != nil {
 			log.Printf("skipping session %q of project %q: %v", entry.Name(), projectID, err)
 			continue
@@ -210,10 +246,6 @@ func (s *projectStore) listSessions(projectID string) ([]Session, error) {
 }
 
 func (s *projectStore) createSession(project Project, title string) (Session, error) {
-	projectDir, err := s.projectDir(project.ID)
-	if err != nil {
-		return Session{}, err
-	}
 	baseCommit, err := gitdeps.HeadCommit(project.Path)
 	if err != nil {
 		return Session{}, err
@@ -229,19 +261,19 @@ func (s *projectStore) createSession(project Project, title string) (Session, er
 		Title:      title,
 		Branch:     "stile/" + id,
 		BaseCommit: baseCommit,
-		Worktree:   filepath.Join(projectDir, "worktrees", id),
+		Worktree:   s.worktreePath(project.ID, id),
 		CreatedAt:  time.Now().UTC(),
 	}
 
-	if err := s.saveSession(project.ID, session); err != nil {
-		return Session{}, err
-	}
 	if err := gitdeps.AddWorktree(project.Path, session.Worktree, session.Branch, baseCommit); err != nil {
-		sessionDir, _ := s.sessionDir(project.ID, id)
-		os.RemoveAll(sessionDir)
 		return Session{}, err
 	}
-	return session, nil
+	dir, _ := s.sessionDir(project.ID, id)
+	staged := filepath.Join(filepath.Dir(dir), ".new-"+id)
+	if err := writeJSONFile(filepath.Join(staged, sessionFileName), session); err != nil {
+		return Session{}, err
+	}
+	return session, os.Rename(staged, dir)
 }
 
 func (s *projectStore) moveBase(project Project, sessionID, ref string) (Session, error) {
@@ -323,6 +355,13 @@ func (s *projectStore) viewHunks(project Project, session Session, selection str
 func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
 	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, FileChanges: []ledger.FileChange{}, Activity: s.readActivity(project.ID, session.ID).current()}
 
+	branches, _ := gitdeps.Branches(project.Path)
+	detail.Damage = s.inspect(project, session, branches)
+	if detail.Refusal() != nil {
+		detail.Draft, detail.Reviews = Draft{Comments: []Comment{}}, []Review{}
+		return detail, nil
+	}
+
 	var err error
 	if detail.Draft, detail.Reviews, err = s.readReviewState(project.ID, session.ID); err != nil {
 		return sessionDetail{}, err
@@ -388,7 +427,7 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 
 func (s *projectStore) sessionFor(w http.ResponseWriter, req *http.Request, project Project) (Session, bool) {
 	sessionID := req.PathValue("session")
-	session, err := s.getSession(project.ID, sessionID)
+	session, err := s.findSession(project.ID, sessionID)
 	switch {
 	case err == nil:
 		if command := req.Header.Get(agentHeader); command != "" {
@@ -406,7 +445,11 @@ func (s *projectStore) sessionFor(w http.ResponseWriter, req *http.Request, proj
 }
 
 func (s *projectStore) handleSession(w http.ResponseWriter, req *http.Request) {
-	project, session, ok := s.sessionRequest(w, req)
+	project, ok := s.projectFor(w, req)
+	if !ok {
+		return
+	}
+	session, ok := s.sessionFor(w, req, project)
 	if !ok {
 		return
 	}
@@ -460,7 +503,7 @@ func (s *projectStore) handleListSessions(w http.ResponseWriter, req *http.Reque
 		http.Error(w, "cannot list the sessions", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, s.listItems(project.ID, sessions))
+	writeJSON(w, s.listItems(project, sessions))
 }
 
 func (s *projectStore) handleSetBase(w http.ResponseWriter, req *http.Request) {

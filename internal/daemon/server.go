@@ -95,6 +95,8 @@ func Serve() error {
 	mux.HandleFunc("POST /api/projects/{id}/sessions", projects.handleCreateSession)
 	mux.HandleFunc("GET /api/projects/{id}/sessions", projects.handleListSessions)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}", projects.handleSession)
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/repair", projects.announcing(projects.onDamaged(projects.repair, "repair the session")))
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/remove", projects.announcing(projects.onDamaged(projects.remove, "remove the session")))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/base", projects.announcing(projects.handleSetBase))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/activity", projects.handleActivity)
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/brief", projects.announcing(projects.handleBrief))
