@@ -3,17 +3,6 @@ import { Session } from "./api";
 import { CopyButton } from "./CopyButton";
 import { Icon } from "./Icons";
 import { Popover } from "./Popover";
-import { agentKey, usePref } from "./prefs";
-import { Segmented } from "./Segmented";
-
-const agents = [
-  { id: "claude", command: "claude" },
-  { id: "agy", command: "agy" },
-  { id: "pi", command: "pi" },
-  { id: "omp", command: "omp" },
-] as const;
-
-type AgentId = (typeof agents)[number]["id"];
 
 const chatIdPattern = /^[A-Za-z0-9][\w-]*$/;
 
@@ -21,38 +10,26 @@ function quoted(path: string): string {
   return `'${path.replaceAll("'", "'\\''")}'`;
 }
 
-export function startCommand(worktree: string, agent: AgentId): string {
-  const command = agents.find((entry) => entry.id === agent)?.command ?? agent;
-  return `cd ${quoted(worktree)} && ${command}`;
+function startCommand(worktree: string): string {
+  return `cd ${quoted(worktree)} && claude`;
 }
 
 function freshCommand(worktree: string): string {
-  return `${startCommand(worktree, "claude")} "Using Stile, continue the work in this session."`;
+  return `${startCommand(worktree)} "Using Stile, continue the work in this session."`;
 }
 
 export function useStartCommand(projectId: string, session: Session | null): string {
-  const [agent] = usePref<AgentId>(agentKey, "claude");
   const activity = useActivity(projectId, session?.id ?? "", session?.activity ?? { state: "idle" });
   const worktree = session?.worktree ?? "";
-  return activity.state === "stopped" ? freshCommand(worktree) : startCommand(worktree, agent);
+  return activity.state === "stopped" ? freshCommand(worktree) : startCommand(worktree);
 }
 
-function Command({ text }: { text: string }) {
+function Command({ text, primary }: { text: string; primary?: boolean }) {
   return (
     <div className="command">
       <Icon name="terminal" size={16} />
       <code className="command-text">{text}</code>
-      <CopyButton text={text} label="Copy" />
-    </div>
-  );
-}
-
-function StartCommand({ worktree }: { worktree: string }) {
-  const [agent, setAgent] = usePref<AgentId>(agentKey, "claude");
-  return (
-    <div className="start-body">
-      <Segmented name="agent" legend="Agent to start" value={agent} onChange={setAgent} options={agents.map((entry) => ({ value: entry.id, label: entry.id }))} />
-      <Command text={startCommand(worktree, agent)} />
+      <CopyButton text={text} label="Copy" primary={primary} />
     </div>
   );
 }
@@ -61,8 +38,8 @@ export function GetStarted({ worktree }: { worktree: string }) {
   return (
     <div className="get-started">
       <h2>Start an agent in this session</h2>
-      <p className="muted">It works in its own worktree and branch. Its commits show up here as it makes them.</p>
-      <StartCommand worktree={worktree} />
+      <p className="muted">Run this in a terminal, then tell the agent the task. Nothing reaches your branch until you press Apply.</p>
+      <Command text={startCommand(worktree)} primary />
     </div>
   );
 }
@@ -81,7 +58,7 @@ function ContinueCommands({ worktree, chat }: { worktree: string; chat?: string 
           <figcaption>
             <strong>Continue the same chat.</strong> It remembers everything, but reads the whole chat again, which can cost more.
           </figcaption>
-          <Command text={`${startCommand(worktree, "claude")} --resume ${quoted(chat)}`} />
+          <Command text={`${startCommand(worktree)} --resume ${quoted(chat)}`} />
         </figure>
       )}
     </>
@@ -98,7 +75,7 @@ export function StartAgentButton({ projectId, session }: { projectId: string; se
       ) : (
         <>
           <p className="pop-title">Start an agent</p>
-          <StartCommand worktree={session.worktree} />
+          <Command text={startCommand(session.worktree)} />
         </>
       )}
     </Popover>

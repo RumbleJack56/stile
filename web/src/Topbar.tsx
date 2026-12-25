@@ -45,14 +45,10 @@ export function Topbar({ project }: { project?: Project }) {
           <span className="sr-only">{panelShown ? "Hide the review panel" : "Show the review panel"}</span>
         </button>
       )}
-      <button type="button" className="search-trigger" onClick={showPalette} aria-keyshortcuts="Control+K Meta+K">
+      <button type="button" className="search-trigger" onClick={showPalette} title="Search" aria-keyshortcuts="Control+K Meta+K">
         <Icon name="search" size={16} />
-        <span className="search-label">Search</span>
-        <span className="search-keys" aria-hidden="true">
-          <kbd>{modifier}</kbd>
-          <kbd>K</kbd>
-        </span>
-        <span className="sr-only">, {modifier} K</span>
+        <span className="sr-only">Search</span>
+        <kbd>{modifier} K</kbd>
       </button>
     </header>
   );

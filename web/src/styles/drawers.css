@@ -54,14 +54,7 @@
 }
 
 @media (max-width: 47.99rem) {
-  .topbar .search-trigger {
-    inline-size: auto;
-    margin-inline-start: auto;
-    padding-inline-end: 0.85rem;
-  }
-
-  .search-label,
-  .search-keys {
+  .search-trigger kbd {
     display: none;
   }
 

@@ -236,17 +236,6 @@ dialog.palette[open] {
   text-align: center;
 }
 
-.palette-foot {
-  display: flex;
-  flex: none;
-  gap: 1rem;
-  margin: 0;
-  padding: 0.5rem 1rem;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  border-block-start: 1px solid var(--line);
-}
-
 .toast {
   position: fixed;
   inset-block-end: 1.25rem;

@@ -43,7 +43,7 @@ export function NewSession({ project }: { project: Project }) {
     <Page narrow>
       <section className="new">
         <PageHeading>Name this session</PageHeading>
-        <p className="muted lead">A label to find it later. Stile gives the session its own branch and worktree, so your checkout stays untouched. You tell the agent what to do in its own terminal.</p>
+        <p className="muted lead">A label to find it later. The session gets its own branch and worktree from your last commit. Uncommitted changes are not included.</p>
         <form className="pill-form" onSubmit={submit}>
           <label className="sr-only" htmlFor={fieldId}>
             Session title
@@ -61,7 +61,6 @@ export function NewSession({ project }: { project: Project }) {
             <span>{creating ? "Creating" : "Create session"}</span>
           </button>
         </form>
-        <p className="muted hint">It starts from the last commit of your main checkout. Uncommitted changes are not included.</p>
         {outcome.status === "failed" && (
           <p className="alert" role="alert">
             {outcome.message}

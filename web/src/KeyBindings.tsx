@@ -96,7 +96,7 @@ function Row({ id }: { id: ActionId }) {
             <span className="muted key-fixed">Fixed</span>
           ) : (
             <>
-              <button type="button" className="secondary" onClick={() => setCapturing(true)} aria-label={`Change the key for ${label.replace(/ \(.*\)$/, "")}`}>
+              <button type="button" className="secondary key-change" onClick={() => setCapturing(true)} aria-label={`Change the key for ${label.replace(/ \(.*\)$/, "")}`}>
                 Change
               </button>
               {changed && (

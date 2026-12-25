@@ -39,19 +39,6 @@
   overflow-wrap: anywhere;
 }
 
-.pop-warn {
-  margin: 0.75rem 0 0;
-  color: var(--warn-text);
-  font-size: var(--text-sm);
-}
-
-.pop-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-block-start: 1rem;
-}
-
 .button.small {
   min-block-size: 2.25rem;
   padding: 0.35rem 0.8rem;

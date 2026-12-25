@@ -143,17 +143,6 @@ export function Palette() {
           </p>
         )}
       </div>
-      <p className="palette-foot" aria-hidden="true">
-        <span>
-          <kbd>↑</kbd> <kbd>↓</kbd> move
-        </span>
-        <span>
-          <kbd>Enter</kbd> open
-        </span>
-        <span>
-          <kbd>Esc</kbd> close
-        </span>
-      </p>
     </dialog>
   );
 }
