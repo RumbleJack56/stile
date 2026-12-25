@@ -1,6 +1,7 @@
 Reports which stile project this directory belongs to and whether it is a
-session worktree. Read-only: it changes nothing and starts nothing, so run it
-at the start of every turn. It works from any subdirectory.
+session worktree. Read-only, so run it at the start of every turn. It works from
+any subdirectory. Like every agent command it starts the daemon when none is
+running, and never opens a browser.
 
 flags:
   --json   print JSON instead of text
@@ -15,8 +16,9 @@ output, text:
   base:     <base commit sha>
   worktree: <session worktree path>
   brief:    <the brief>           (or: none yet, and how to write one)
-  agent:    idle                  (or: working or stopped, last heard <time>)
+  agent:    idle | working | stopped, last heard <time>
   warning:  another agent is live ...            (only when there is one)
+  unfinished: work was left here (run stile handover)      (only when it was)
   reviews:  pending: 1, 2 (run stile review)     (only when a review is waiting)
 
 output, --json:
@@ -24,13 +26,17 @@ output, --json:
   "reviews_pending":[]}
   {"project":{...},"session":{"id","title","branch","base_commit","worktree",
   "created_at","brief"},"activity":{"state",...},
-  "warning":"another agent is live ...","reviews_pending":[1,2]}
+  "warning":"another agent is live ...","unfinished":true,
+  "reviews_pending":[1,2]}
   "session" is null in the human's own checkout and an object inside a session
   worktree. That is how you tell which one you are in. "created_at" is an
   RFC 3339 UTC time and is absent for a session made before it was recorded.
   "brief" is absent until one is written with `stile brief`.
   "activity" and "warning" are the ones `stile help work` describes. "activity"
   is absent outside a session, "warning" unless another agent is live here.
+  "unfinished" is there when no agent is at work here, and another agent stopped
+  before `stile work done`, or a tracked file has uncommitted edits, or a git
+  operation is half done. Run `stile handover` and finish that first.
   "reviews_pending" lists the numbers of the human's submitted reviews you have
   not closed. When it is not empty, run `stile review` and address them before
   any other work. It is always an array, empty outside a session.
@@ -43,8 +49,9 @@ exit codes: 0 ok, 1 failure, 2 wrong usage (unknown flag or extra argument).
 On failure stdout is empty and stderr has one line; tell the human and stop:
   not inside a git repo ...                 you started outside the project
   this repo has no stile project yet ...    the human must run `stile open`
-  the stile daemon is not running ...       the human must run `stile open`
   this project is not registered ...        the human must run `stile open`
+  the old stile daemon is still ...         run the command again in a minute
+  daemon did not start within 3s ...        the message names the log file
   started by a different build of stile ... the human must run `stile open`
                                             with this same stile, which
                                             restarts the daemon

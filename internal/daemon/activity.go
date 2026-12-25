@@ -15,7 +15,7 @@ const (
 	activityFileName  = "activity.json"
 	agentHeader       = "X-Stile-Agent"
 	heartbeatInterval = 5 * time.Second
-	maxActivityNote   = 200
+	maxActivityNote   = 500
 	StateIdle         = "idle"
 	StateStopped      = "stopped"
 	StateWorking      = "working"
@@ -40,6 +40,10 @@ func (a Activity) OthersWorking(agent Agent) []Agent {
 		return nil
 	}
 	return agent.others(a.Agents)
+}
+
+func (a Activity) LeftByAnother(agent Agent) bool {
+	return a.State == StateStopped && len(agent.others(a.Agents)) > 0
 }
 
 func (a Activity) agentSummary() string {

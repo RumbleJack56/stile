@@ -7,7 +7,9 @@ that process ends before `work done`, the state is "stopped".
 
 how to use it:
   - First thing in every turn, run `stile work start`. A short --note says what
-    you are about to do ("Addressing review 1", "Adding the rate limiter").
+    you are about to do ("Addressing review 1"), or holds your plan in short.
+  - After every commit, run it again with --note "now: ...; next: ...". If you
+    die, `stile handover` shows that note to the agent that replaces you.
   - Last thing in every turn, after your final commit, `stile hunks` and
     `stile annotate`, run `stile work done`.
   - Every other stile command you run while working counts as a sign of life. If
@@ -21,11 +23,12 @@ stile work start [--note <text>] [--json]
   Marks the session as working.
 
   flags:
-    --note <text>   what you are doing, at most 200 characters (optional)
+    --note <text>   what you are doing, at most 500 characters (optional)
     --json          print the state as JSON
 
 stile work done [--json]
   Marks the session as idle: you have stopped and the human can read the result.
+  It clears the note.
   If another agent has not finished here, the session keeps that agent's state.
 
   flags:
@@ -35,11 +38,12 @@ stile work done [--json]
     state:   working | idle | stopped
     note:    <the note>                  (only when one was given)
     warning: another agent is live ...   (only from `work start`)
+    stopped: the agent before you left this note: ...     (only from `work start`)
 
   output, --json:
     {"state":"working"|"idle"|"stopped","note":"...","since":"<time>",
     "last_seen":"<time>","agents":[{"pid","started","chat","since","note"}],
-    "warning":"another agent is live ..."}
+    "warning":"another agent is live ...","stopped_note":"..."}
     "since" is when the state last changed, "last_seen" when an agent was last
     heard. "agents" lists who is working, or who stopped. It is absent when idle
     or when the agent's process could not be found.
@@ -52,7 +56,7 @@ examples:
   state:   idle
 
 errors (exit 1, nothing changes):
-  invalid note: at most 200 characters
+  invalid note: at most 500 characters
   it also fails with the errors listed under `stile help status`.
   Tell the human what it said and stop.
 

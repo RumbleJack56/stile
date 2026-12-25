@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"syscall"
@@ -19,27 +20,31 @@ import (
 )
 
 const (
-	startTimeout   = 3 * time.Second
-	stopTimeout    = shutdownTimeout + 10*time.Second
-	pollInterval   = 50 * time.Millisecond
-	requestTimeout = time.Second
-	replyTimeout   = gitdeps.SlowLimit + 30*time.Second
-	maxReplyBody   = 4 << 20
+	startTimeout    = 3 * time.Second
+	stopTimeout     = shutdownTimeout + 10*time.Second
+	pollInterval    = 50 * time.Millisecond
+	requestTimeout  = time.Second
+	replaceAttempts = 10
+	replyTimeout    = gitdeps.SlowLimit + 30*time.Second
+	maxReplyBody    = 4 << 20
 )
 
 var (
-	ErrNotRunning      = errors.New("daemon is not running")
 	ErrProjectNotFound = errors.New("project is not registered with the daemon")
 	ErrDifferentBuild  = errors.New("the stile daemon was started by a different build of stile than this one: ask the human to run `stile open` with this same stile, which restarts the daemon")
 )
 
-func Find() (Info, error) {
+var sharedGitVariables = []string{"GIT_CONFIG_GLOBAL", "GIT_CONFIG_SYSTEM", "GIT_SSH", "GIT_SSH_COMMAND", "GIT_AUTHOR_NAME", "GIT_AUTHOR_EMAIL", "GIT_COMMITTER_NAME", "GIT_COMMITTER_EMAIL"}
+
+func FindOrStart() (Info, error) {
 	s, err := newState()
 	if err != nil {
 		return Info{}, err
 	}
 	if !s.running() {
-		return Info{}, ErrNotRunning
+		if _, err := s.startUnless(s.running, startTimeout); err != nil {
+			return Info{}, err
+		}
 	}
 	if s.version != Version() {
 		return Info{}, ErrDifferentBuild
@@ -52,31 +57,26 @@ func EnsureRunning() (info Info, started bool, err error) {
 	if err != nil {
 		return Info{}, false, err
 	}
-	running := s.running()
-	if running && s.version == Version() {
-		return s.info, false, nil
-	}
-	if running {
-		if err := s.stop(); err != nil {
+	for range replaceAttempts {
+		if s.current() {
+			return s.info, started, nil
+		}
+		replaced := 0
+		if s.running() {
+			replaced = s.info.PID
+			if err := s.stop(); err != nil {
+				return Info{}, false, err
+			}
+			fmt.Fprintln(os.Stderr, "waiting for the old stile daemon to finish its work")
+		}
+		if started, err = s.startUnless(func() bool { return s.running() && s.info.PID != replaced }, stopTimeout); err != nil {
 			return Info{}, false, err
 		}
 	}
-	if !s.gone() {
-		fmt.Fprintln(os.Stderr, "waiting for the old stile daemon to finish its work")
-		if !waitUntil(stopTimeout, func() bool { return s.gone() || s.current() }) {
-			return Info{}, false, fmt.Errorf("the old daemon (pid %d) is still finishing work after %s: run the command again when it has exited, or stop it yourself", s.info.PID, stopTimeout)
-		}
-		if s.current() {
-			return s.info, false, nil
-		}
+	if !s.current() {
+		return Info{}, false, errors.New("another build of stile keeps starting its own daemon: stop the agents that use it, then run the command again")
 	}
-	if err := s.spawn(); err != nil {
-		return Info{}, false, err
-	}
-	if !waitUntil(startTimeout, s.running) {
-		return Info{}, false, fmt.Errorf("daemon did not start within %s (see %s)", startTimeout, s.logPath)
-	}
-	return s.info, true, nil
+	return s.info, started, nil
 }
 
 func waitUntil(limit time.Duration, done func() bool) bool {
@@ -196,6 +196,12 @@ func (i Info) Hunks(projectID, sessionID, ref string) (HunkReport, error) {
 	return report, err
 }
 
+func (i Info) Handover(projectID, sessionID string) (Handover, error) {
+	var handover Handover
+	err := i.sessionCall(http.MethodGet, projectID, sessionID, "/handover", nil, &handover)
+	return handover, err
+}
+
 func (i Info) Annotate(projectID, sessionID, ref string, annotations []AnnotationInput) (HunkReport, error) {
 	var report HunkReport
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/annotations", annotateRequest{Commit: ref, Annotations: annotations}, &report)
@@ -286,6 +292,27 @@ func (s *state) gone() bool {
 	return !errors.Is(err, syscall.EWOULDBLOCK)
 }
 
+func (s *state) startUnless(ready func() bool, limit time.Duration) (started bool, err error) {
+	if !waitUntil(limit, func() bool { return s.gone() || ready() }) {
+		return false, errors.New("the old stile daemon is still finishing its work: run the command again in a minute")
+	}
+	if ready() {
+		return false, nil
+	}
+	if err := s.spawn(); err != nil {
+		return false, err
+	}
+	if !waitUntil(startTimeout, s.running) {
+		return false, fmt.Errorf("daemon did not start within %s (see %s)", startTimeout, s.logPath)
+	}
+	return true, nil
+}
+
+func belongsToCaller(variable string) bool {
+	name, _, _ := strings.Cut(variable, "=")
+	return name == "TMPDIR" || strings.HasPrefix(name, "GIT_") && !slices.Contains(sharedGitVariables, name)
+}
+
 func (s *state) spawn() error {
 	executable, err := os.Executable()
 	if err != nil {
@@ -301,6 +328,8 @@ func (s *state) spawn() error {
 	defer logFile.Close()
 
 	cmd := exec.Command(executable, "serve")
+	cmd.Dir = s.dir
+	cmd.Env = slices.DeleteFunc(os.Environ(), belongsToCaller)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}

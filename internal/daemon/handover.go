@@ -1,0 +1,117 @@
+package daemon
+
+import (
+	"net/http"
+	"slices"
+
+	"stile/internal/gitdeps"
+)
+
+type HandoverCommit struct {
+	gitdeps.Commit
+	Unexplained []HunkInfo `json:"unexplained,omitempty"`
+}
+
+type PendingReview struct {
+	Number     int `json:"number"`
+	Unanswered int `json:"unanswered"`
+}
+
+type Handover struct {
+	Session     Session          `json:"session"`
+	Activity    Activity         `json:"activity"`
+	Commits     []HandoverCommit `json:"commits,omitempty"`
+	Reviews     []PendingReview  `json:"reviews,omitempty"`
+	Uncommitted []string         `json:"uncommitted,omitempty"`
+	IndexLock   string           `json:"index_lock,omitempty"`
+	Operation   string           `json:"operation,omitempty"`
+	DoFirst     []string         `json:"do_first,omitempty"`
+}
+
+func (s *projectStore) handover(project Project, session Session) (Handover, error) {
+	report := Handover{Session: session, Activity: s.readActivity(project.ID, session.ID).current()}
+
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	if err != nil {
+		return Handover{}, err
+	}
+	for _, branchCommit := range slices.Backward(commits) {
+		commit, err := gitdeps.ReadCommit(project.Path, branchCommit.ID)
+		if err != nil {
+			return Handover{}, err
+		}
+		hunks, err := s.hunkReport(project, session, branchCommit, nil)
+		if err != nil {
+			return Handover{}, err
+		}
+		unexplained := slices.DeleteFunc(hunks.Hunks, func(hunk HunkInfo) bool { return hunk.Why != "" })
+		report.Commits = append(report.Commits, HandoverCommit{Commit: commit, Unexplained: unexplained})
+	}
+
+	reviews, err := s.readReviews(project.ID, session.ID)
+	if err != nil {
+		return Handover{}, err
+	}
+	for _, review := range reviews {
+		if review.Done != nil {
+			continue
+		}
+		open := PendingReview{Number: review.Number}
+		for _, comment := range review.Comments {
+			if comment.Reply == nil {
+				open.Unanswered++
+			}
+		}
+		report.Reviews = append(report.Reviews, open)
+	}
+
+	if report.Uncommitted, err = gitdeps.UncommittedFiles(session.Worktree); err != nil {
+		return Handover{}, err
+	}
+	if report.IndexLock, err = gitdeps.ExistingGitPath(session.Worktree, "index.lock"); err != nil {
+		return Handover{}, err
+	}
+	if report.Operation, err = gitdeps.OperationOrBisect(session.Worktree); err != nil {
+		return Handover{}, err
+	}
+	report.DoFirst = report.whatToDoFirst()
+	return report, nil
+}
+
+func (h Handover) whatToDoFirst() []string {
+	var todo []string
+	if h.IndexLock != "" {
+		todo = append(todo, "Check that no git process runs in this worktree, then remove the lock file.")
+	}
+	if h.Operation != "" && len(h.Uncommitted) > 0 {
+		todo = append(todo, "Copy the uncommitted changes to a folder outside this worktree (`git diff HEAD` and the new files): the next step discards them.")
+	}
+	if h.Operation != "" {
+		todo = append(todo, "Abort the half-done git operation: `git status` names the command. Then put back what belongs to the task and commit it.")
+	} else if len(h.Uncommitted) > 0 {
+		todo = append(todo, "Read the uncommitted changes (`git diff HEAD` and the new files): finish and commit what belongs to the task, ask the human about the rest.")
+	}
+	if slices.ContainsFunc(h.Commits, func(commit HandoverCommit) bool { return len(commit.Unexplained) > 0 }) {
+		todo = append(todo, "Explain every hunk without a why: read its commit with `git show`, then run `stile annotate` with that commit as `--commit`.")
+	}
+	if len(h.Reviews) > 0 {
+		todo = append(todo, "Address the human's review: run `stile review`.")
+	}
+	if len(todo) > 0 {
+		todo = append(todo, "Then continue with what is left of the task.")
+	}
+	return todo
+}
+
+func (s *projectStore) handleHandover(w http.ResponseWriter, req *http.Request) {
+	project, session, ok := s.sessionRequest(w, req)
+	if !ok {
+		return
+	}
+	report, err := s.handover(project, session)
+	if err != nil {
+		writeFailure(w, err, "read what was left in the session")
+		return
+	}
+	writeJSON(w, report)
+}
