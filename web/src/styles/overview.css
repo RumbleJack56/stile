@@ -204,6 +204,7 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.15rem 0.75rem;
+  overflow-wrap: anywhere;
 }
 
 .overview-uncommitted {
