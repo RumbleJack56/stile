@@ -1,16 +1,27 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { RefObject } from "react";
+import { Fragment, RefObject } from "react";
 import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce } from "./Announcer";
+import { Icon } from "./Icons";
 import { useShortcuts } from "./keys";
 import { useBindings } from "./keymap";
 import { usePaletteItems } from "./palette";
 import { commitIn } from "./steps";
+import { commitsSince } from "./subtasks";
 
 export function SizeCounts({ added, removed }: { added: number; removed: number }) {
   return (
     <span className="size">
       <span className="add-text">+{added}</span> <span className="remove-text">−{removed}</span>
+    </span>
+  );
+}
+
+export function AcceptedMark() {
+  return (
+    <span className="status-done" title="Accepted">
+      <Icon name="check" size={13} />
+      <span className="sr-only">accepted</span>
     </span>
   );
 }
@@ -93,6 +104,11 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
   const { uncommitted, commits, selected } = session;
   const uncommittedClass = `commit ${uncommitted.large ? "large" : "normal"}${uncommitted.files === 0 ? " idle" : ""}`;
   const showUncommitted = showsUncommitted(session);
+  const oldestFirst = [...commits].reverse();
+  const review = session.reviews.at(-1);
+  const firstNew = review && commitsSince(oldestFirst, review.tip, session.base_commit)[0];
+  const changes = [...session.hunks, ...session.file_changes];
+  const openIsAccepted = changes.length > 0 && changes.every((change) => change.accepted);
 
   return (
     <nav className="commits" aria-label="Commits" ref={nav}>
@@ -100,29 +116,30 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
         Skip to the diff
       </a>
       <ol>
-        <li className="session-start">
-          Session start <code title={session.base_commit}>{session.base_commit.slice(0, 7)}</code>
-        </li>
-        {[...commits].reverse().map((commit) => (
-          <li key={commit.id}>
-            <Link
-              to="/p/$projectId/s/$sessionId"
-              params={{ projectId, sessionId: session.id }}
-              search={{ commit: commit.id }}
-              resetScroll={false}
-              viewTransition={false}
-              className={`commit ${commit.large ? "large" : "normal"}`}
-              title={`${commit.id.slice(0, 7)} · ${commit.subject}`}
-              aria-current={selected === commit.id ? "true" : undefined}
-            >
-              <span className="commit-subject">{commit.subject}</span>
-              <span className="commit-meta">
-                <SizeCounts added={commit.added} removed={commit.removed} />
-                {commit.merge && <span className="tag">merge</span>}
-                {commit.large && <span className="tag large-tag">large</span>}
-              </span>
-            </Link>
-          </li>
+        {oldestFirst.map((commit) => (
+          <Fragment key={commit.id}>
+            {review && commit === firstNew && <li className="new-since">New since review {review.number}</li>}
+            <li>
+              <Link
+                to="/p/$projectId/s/$sessionId"
+                params={{ projectId, sessionId: session.id }}
+                search={{ commit: commit.id }}
+                resetScroll={false}
+                viewTransition={false}
+                className={`commit ${commit.large ? "large" : "normal"}`}
+                title={`${commit.id.slice(0, 7)} · ${commit.subject}`}
+                aria-current={selected === commit.id ? "true" : undefined}
+              >
+                <span className="commit-subject">{commit.subject}</span>
+                <span className="commit-meta">
+                  <SizeCounts added={commit.added} removed={commit.removed} />
+                  {selected === commit.id && openIsAccepted && <AcceptedMark />}
+                  {commit.merge && <span className="tag">merge</span>}
+                  {commit.large && <span className="tag large-tag">large</span>}
+                </span>
+              </Link>
+            </li>
+          </Fragment>
         ))}
         {(uncommitted.error || showUncommitted) && (
           <li>

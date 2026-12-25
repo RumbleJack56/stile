@@ -1,20 +1,19 @@
 import { ReactNode, RefObject } from "react";
 import { Hunk, SessionDetail } from "./api";
-import { Commits, showsUncommitted, SizeCounts } from "./Commits";
-import { ReviewsList } from "./Comments";
+import { AcceptedMark, Commits, SizeCounts } from "./Commits";
 import { capitalize, fileName, rangeLabel } from "./diffLines";
 import { Icon } from "./Icons";
 import { KeyHint } from "./KeyHint";
+import { EarlierRounds } from "./Rounds";
 import { SidePanel, useShell } from "./Shell";
 
 export type HunkRow = { hunk: Hunk; index: number; comments: number; missingWhy: boolean };
 
-function PanelSection({ title, count, children, open = true }: { title: string; count?: number; children: ReactNode; open?: boolean }) {
+function PanelSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <details className="panel-section" open={open}>
+    <details className="panel-section" open>
       <summary>
         <span>{title}</span>
-        {count !== undefined && <span className="count">{count}</span>}
         <Icon name="down" size={14} />
       </summary>
       {children}
@@ -67,11 +66,11 @@ export function Navigator({
         </div>
       )}
 
-      <PanelSection title="Subtasks" count={session.commits.length + (showsUncommitted(session) ? 1 : 0)}>
+      <PanelSection title="Subtasks">
         <Commits projectId={projectId} session={session} nav={commitsNav} />
       </PanelSection>
 
-      <PanelSection title="Hunks" count={rows.length}>
+      <PanelSection title="Hunks">
         {rows.length === 0 ? (
           <p className="muted panel-empty">No hunks in this view.</p>
         ) : (
@@ -91,6 +90,7 @@ export function Navigator({
                         <button type="button" className="hunk-link" aria-current={row.index === current ? "location" : undefined} onClick={() => jump(row.index)}>
                           <span className="hunk-link-range">{capitalize(rangeLabel(row.hunk))}</span>
                           <span className="hunk-link-flags">
+                            {row.hunk.accepted && <AcceptedMark />}
                             {row.missingWhy && <span className="tag warn-tag">no why</span>}
                             {row.comments > 0 && (
                               <span className="comment-count" title={`${row.comments} ${row.comments === 1 ? "comment" : "comments"}`}>
@@ -112,9 +112,9 @@ export function Navigator({
         )}
       </PanelSection>
 
-      {session.reviews.length > 0 && (
-        <PanelSection title="Reviews" count={session.reviews.length}>
-          <ReviewsList reviews={session.reviews} />
+      {session.reviews.length > 1 && (
+        <PanelSection title="Earlier reviews">
+          <EarlierRounds reviews={session.reviews.slice(0, -1)} />
         </PanelSection>
       )}
       <p className="panel-keys muted">

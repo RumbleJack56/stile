@@ -72,16 +72,6 @@
   transform: rotate(180deg);
 }
 
-.count {
-  padding: 0 0.45rem;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  background: var(--hover);
-  border-radius: var(--r-sm);
-}
-
 .panel-empty {
   margin: 0.5rem 0.25rem;
   font-size: var(--text-sm);
@@ -147,10 +137,20 @@ a.commit[aria-current],
   overflow-wrap: anywhere;
 }
 
-.session-start {
+.new-since {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
   padding: 0.4rem 0.7rem;
   color: var(--muted);
   font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+.new-since::after {
+  flex: 1;
+  border-block-start: 1px solid var(--line-strong);
+  content: "";
 }
 
 .tag {
@@ -165,11 +165,6 @@ a.commit[aria-current],
 .warn-tag {
   color: var(--warn-text);
   border-color: color-mix(in srgb, var(--warn-text) 50%, transparent);
-}
-
-.done-tag {
-  color: var(--leaf);
-  border-color: color-mix(in srgb, var(--leaf) 50%, transparent);
 }
 
 .size {
@@ -273,19 +268,16 @@ a.commit[aria-current],
 }
 
 .review-round {
-  display: grid;
-  gap: 0.2rem;
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
 }
 
-.round-summary {
-  display: -webkit-box;
-  overflow: hidden;
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
+.review-round > summary {
+  cursor: pointer;
+}
+
+.review-round .commit-meta {
+  display: inline-flex;
+  margin-inline-start: 0.4rem;
 }

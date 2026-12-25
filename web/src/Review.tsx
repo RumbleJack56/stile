@@ -73,6 +73,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
       confirmAccept.current = null;
       const top = section.current?.getBoundingClientRect().top ?? 0;
       if (top < 0 || top > window.innerHeight * 0.6) section.current?.scrollIntoView({ block: "start" });
+      if (document.activeElement === document.body) document.getElementById("review-title")?.focus({ preventScroll: true });
     }
   }, [selected]);
 
