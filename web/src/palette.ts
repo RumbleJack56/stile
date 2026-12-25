@@ -20,7 +20,9 @@ const listeners = new Set<() => void>();
 let snapshot: PaletteItem[] = [];
 
 function publish() {
-  snapshot = [...registrations].flatMap((registration) => registration.items);
+  snapshot = [...registrations].flatMap((registration) =>
+    registration.items.map((item) => ({ ...item, run: () => registration.items.find(({ id }) => id === item.id)?.run() })),
+  );
   listeners.forEach((listener) => listener());
 }
 

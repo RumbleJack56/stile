@@ -1,35 +1,16 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { useRouter } from "@tanstack/react-router";
-import { useRef, useState } from "react";
-import { ApplyStatus, OverviewCommit, OverviewHunk, Reviewable, SessionDetail, SessionOverview, UNCOMMITTED, applySession, setAccepted } from "./api";
-import { Time } from "./Time";
-import { toast } from "./Announcer";
-import { CopyButton } from "./CopyButton";
-import { isOpen, placeComments } from "./Comments";
+import { Link } from "@tanstack/react-router";
+import { useRef } from "react";
+import { changesOf, heldNote, toAccept, useAcceptChanges } from "./accept";
+import { OverviewCommit, OverviewHunk, Reviewable, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
+import { placeComments } from "./Comments";
+import { copyToClipboard } from "./CopyButton";
 import { capitalize, fileName, plural, rangeLabel } from "./diffLines";
 import { Fraction } from "./Fraction";
 import { FilePath } from "./HunkView";
 import { Icon } from "./Icons";
-import { useShortcuts } from "./keys";
-import { KeyHint } from "./KeyHint";
+import { NextStep } from "./NextStep";
 import { usePaletteItems } from "./palette";
 import { Prose } from "./Prose";
-import { firstSubtask } from "./subtasks";
-
-function changesOf(commit: OverviewCommit): Reviewable[] {
-  return [...commit.hunks, ...commit.file_changes];
-}
-
-function toAccept(commit: OverviewCommit, session: SessionDetail): { free: string[]; held: number } {
-  const placed = placeComments(session, commit.id);
-  const unaccepted = changesOf(commit).filter((change) => !change.accepted);
-  const free = unaccepted.filter((change) => !placed.get(change.id)?.some(isOpen)).map((change) => change.id);
-  return { free, held: unaccepted.length - free.length };
-}
-
-function heldNote(held: number): string {
-  return held > 0 ? `; ${plural(held, "hunk")} with open comments left as they were` : "";
-}
 
 function fileCount(changes: Reviewable[]): number {
   return new Set(changes.map((change) => change.file)).size;
@@ -62,16 +43,6 @@ function statusOf(commit: OverviewCommit, session: SessionDetail): Status[] {
   const comments = commit.hunks.flatMap((hunk) => placed.get(hunk.id) ?? []);
   const drafted = comments.filter(({ round }) => round === null).length;
   if (drafted > 0) statuses.push({ text: `${plural(drafted, "draft comment")}, not sent`, tone: "plain" });
-  for (const review of session.reviews) {
-    const sent = comments.filter(({ round }) => round === review.number);
-    if (sent.length === 0) continue;
-    const answered = sent.filter(({ comment }) => comment.reply).length;
-    statuses.push(
-      review.done
-        ? { text: `review ${review.number} addressed`, tone: "done" }
-        : { text: answered > 0 ? `review ${review.number}: ${answered} of ${sent.length} answered` : `review ${review.number} waiting on the agent`, tone: "plain" },
-    );
-  }
   return statuses;
 }
 
@@ -106,7 +77,7 @@ function ProcessMap({ hunks, projectId, sessionId, commitId }: { hunks: Overview
               </td>
               <td className="process-where">
                 <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId }} search={{ commit: commitId, hunk: index + 1 }} className="process-link" title={`Open ${hunk.file}, ${rangeLabel(hunk)}`}>
-                  <code>{fileName(hunk.file)}</code>
+                  <code>{fileName(hunk.file)}</code>{" "}
                   <span className="muted">{capitalize(rangeLabel(hunk))}</span>
                 </Link>
               </td>
@@ -120,20 +91,6 @@ function ProcessMap({ hunks, projectId, sessionId, commitId }: { hunks: Overview
       </tbody>
     </table>
   );
-}
-
-function useAcceptChanges(projectId: string, sessionId: string) {
-  const router = useRouter();
-  return async (changes: Record<string, string[]>, done: string, focusAfter: () => HTMLElement | null) => {
-    try {
-      await setAccepted(projectId, sessionId, changes, true);
-      await router.invalidate();
-      toast(done);
-      requestAnimationFrame(() => focusAfter()?.focus());
-    } catch (failure) {
-      toast(failure instanceof Error ? failure.message : String(failure));
-    }
-  };
 }
 
 function SubtaskCard({ commit, number, total, session, projectId }: { commit: OverviewCommit; number: number; total: number; session: SessionDetail; projectId: string }) {
@@ -196,102 +153,6 @@ function SubtaskCard({ commit, number, total, session, projectId }: { commit: Ov
   );
 }
 
-function ApplyError({ message }: { message: string }) {
-  const marker = "git said:";
-  const cut = message.indexOf(marker);
-  if (cut === -1) {
-    return (
-      <p className="alert" role="alert">
-        {message}
-      </p>
-    );
-  }
-  return (
-    <div className="alert" role="alert">
-      <p>{message.slice(0, cut).trim()}</p>
-      <details>
-        <summary>What git said</summary>
-        <pre className="git-said">{message.slice(cut + marker.length).trim()}</pre>
-      </details>
-    </div>
-  );
-}
-
-function ApplySection({ apply, projectId, sessionId }: { apply: ApplyStatus; projectId: string; sessionId: string }) {
-  const router = useRouter();
-  const [confirming, setConfirming] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const target = apply.branch || "your branch";
-
-  async function run() {
-    setBusy(true);
-    setError("");
-    try {
-      await applySession(projectId, sessionId);
-      await router.invalidate();
-      toast(`Applied to ${target}`);
-      setConfirming(false);
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : String(failure));
-    }
-    setBusy(false);
-  }
-
-  if (apply.applied) {
-    return (
-      <section className="apply done" aria-labelledby="apply-title">
-        <h3 id="apply-title" className="status-done">
-          <Icon name="check" size={16} /> Applied to <code>{apply.applied.branch}</code>
-        </h3>
-        <p className="muted num">
-          {plural(apply.applied.commits.length, "commit")} copied onto {apply.applied.branch} <Time iso={apply.applied.at} />. The session's branch and worktree are unchanged.
-        </p>
-      </section>
-    );
-  }
-
-  return (
-    <section className="apply" aria-labelledby="apply-title">
-      <h3 id="apply-title">
-        Apply to <code>{target}</code>
-      </h3>
-      <p className="muted">
-        Copies {plural(apply.commits, "commit")} onto {target} in your checkout, oldest first, with <code>git cherry-pick -x</code>.
-        {apply.moved && ` ${target} has new commits since this session started; these go on top.`}
-      </p>
-      {apply.blockers.length > 0 && (
-        <ul className="apply-blockers" aria-label="What has to happen first">
-          {apply.blockers.map((blocker) => (
-            <li key={blocker}>{blocker}</li>
-          ))}
-        </ul>
-      )}
-      {error && <ApplyError message={error} />}
-      {apply.ready && !confirming && (
-        <p className="apply-actions">
-          <button type="button" onClick={() => setConfirming(true)}>
-            Apply to {target}
-          </button>
-        </p>
-      )}
-      {apply.ready && confirming && (
-        <p className="apply-actions">
-          <span>
-            Copy {plural(apply.commits, "commit")} onto {target}?
-          </span>
-          <button type="button" onClick={run} disabled={busy} autoFocus>
-            {busy ? "Applying…" : "Apply"}
-          </button>
-          <button type="button" className="secondary" onClick={() => setConfirming(false)} disabled={busy}>
-            Cancel
-          </button>
-        </p>
-      )}
-    </section>
-  );
-}
-
 export function processMarkdown(session: SessionDetail, overview: SessionOverview): string {
   const oldestFirst = [...overview.commits].reverse();
   const lines = [`# ${session.title}`, ""];
@@ -310,82 +171,18 @@ export function processMarkdown(session: SessionDetail, overview: SessionOvervie
 }
 
 export function Overview({ session, overview, projectId }: { session: SessionDetail; overview: SessionOverview; projectId: string }) {
-  const navigate = useNavigate();
-  const accept = useAcceptChanges(projectId, session.id);
-  const start = firstSubtask(session);
   const oldestFirst = [...overview.commits].reverse();
-  const hunks = overview.commits.flatMap((commit) => commit.hunks);
-  const changes = overview.commits.flatMap(changesOf);
-  const added = overview.commits.reduce((sum, commit) => sum + commit.added, 0);
-  const removed = overview.commits.reduce((sum, commit) => sum + commit.removed, 0);
-  const explained = hunks.filter((hunk) => hunk.why).length;
-  const acceptedCount = changes.filter((change) => change.accepted).length;
 
-  const waiting = overview.commits.map((commit) => ({ commit: commit.id, ...toAccept(commit, session) }));
-  const freeCount = waiting.reduce((sum, { free }) => sum + free.length, 0);
-  const heldCount = waiting.reduce((sum, { held }) => sum + held, 0);
-
-  function acceptEverything() {
-    accept(Object.fromEntries(waiting.map(({ commit, free }) => [commit, free])), `Accepted ${plural(freeCount, "change")}${heldNote(heldCount)}`, () => document.getElementById("overview-title"));
-  }
-
-  function startReview() {
-    if (start) navigate({ to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id }, search: { commit: start } });
-  }
-
-  useShortcuts(start ? [{ id: "start-review", run: startReview }] : []);
-  usePaletteItems(start ? [{ id: "act-start-review", group: "Actions", label: "Start the review", keys: "Enter", icon: "steps", run: startReview }] : []);
+  usePaletteItems(
+    oldestFirst.length > 0 ? [{ id: "act-markdown", group: "Actions", label: "Copy as Markdown", icon: "copy", run: () => copyToClipboard(processMarkdown(session, overview), true) }] : [],
+  );
 
   return (
     <section className="overview" aria-labelledby="overview-title">
       <h2 id="overview-title" className="sr-only" tabIndex={-1}>
         Overview
       </h2>
-      <div className="overview-bar">
-        {start && (
-          <button type="button" className={overview.apply.ready ? "secondary start-review" : "start-review"} onClick={startReview}>
-            Start review <KeyHint action="start-review" />
-          </button>
-        )}
-        {overview.commits.length > 0 && (
-          <dl className="overview-figures num">
-            <div>
-              <dt>Subtasks</dt>
-              <dd>{overview.commits.length}</dd>
-            </div>
-            <div>
-              <dt>Changes</dt>
-              <dd>
-                {changes.length} <span className="muted">in {plural(fileCount(changes), "file")}</span>
-              </dd>
-            </div>
-            <div>
-              <dt>Diff</dt>
-              <dd>
-                <Size added={added} removed={removed} />
-              </dd>
-            </div>
-            <div>
-              <dt>Hunks explained</dt>
-              <dd>
-                {explained}/{hunks.length}
-              </dd>
-            </div>
-            <div>
-              <dt>Accepted</dt>
-              <dd>
-                {acceptedCount}/{changes.length}
-              </dd>
-            </div>
-          </dl>
-        )}
-        {freeCount > 0 && (
-          <button type="button" className="text-button" onClick={acceptEverything}>
-            Accept all {plural(freeCount, "change")}
-          </button>
-        )}
-        {overview.commits.length > 0 && <CopyButton text={processMarkdown(session, overview)} label="Copy as Markdown" />}
-      </div>
+      <NextStep session={session} overview={overview} projectId={projectId} />
 
       {oldestFirst.length > 0 && (
         <ol className="subtasks" aria-label="Subtasks, in the order the agent did them">
@@ -405,8 +202,6 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
           </span>
         </p>
       )}
-
-      {oldestFirst.length > 0 && <ApplySection apply={overview.apply} projectId={projectId} sessionId={session.id} />}
 
       {oldestFirst.length === 0 && session.uncommitted.files === 0 && (
         <div className="empty">

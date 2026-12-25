@@ -3,17 +3,17 @@ import { useWatchedSession } from "./activity";
 import { ActivityStatus } from "./Activity";
 import { Brief } from "./Brief";
 import { Project, SessionDetail, SessionOverview } from "./api";
-import { copyToClipboard } from "./CopyButton";
+import { CopyButton, copyToClipboard } from "./CopyButton";
 import { GetStarted, StartAgentButton, useStartCommand } from "./GetStarted";
 import { useShortcuts } from "./keys";
 import { Page, PageHeading, useDocumentTitle } from "./Page";
 import { viewLabel } from "./diffLines";
 import { Popover } from "./Popover";
-import { Overview } from "./Overview";
+import { Overview, processMarkdown } from "./Overview";
 import { Review } from "./Review";
 import { Time } from "./Time";
 
-function SessionDetails({ session }: { session: SessionDetail }) {
+function SessionDetails({ session, overview }: { session: SessionDetail; overview: SessionOverview | null }) {
   return (
     <Popover icon="info" label="Session details" className="details-pop">
       <p className="pop-title">Session details</p>
@@ -39,6 +39,7 @@ function SessionDetails({ session }: { session: SessionDetail }) {
           </>
         )}
       </dl>
+      {overview && overview.commits.length > 0 && <CopyButton text={processMarkdown(session, overview)} label="Copy as Markdown" />}
     </Popover>
   );
 }
@@ -84,7 +85,7 @@ export function SessionPage({
         <header className="session-head">
           <div className="session-title">
             <PageHeading>{session.title}</PageHeading>
-            <SessionDetails session={session} />
+            <SessionDetails session={session} overview={overview} />
             {started && <StartAgentButton projectId={project.id} session={session} />}
             {started && <ActivityStatus projectId={project.id} session={session} />}
           </div>
@@ -93,7 +94,7 @@ export function SessionPage({
         {!started && overview ? (
           <GetStarted worktree={session.worktree} />
         ) : overview ? (
-          <Overview session={session} overview={overview} projectId={project.id} />
+          <Overview key={session.id} session={session} overview={overview} projectId={project.id} />
         ) : (
           <Review key={session.id} session={session} projectId={project.id} replaced={replaced} />
         )}

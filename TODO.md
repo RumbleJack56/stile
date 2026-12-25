@@ -72,7 +72,7 @@ Then run `make install`: the installed `stile` is older than the last fixes.
 
 Details, and what must not get lost: `docs/design-page.md`.
 
-- [ ] **U1 (M). One next step.** The top of the overview is one sentence and one button that follow the state. Apply and Submit live there.
+- [x] **U1 (M). One next step.** The top of the overview is one sentence and one button that follow the state. Apply and Submit live there.
 - [ ] **U2 (M). What is new, what is left.** Accepted marks in the panel, "new since review", replies linked to their fixes, your overall note readable after sending.
 - [ ] **U3 (M). Room for the code.** Title and Submit in the top bar, accepted subtasks fold.
 - [ ] **U4 (M). Quiet frame, honest when broken.** One logo, smaller search, `claude` only, a strip when Stile has stopped, working error pages. Split it if it is too big.
