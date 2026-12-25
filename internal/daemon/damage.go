@@ -151,7 +151,11 @@ func (s *projectStore) lostTip(project Project, session Session) (commit, origin
 		return "", ""
 	}
 	last := reviews[len(reviews)-1]
-	commit, err = gitdeps.ResolveCommit(project.Path, last.Tip)
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		return "", ""
+	}
+	commit, err = gitdeps.ResolveCommit(project.Path, synced.tipNow(last.Tip))
 	if err != nil {
 		return "", ""
 	}
