@@ -144,7 +144,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
 ## I. Review flow and skill
 
 - [x] **I1 (M). The undecided queue.** `n` and `N` move between undecided hunks, `v` accepts and advances, `u` undoes. Review rows open their round. Keys pressed while a page loads are kept.
-- [ ] **I2 (M). Tune the skill.** Trim it back to about 5 KB, then compare Sonnet and Opus on the same tasks. Watch: explaining after each commit, stopping when the ask is unclear, closing reviews.
+- [ ] **I2 (M), built, in #38. Tune the skill.** Trim it back to about 5 KB, then compare Sonnet and Opus on the same tasks. Watch: explaining after each commit, stopping when the ask is unclear, closing reviews.
 
 ## J. v1 check
 
