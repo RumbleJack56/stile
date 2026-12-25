@@ -45,7 +45,8 @@ output, --json:
   not closed. When it is not empty, run `stile review` and address them before
   any other work. It is always an array, empty outside a session.
   "siblings" lists the project's other sessions that changed a file this one
-  also changed, and whose work is not applied. It is absent when there are none.
+  also changed, counting only work that is not applied yet. It is absent when
+  there are none.
   "files" is what both changed, committed or not; a rename counts under both
   names. "conflicts" are those where git cannot merge the two sessions' commits.
   "uncommitted" are those one side has not committed, so their latest content is
