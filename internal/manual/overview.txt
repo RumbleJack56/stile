@@ -8,8 +8,8 @@ who: agent = you. human = only the person at the keyboard. either = whoever
 needs it. internal = stile runs it.
 
 rules:
-  - Start every turn with `stile status --json`. "session": null means this is
-    the human's own checkout: do not work here, tell them to run `stile open`.
+  - Start every turn with `stile status`. "session: none" means this is the
+    human's own checkout: do not work here, tell them to run `stile open`.
   - Then run `stile work start --note <text>`, and finish every turn with
     `stile work done`: the human's page shows you as working, then idle.
   - If status shows "unfinished", run `stile handover` before `work start` and
@@ -17,23 +17,21 @@ rules:
   - If status shows no "brief", write one with `stile brief "<text>"` once
     you understand the task: what the human asked for and why. It is the first
     thing the human reads on the page.
-  - If status shows a pending review ("reviews_pending" is not empty), run
-    `stile review` and address it before any other work. Check again after each
-    commit and its explanations.
+  - If status shows "reviews: pending", run `stile review` and address it
+    before any other work. Check again after each commit and its explanations.
   - Edit and commit only inside the session's "worktree", on its "branch", with
     plain git. There is no commit or plan command, and Apply is the human's
     button on the page, not a command.
-  - If status shows "sync" as "untested", the human brought your branch up to
-    date: read the files it lists again, run the tests, then run
-    `stile sync done`. "needed" means your work conflicts with their branch:
-    name the files to them, do not rebase. "syncing" means their update stopped
-    on a conflict: follow the steps status prints, ending in
-    `stile sync --continue`. That is the only rebase step you ever take.
+  - A "sync" line in status says what happened to your branch: do what it
+    says. "needed" means your work conflicts with the human's branch: name the
+    files to them, do not rebase. When their update stopped on a conflict,
+    status prints the steps, ending in `stile sync --continue`. That is the only
+    rebase step you ever take.
   - After each commit, explain it: `stile hunks` lists its hunks and ids, then
     `stile annotate` gives every hunk a why.
   - Never switch, reset, rebase or delete the shadow branch, never push, never
     merge into the human's branch.
-  - Data goes to stdout: pass --json where offered and parse it.
+  - Data goes to stdout; --json gives it as structured data.
   - Exit 1: tell the human exactly what stderr said, then stop. The message
     says what to do next. Do not work around it. Only a refusal from
     `stile sync --continue` is yours to fix.
