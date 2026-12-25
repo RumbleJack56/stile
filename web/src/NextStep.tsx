@@ -268,6 +268,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
           )}
           {apply.commits === 1 && <p className="muted">{oldestFirst[0]?.subject}</p>}
           {apply.moved && <p className="muted">{apply.branch} has new commits since this session started.</p>}
+          {session.sync?.state === "untested" && <p className="status-warn">Not re-tested since the update.</p>}
           <div className="next-buttons">
             <button type="button" onClick={(event) => event.detail < 2 && runApply()} disabled={busy}>
               {busy ? "Applying…" : "Apply"}

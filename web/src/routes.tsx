@@ -62,7 +62,8 @@ type Reviewed = { session: SessionDetail | null; replaced?: string };
 async function fetchReviewed(projectId: string, sessionId: string, commit?: string, shown?: Reviewed): Promise<Reviewed> {
   if (shown?.replaced && shown.session?.selected === commit) return { session: shown.session };
   try {
-    return { session: await fetchSession(projectId, sessionId, commit) };
+    const session = await fetchSession(projectId, sessionId, commit);
+    return { session, replaced: commit && session && session.selected !== commit ? commit : undefined };
   } catch (failure) {
     if (!commit) throw failure;
     const session = await fetchSession(projectId, sessionId);

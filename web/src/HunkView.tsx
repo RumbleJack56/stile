@@ -133,6 +133,7 @@ export function HunkView({
           )}
           {near && placed.length > 0 && <CommentCount count={placed.length} />}
           {near && hunk.accepted && <AcceptedMark />}
+          {hunk.changed_by_update && <span className="status-warn hunk-changed">changed by update</span>}
           <span className="hunk-size" title={`Hunk id ${hunk.id}`}>
             <SizeCounts added={hunk.added} removed={hunk.removed} />
           </span>

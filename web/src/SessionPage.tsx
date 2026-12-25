@@ -14,6 +14,7 @@ import { Popover } from "./Popover";
 import { Overview, processMarkdown } from "./Overview";
 import { Review } from "./Review";
 import { Time } from "./Time";
+import { Update } from "./Update";
 
 function SessionDetails({ session, overview }: { session: SessionDetail; overview: SessionOverview | null }) {
   return (
@@ -120,7 +121,10 @@ export function SessionPage({
         )}
         {session.damaged && <DamageCard key={session.id} projectId={project.id} session={session} />}
         {unusable ? null : !started && overview ? (
-          <GetStarted worktree={session.worktree} />
+          <>
+            <Update session={session} overview={overview} projectId={project.id} />
+            <GetStarted worktree={session.worktree} />
+          </>
         ) : overview ? (
           <Overview key={session.id} session={session} overview={overview} projectId={project.id} />
         ) : (

@@ -246,6 +246,11 @@ button.hunk-open:hover .hunk-range {
   font-variant-numeric: tabular-nums;
 }
 
+.hunk-changed {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
 .hunk-tools {
   display: flex;
   flex-wrap: wrap;

@@ -14,6 +14,7 @@ import { usePaletteItems } from "./palette";
 import { Prose } from "./Prose";
 import { LatestRound } from "./Rounds";
 import { Siblings } from "./Siblings";
+import { Update } from "./Update";
 
 function fileCount(changes: Reviewable[]): number {
   return new Set(changes.map((change) => change.file)).size;
@@ -30,6 +31,8 @@ function statusOf(commit: OverviewCommit, comments: Placed[]): Status[] {
   const changes = changesOf(commit);
   const accepted = changes.filter((change) => change.accepted).length;
   if (accepted < changes.length) statuses.push({ text: `${accepted} of ${changes.length} accepted`, tone: "plain" });
+  const changed = changes.filter((change) => change.changed_by_update).length;
+  if (changed > 0) statuses.push({ text: `${changed} changed by update`, tone: "warn" });
   const drafted = comments.filter(({ round }) => round === null).length;
   if (drafted > 0) statuses.push({ text: `${plural(drafted, "draft comment")}, not sent`, tone: "plain" });
   const unanswered = comments.filter((item) => item.round !== null && isOpen(item)).length;
@@ -161,6 +164,7 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
         Overview
       </h2>
       <NextStep session={session} overview={overview} projectId={projectId} />
+      <Update session={session} overview={overview} projectId={projectId} />
       {latestReview && (latestReview.overall || latestReview.done) && <LatestRound review={latestReview} />}
 
       {oldestFirst.length > 0 && (

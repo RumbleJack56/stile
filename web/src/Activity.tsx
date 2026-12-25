@@ -11,13 +11,15 @@ export function useSessionActivity(projectId: string, session: Pick<Session, "id
   return { activity, kind };
 }
 
-export function ActivityMark({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity" | "damaged"> }) {
+export function ActivityMark({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity" | "damaged" | "sync"> }) {
   const { kind } = useSessionActivity(projectId, session);
   const mark = session.damaged
     ? { kind: "damaged", label: session.damaged, word: "Damaged", icon: "warning" as const }
     : kind === "stopped"
       ? { kind, label: "Agent stopped", word: "Stopped", icon: "stopped" as const }
-      : null;
+      : session.sync?.state === "untested" && kind !== "working"
+        ? { kind: "untested", label: "Not re-tested since the update", word: "Not re-tested", icon: "refresh" as const }
+        : null;
   if (mark) {
     return (
       <span className="activity-mark" data-kind={mark.kind} role="img" aria-label={mark.label} title={mark.label}>
