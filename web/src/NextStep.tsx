@@ -139,7 +139,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   function decide(): Step | null {
     if (done) {
       if (archiving && !session.archived) return confirmArchive();
-      const readAgain = (
+      const readAgain = tip && (
         <Link {...toSession} search={{ commit: oldestFirst[0]?.id }}>
           Read it again
         </Link>
@@ -280,6 +280,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
               {apply.branch} has new commits since {last ? "the last Apply" : "this session started"}.
             </p>
           )}
+          {session.sync?.state === "untested" && <p className="status-warn">Not re-tested since the update.</p>}
           <div className="next-buttons">
             <button type="button" onClick={(event) => event.detail < 2 && runApply()} disabled={busy}>
               {busy ? "Applying…" : "Apply"}

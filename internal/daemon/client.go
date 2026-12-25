@@ -141,7 +141,7 @@ func (i Info) sessionCall(method, projectID, sessionID, endpoint string, request
 
 func calledCommand() string {
 	words := os.Args[1:2]
-	if slices.Contains([]string{"work", "review", "base"}, words[0]) && len(os.Args) > 2 && !strings.HasPrefix(os.Args[2], "-") {
+	if slices.Contains([]string{"work", "review", "base", "sync"}, words[0]) && len(os.Args) > 2 && !strings.HasPrefix(os.Args[2], "-") {
 		words = os.Args[1:3]
 	}
 	return strings.Join(words, " ")
@@ -240,6 +240,12 @@ func (i Info) SetActivity(projectID, sessionID, state, note string, agent Agent)
 	var activity Activity
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/activity", activityRequest{State: state, Note: note, Agent: agent}, &activity)
 	return activity, err
+}
+
+func (i Info) SyncDone(projectID, sessionID, summary string) (TestReport, error) {
+	var report TestReport
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/sync/done", map[string]string{"summary": summary}, &report)
+	return report, err
 }
 
 func (i Info) Reviews(projectID, sessionID string) ([]Review, error) {

@@ -127,7 +127,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
   - One marker per session, showing the most urgent issue: damaged, agent stopped, needs sync, syncing, not re-tested, review waiting. D2 builds the marker for "agent stopped"; G1 and this slice add to it.
   - The check is the E1 prediction, cached by the two tips, so it runs only when one of them moves. Two Applies at once run one after the other, and the second is predicted again first.
   - *Done when:* applying one of four sessions marks exactly the sessions that now conflict, on every open page, within a few seconds.
-- [ ] **H3 (L). Bring up to date, no conflict.**
+- [ ] **H3 (L), built, in #36. Bring up to date, no conflict.**
   - Pin the old tip at `refs/stile/<session>/pre-sync-<n>`, then rebase in the session's worktree with hooks, autostash and signing off. After an earlier Apply, use `--onto` from the last applied tip. Commits already on `main` drop out.
   - Match old and new commits by author date, author and subject. Move the base. Copy explanations by hunk id. An accept carries only when the hunk and its context are unchanged; the rest show "changed by update".
   - Comments and pinned reviews are not rewritten. Old commit ids are looked up through the saved map.

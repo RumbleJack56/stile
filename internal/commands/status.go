@@ -103,10 +103,13 @@ func Status(args []string) int {
 	if report.Unfinished {
 		fmt.Println("unfinished: work was left here (run stile handover)")
 	}
+	if report.Sync != nil && report.Sync.State == "untested" {
+		printUntested(*report.Sync)
+	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
 	}
-	if report.Sync != nil {
+	if report.Sync != nil && report.Sync.State == "needed" {
 		fmt.Printf("sync:     %s: conflicts with %s in %s\n", report.Sync.State, report.Sync.Branch, strings.Join(report.Sync.Files, ", "))
 	}
 	for _, sibling := range report.Siblings {
@@ -115,16 +118,21 @@ func Status(args []string) int {
 	return 0
 }
 
-const siblingFilesShown = 20
+const filesShown = 20
+
+func shownFiles(files []string) string {
+	if len(files) > filesShown {
+		return fmt.Sprintf("%s and %d more (all in --json)", strings.Join(files[:filesShown], ", "), len(files)-filesShown)
+	}
+	return strings.Join(files, ", ")
+}
+
+func printUntested(sync daemon.Sync) {
+	fmt.Printf("sync:     this branch was updated onto %s and is not re-tested. These files changed under you: %s. Read them again, run the tests, then run stile sync done --summary \"<what you ran>\"\n", sync.Branch, shownFiles(sync.Files))
+}
 
 func printSibling(sibling daemon.Sibling) {
-	changed := sibling.Changed
-	more := ""
-	if len(changed) > siblingFilesShown {
-		changed = changed[:siblingFilesShown]
-		more = fmt.Sprintf(" and %d more (all in --json)", len(sibling.Changed)-siblingFilesShown)
-	}
-	line := fmt.Sprintf("sibling:  %s (%s) %q changed %s%s", sibling.ID, sibling.State, sibling.Title, strings.Join(changed, ", "), more)
+	line := fmt.Sprintf("sibling:  %s (%s) %q changed %s", sibling.ID, sibling.State, sibling.Title, shownFiles(sibling.Changed))
 	if len(sibling.Files) > 0 {
 		line += "; so did you: " + strings.Join(sibling.Files, ", ")
 	}

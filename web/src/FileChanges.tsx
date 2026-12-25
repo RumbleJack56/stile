@@ -12,6 +12,7 @@ export function FileChanges({ changes, onAccept }: { changes: FileChange[]; onAc
               <p className="hunk-title">
                 <FilePath file={change.file} />
                 <span className="muted">{change.reason}</span>
+                {change.changed_by_update && <span className="status-warn hunk-changed">changed by update</span>}
               </p>
               {onAccept && <AcceptButton what="file change" accepted={change.accepted} onAccept={() => onAccept(change)} />}
             </div>

@@ -286,3 +286,32 @@
 .process-link:hover code {
   text-decoration-color: currentcolor;
 }
+
+.update {
+  display: grid;
+  gap: 0.6rem;
+  margin-block-end: 2rem;
+  font-size: var(--text-md);
+}
+
+.update p {
+  max-inline-size: 70ch;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.update-behind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+}
+
+.update .icon-button {
+  margin-inline-start: 0.25rem;
+  vertical-align: middle;
+}
+
+.update-tested {
+  white-space: pre-line;
+}

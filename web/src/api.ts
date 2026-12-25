@@ -79,6 +79,7 @@ export type Hunk = {
   size: number;
   oversized: boolean;
   accepted: boolean;
+  changed_by_update?: boolean;
   lines: DiffLine[];
 };
 
@@ -87,6 +88,7 @@ export type FileChange = {
   file: string;
   reason: string;
   accepted: boolean;
+  changed_by_update?: boolean;
 };
 
 export type CommitSummary = {
@@ -163,7 +165,7 @@ export type SessionDetail = Session & {
   reviews: ReviewRound[];
 };
 
-export type OverviewHunk = Pick<Hunk, "id" | "file" | "old_start" | "old_count" | "new_start" | "new_count" | "added" | "removed" | "oversized" | "why" | "order" | "accepted">;
+export type OverviewHunk = Pick<Hunk, "id" | "file" | "old_start" | "old_count" | "new_start" | "new_count" | "added" | "removed" | "oversized" | "why" | "order" | "accepted" | "changed_by_update">;
 
 export type Reviewable = OverviewHunk | FileChange;
 
@@ -222,10 +224,22 @@ export type Sibling = {
   uncommitted: string[];
 };
 
+export type Behind = {
+  branch: string;
+  head: string;
+  tip: string;
+  commits: number;
+  blocker?: string;
+  conflicts?: string[];
+};
+
 export type SessionOverview = {
   commits: OverviewCommit[];
   apply: ApplyStatus;
   siblings: Sibling[];
+  behind?: Behind;
+  tested?: { summary: string; at: string };
+  kept?: { ref: string; files: string[]; restore: string }[];
   sync?: Sync;
   ignored?: string[];
   ignored_count?: number;
@@ -362,6 +376,10 @@ export function removeSession(projectId: string, sessionId: string): Promise<voi
 
 export function applySession(projectId: string, sessionId: string, seen: { strategy: ApplyStrategy; tip: string; branch: string; head: string }): Promise<void> {
   return write(`${sessionPath(projectId, sessionId)}/apply`, "POST", seen);
+}
+
+export function bringUpToDate(projectId: string, sessionId: string, seen: { tip: string; branch: string; head: string }): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/sync`, "POST", seen);
 }
 
 export function archiveSession(projectId: string, sessionId: string, tip: string): Promise<void> {

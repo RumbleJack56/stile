@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"log"
 	"net/http"
 	"slices"
 	"sync"
@@ -22,6 +23,7 @@ type overviewHunk struct {
 	Why       string `json:"why"`
 	Order     int    `json:"order"`
 	Accepted  bool   `json:"accepted"`
+	Changed   bool   `json:"changed_by_update,omitempty"`
 }
 
 type overviewCommit struct {
@@ -37,6 +39,9 @@ type sessionOverview struct {
 	Commits      []overviewCommit `json:"commits"`
 	Apply        applyStatus      `json:"apply"`
 	Siblings     []Sibling        `json:"siblings"`
+	Behind       *behindStatus    `json:"behind,omitempty"`
+	Tested       *TestReport      `json:"tested,omitempty"`
+	Kept         []keptFiles      `json:"kept,omitempty"`
 	Sync         *Sync            `json:"sync,omitempty"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
@@ -70,7 +75,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 				ID: hunk.ID, File: hunk.File,
 				OldStart: hunk.OldStart, OldCount: hunk.OldCount, NewStart: hunk.NewStart, NewCount: hunk.NewCount,
 				Added: hunk.Added, Removed: hunk.Removed, Oversized: hunk.Oversized,
-				Why: hunk.Why, Order: hunk.Order, Accepted: hunk.Accepted,
+				Why: hunk.Why, Order: hunk.Order, Accepted: hunk.Accepted, Changed: hunk.Changed,
 			}
 		}
 		overview.Commits = append(overview.Commits, entry)
@@ -82,16 +87,31 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		return sessionOverview{}, err
+	}
+	if synced.Report != nil && synced.Report.Tip == overview.Apply.Tip {
+		overview.Tested = synced.Report
+	}
+	overview.Kept = synced.Kept
 	var found *Sync
 	var predictions map[string]mergePrediction
 	var checking sync.WaitGroup
+	refs := refsOf(project)
 	checking.Go(func() {
-		refs := refsOf(project)
+		behind, err := s.behind(project, session)
+		if err != nil {
+			log.Printf("comparing session %q with your branch: %v", session.ID, err)
+		}
+		overview.Behind = behind
+	})
+	checking.Go(func() {
 		found, predictions = s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
 	})
 	overview.Siblings = slices.DeleteFunc(s.siblings(project, session), func(sibling Sibling) bool { return len(sibling.Files) == 0 })
 	checking.Wait()
-	overview.Sync = found
+	overview.Sync = s.syncOf(project, session, found, refs)
 	if overview.Apply.Ready || found != nil {
 		overview.Apply.Prediction = predictions
 	}

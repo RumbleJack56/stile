@@ -590,6 +590,12 @@ func (s *projectStore) handleReviews(w http.ResponseWriter, req *http.Request) {
 		writeFailure(w, err, "read the reviews")
 		return
 	}
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		writeFailure(w, err, "read the reviews")
+		return
+	}
+	synced.translate(reviews)
 	writeJSON(w, reviews)
 }
 

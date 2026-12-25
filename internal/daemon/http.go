@@ -91,6 +91,10 @@ func (s *projectStore) sessionRequest(w http.ResponseWriter, req *http.Request) 
 	if !ok {
 		return Project{}, Session{}, false
 	}
+	if err := s.settleSync(project, &session); err != nil && (err != errStillUpdating || req.Method != http.MethodGet) {
+		writeFailure(w, err, "use the session")
+		return Project{}, Session{}, false
+	}
 	refs, _ := gitdeps.SessionRefs(project.Path)
 	if err := s.inspect(project, session, refs).Refusal(); err != nil {
 		writeFailure(w, err, "use the session")

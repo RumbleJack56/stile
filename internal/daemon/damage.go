@@ -125,6 +125,9 @@ func (s *projectStore) readRecords(projectID, sessionID string) error {
 	if _, err := s.readApplied(projectID, sessionID); err != nil {
 		return err
 	}
+	if _, err := s.readSync(projectID, sessionID); err != nil {
+		return err
+	}
 	dir, _ := s.sessionDir(projectID, sessionID)
 	explained, _ := fs.Glob(os.DirFS(dir), annotationsDirName+"/*.json")
 	for _, file := range explained {
@@ -148,7 +151,11 @@ func (s *projectStore) lostTip(project Project, session Session) (commit, origin
 		return "", ""
 	}
 	last := reviews[len(reviews)-1]
-	commit, err = gitdeps.ResolveCommit(project.Path, last.Tip)
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		return "", ""
+	}
+	commit, err = gitdeps.ResolveCommit(project.Path, synced.tipNow(last.Tip))
 	if err != nil {
 		return "", ""
 	}

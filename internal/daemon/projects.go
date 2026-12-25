@@ -34,25 +34,26 @@ type Project struct {
 }
 
 type projectStore struct {
-	serving       context.Context
-	mu            sync.Mutex
-	sessionLocks  keyedLock
-	activityLocks keyedLock
-	applyLocks    keyedLock
-	appliedLocks  keyedLock
-	dir           string
-	events        *eventHub
-	pollersMu     sync.Mutex
-	pollers       map[string]*sessionPoller
-	predictions   sync.Map
-	overlaps      sync.Map
-	hunks         *hunkCache
-	standings     sync.Map
-	answered      sync.Map
-	announcements sync.Map
-	heads         sync.Map
-	pageStreams   int
-	stopHeads     context.CancelFunc
+	serving           context.Context
+	mu                sync.Mutex
+	sessionLocks      keyedLock
+	activityLocks     keyedLock
+	applyLocks        keyedLock
+	appliedLocks      keyedLock
+	dir               string
+	events            *eventHub
+	pollersMu         sync.Mutex
+	pollers           map[string]*sessionPoller
+	predictions       sync.Map
+	rebasePredictions sync.Map
+	overlaps          sync.Map
+	hunks             *hunkCache
+	standings         sync.Map
+	answered          sync.Map
+	announcements     sync.Map
+	heads             sync.Map
+	pageStreams       int
+	stopHeads         context.CancelFunc
 }
 
 type projectSummary struct {

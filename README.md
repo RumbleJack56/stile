@@ -94,7 +94,7 @@ flowchart LR
 2. **Work.** The agent reports that it is working, writes a short brief (what you asked for and why), commits, and explains every hunk.
 3. **Read.** The session overview starts with your next step and lists every subtask (commit) with its description, size and a process map of its hunks and their reasons; Copy as Markdown (in the session details and the search) exports it. Press Enter to start the review: one subtask at a time, the current hunk in full with its neighbours muted, in hunk mode or step mode (one change at a time).
 4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history), answers each comment (addressed in a commit, or won't do and why) and closes the round. Its answer shows under your comment.
-5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch, as one commit or one by one. Files the session touches must be clean in your checkout; a conflict is shown before you click, and nothing changes. The agent can keep committing: the next Apply copies only the new commits.
+5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch, as one commit or one by one. Files the session touches must be clean in your checkout; a conflict is shown before you click, and nothing changes. The agent can keep committing: the next Apply copies only the new commits. If your branch moved on, Bring up to date replays the session's commits onto it, and the agent re-tests.
 
 ## Keyboard
 
@@ -127,12 +127,14 @@ when they press Apply.
   command                                                   who       what it does
   work start [--note <text>] [--json] | work done [--json]  agent     tell the page you started or stopped working (every turn)
   status [--json]                                           agent     project and session here (every turn)
+  handover [--json]                                         agent     what was left here and what to do first (when status shows unfinished)
   brief [--json] [<text>]                                   agent     say what the human asked for and why (first turn, and when the plan changes)
   hunks [--json] [--commit <ref>]                           agent     list a commit's hunks and their ids (after each commit)
   annotate (--hunk <id> --why <text> | --stdin)             agent     explain hunks: why, alternative, order (after each commit)
   review [--json] | review reply | review done              agent     read the human's review and close it (when status shows one pending)
+  sync done --summary <text> [--json]                       agent     report the re-test (when status shows the branch was updated)
   base set [--json] <ref>                                   agent     move the session's base (when asked)
-  init                                                      either    set stile up here (when asked)
+  init [--update-skill]                                     either    set stile up here (when asked)
   doctor                                                    either    check git and the environment
   open [--resume]                                           human     open the review page in a browser
   serve                                                     internal  run the daemon (started for you)
@@ -146,6 +148,8 @@ rules:
     the human's own checkout: do not work here, tell them to run `stile open`.
   - Then run `stile work start --note <text>`, and finish every turn with
     `stile work done`: the human's page shows you as working, then idle.
+  - If status shows "unfinished", run `stile handover` before `work start` and
+    finish what it lists before anything new.
   - If status shows no "brief", write one with `stile brief "<text>"` once
     you understand the task: what the human asked for and why. It is the first
     thing the human reads on the page.
@@ -155,6 +159,8 @@ rules:
   - Edit and commit only inside the session's "worktree", on its "branch", with
     plain git. There is no commit or plan command, and Apply is the human's
     button on the page, not a command.
+  - If status shows "sync", the human brought your branch up to date: read the
+    files it lists again, run the tests, then run `stile sync done`.
   - After each commit, explain it: `stile hunks` lists its hunks and ids, then
     `stile annotate` gives every hunk a why.
   - Never switch, reset, rebase or delete the shadow branch, never push, never
@@ -179,7 +185,7 @@ more:
 <details>
 <summary><b>Does it change my branch or my working tree?</b></summary>
 
-Not until you press Apply. The agent commits to `stile/<session>` in a separate worktree. Apply copies the session's commits onto the branch your checkout is on, as one commit or one by one, only once every hunk is accepted and the files it touches are clean. The result is built off your checkout and lands with one `git merge --ff-only`, so your branch is either untouched or fully applied. It never force-pushes or rewrites history.
+Not until you press Apply. The agent commits to `stile/<session>` in a separate worktree. Apply copies the session's commits onto the branch your checkout is on, as one commit or one by one, only once every hunk is accepted and the files it touches are clean. The result is built off your checkout and lands with one `git merge --ff-only`, so your branch is either untouched or fully applied. It never force-pushes or rewrites your branch's history.
 </details>
 
 <details>

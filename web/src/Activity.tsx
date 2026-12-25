@@ -24,6 +24,8 @@ export function ActivityMark({ projectId, session }: { projectId: string; sessio
       ? { kind, label: "Agent stopped", word: "Stopped", icon: "stopped" as const }
       : session.sync?.state === "needed"
         ? { kind: "sync", label: conflictLabel(session.sync), word: "Conflicts", icon: "conflict" as const }
+        : session.sync?.state === "untested" && kind !== "working"
+          ? { kind: "untested", label: "Not re-tested since the update", word: "Not re-tested", icon: "refresh" as const }
         : null;
   if (mark) {
     return (

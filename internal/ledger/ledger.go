@@ -69,6 +69,7 @@ type FileChange struct {
 	File     string `json:"file"`
 	Reason   string `json:"reason"`
 	Accepted bool   `json:"accepted"`
+	Changed  bool   `json:"changed_by_update,omitempty"`
 }
 
 type Result struct {

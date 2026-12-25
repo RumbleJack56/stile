@@ -23,8 +23,8 @@ example:
 
 It refuses, changes nothing and exits 1 when:
   - <ref> names no commit in the project
-  - the shadow branch already has commits of its own (moving it later needs a
-    rebase, which stile does not do yet)
+  - the shadow branch already has commits of its own. If the human's branch
+    moved on, they press "Bring up to date" on the session page instead
   - the worktree has uncommitted changes, new files included
   - the worktree is not on its shadow branch (detached HEAD, or another branch)
   - this directory is not a session worktree: it needs the worktree path

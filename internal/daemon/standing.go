@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log"
@@ -113,13 +114,44 @@ func (s *projectStore) standingOf(project Project, session Session, damage Damag
 	return found, nil
 }
 
+func (s *projectStore) announceStanding(projectID string) {
+	s.events.publish(event{Type: standingEvent, Project: projectID})
+}
+
+func (s *projectStore) syncOf(project Project, session Session, needed *Sync, refs map[string]string) *Sync {
+	if session.Archived != nil {
+		return nil
+	}
+	if needed != nil {
+		return needed
+	}
+	found := s.untested(project.ID, session.ID)
+	if found == nil || !s.hasUnapplied(project, session, refs) {
+		return nil
+	}
+	return found
+}
+
+func (s *projectStore) hasUnapplied(project Project, session Session, refs map[string]string) bool {
+	tip := refs[session.ref()]
+	if tip == session.BaseCommit {
+		return false
+	}
+	applied, err := s.settleApplied(project, session.ID)
+	if err != nil {
+		log.Printf("reading what session %q applied: %v", session.ID, err)
+		return true
+	}
+	return tip == "" || applied.state(project.Path, session, tip, cmp.Or(refs[refs["HEAD"]], "HEAD")).from != tip
+}
+
 func (s *projectStore) answer(projectID, sessionID string, found *Sync) *Sync {
 	before, _ := s.answered.Swap(sessionKey(projectID, sessionID), found)
 	if last, _ := before.(*Sync); !reflect.DeepEqual(last, found) {
 		if _, due := s.announcements.LoadOrStore(projectID, true); !due {
 			time.AfterFunc(standingDelay, func() {
 				s.announcements.Delete(projectID)
-				s.events.publish(event{Type: standingEvent, Project: projectID})
+				s.announceStanding(projectID)
 			})
 		}
 	}
@@ -132,8 +164,8 @@ func (s *projectStore) handleStanding(w http.ResponseWriter, req *http.Request) 
 		return
 	}
 	refs := refsOf(project)
-	found, _ := s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
-	writeJSON(w, found)
+	needed, _ := s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
+	writeJSON(w, s.syncOf(project, session, needed, refs))
 }
 
 func refsOf(project Project) map[string]string {

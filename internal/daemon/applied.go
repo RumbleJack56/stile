@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"stile/internal/gitdeps"
 )
@@ -85,19 +86,44 @@ func (a applications) state(repo string, session Session, tip, head string) appl
 	if last == "" {
 		last = tip
 	}
-	whole := 0
-	for index, applied := range a {
-		if applied.Base == session.BaseCommit {
-			whole = index
-		}
-	}
-	if lacks := a[whole:].lackingBranch(repo, head, last != tip); lacks != "" {
+	if lacks := a.current(session).lackingBranch(repo, head, last != tip); lacks != "" {
 		return appliedState{from: session.BaseCommit, lacks: lacks}
 	}
 	if gitdeps.IsAncestor(repo, session.BaseCommit, last) && gitdeps.IsAncestor(repo, last, tip) {
 		return appliedState{from: last}
 	}
 	return appliedState{from: session.BaseCommit, rewritten: true}
+}
+
+func (a applications) current(session Session) applications {
+	whole := 0
+	for index, applied := range a {
+		if applied.Base == session.BaseCommit {
+			whole = index
+		}
+	}
+	return a[whole:]
+}
+
+func (a applications) onAnotherBranch(repo string, session Session, head string) (string, error) {
+	for _, applied := range a.current(session) {
+		if applied.isIn(repo, head) {
+			continue
+		}
+		if applied.isIn(repo, "refs/heads/"+applied.Branch) {
+			return applied.Branch, nil
+		}
+		branches, err := gitdeps.BranchesContaining(repo, applied.Commits[len(applied.Commits)-1])
+		if err != nil {
+			return "", err
+		}
+		for _, branch := range branches {
+			if !strings.HasPrefix(branch, sessionBranchPrefix) {
+				return branch, nil
+			}
+		}
+	}
+	return "", nil
 }
 
 func (a applications) lackingBranch(repo, head string, inCheckout bool) string {

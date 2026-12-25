@@ -68,6 +68,10 @@ func nothingChanged(cause string, err error) error {
 	return failure
 }
 
+func rewrittenBlocker(applied applications, session Session) string {
+	return fmt.Sprintf("The agent rewrote commits that are already applied, so Stile cannot tell what is new. Keep the new work on another branch, run `git reset --keep %.7s` in %s, and have the agent add its fix as a new commit.", applied[len(applied)-1].Tip, session.Worktree)
+}
+
 func (s *projectStore) applyCheck(project Project, session Session, commits []gitdeps.BranchCommit, generated map[string]bool) (applyStatus, error) {
 	status := applyStatus{Blockers: []string{}}
 	block := func(format string, values ...any) {
@@ -82,14 +86,19 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	if len(commits) > 0 {
 		status.Tip = commits[0].ID
 	}
-	state := applied.state(project.Path, session, status.Tip, "HEAD")
+	head, headErr := gitdeps.HeadCommit(project.Path)
+	state := applied.state(project.Path, session, status.Tip, cmp.Or(head, "HEAD"))
 	status.from, status.Lacks = state.from, state.lacks
 	waiting := commitsAfter(state.from, commits)
 	if state.rewritten {
-		last := applied[len(applied)-1].Tip
-		block("The agent rewrote commits that are already applied, so Stile cannot tell what is new. Keep the new work on another branch, run `git reset --keep %.7s` in %s, and have the agent add its fix as a new commit.", last, session.Worktree)
+		block("%s", rewrittenBlocker(applied, session))
 	}
 	status.Commits = len(waiting)
+	if status.Tip == "" {
+		if status.Tip, err = gitdeps.ResolveCommit(project.Path, session.ref()); err != nil {
+			return applyStatus{}, err
+		}
+	}
 	switch {
 	case len(applied) > 0 && len(waiting) == 0:
 		block("This session is already applied to %s.", applied[len(applied)-1].Branch)
@@ -110,9 +119,9 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	} else {
 		block("Your checkout is not on a branch: check out the branch to apply to.")
 	}
-	if head, err := gitdeps.HeadCommit(project.Path); err == nil {
+	if headErr == nil {
 		status.Head = head
-		status.Moved = head != cmp.Or(applied.lastCommit(), session.BaseCommit)
+		status.Moved = head != session.BaseCommit && head != applied.lastCommit()
 	}
 
 	uncommitted, err := gitdeps.HasUncommittedChanges(session.Worktree, ".")

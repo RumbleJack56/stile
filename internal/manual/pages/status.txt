@@ -19,6 +19,10 @@ output, text:
   agent:    idle | working | stopped, last heard <time>
   warning:  another agent is live ...            (only when there is one)
   unfinished: work was left here (run stile handover)      (only when it was)
+  sync:     this branch was updated onto <branch> and is not re-tested. These
+            files changed under you: <files>. Read them again, run the tests,
+            then run stile sync done --summary "<what you ran>"
+                                                 (only after an update)
   reviews:  pending: 1, 2 (run stile review)     (only when a review is waiting)
   sync:     needed: conflicts with <branch> in <files>     (only when it does)
   sibling:  <session id> (<state>) "<title>" changed <files>; so did you:
@@ -34,7 +38,7 @@ output, --json:
   "reviews_pending":[1,2],
   "siblings":[{"id","title","state","changed","files","conflicts",
   "uncommitted"}],
-  "sync":{"state":"needed","branch","files"}}
+  "sync":{"state":"untested","branch":"main","files":["orders.go"]}}
   "session" is null in the human's own checkout and an object inside a session
   worktree. That is how you tell which one you are in. "created_at" is an
   RFC 3339 UTC time and is absent for a session made before it was recorded.
@@ -47,10 +51,15 @@ output, --json:
   "reviews_pending" lists the numbers of the human's submitted reviews you have
   not closed. When it is not empty, run `stile review` and address them before
   any other work. It is always an array, empty outside a session.
-  "sync" is there when your commits that are not applied yet conflict with the
-  branch the human's checkout is on, both as one commit and one by one. "files"
-  are those that clash. It is absent when they apply, or the check fails. Do not
-  rebase: name the files to the human when you end your turn.
+  "sync" is about your branch and the human's, absent when there is nothing to
+  say. "state" is "needed" when your commits that are not applied yet conflict
+  with the branch their checkout is on, both as one commit and one by one;
+  "files" are those that clash. It is absent when they apply, or the check
+  fails. Do not rebase: name the files to the human when you end your turn.
+  "state" is "untested" after the human brought this session up to date and
+  until `stile sync done`, while commits are not applied: Stile rebased yours
+  onto their "branch", so read "files" again (what that branch changed), run the
+  tests, then report with `stile sync done`. "needed" comes first.
   "siblings" lists the project's other sessions with changes that are not
   applied yet. It is absent when there are none. "changed" is every file such a
   session changed, committed or not: before you edit one of them, ask the human
