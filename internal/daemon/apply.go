@@ -2,7 +2,6 @@ package daemon
 
 import (
 	"cmp"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -57,7 +56,7 @@ func (f *applyFailure) Error() string {
 	return f.Message
 }
 
-func notApplied(cause string, err error) error {
+func nothingChanged(cause string, err error) error {
 	failure := &applyFailure{Message: "Nothing was changed: " + cause + "."}
 	if err != nil {
 		lines := slices.DeleteFunc(strings.Split(err.Error(), "\n"), func(line string) bool { return strings.HasPrefix(line, "hint:") })
@@ -255,7 +254,7 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 		return Applied{}, &requestError{http.StatusBadRequest, "unknown way to apply: reload the page, then apply again"}
 	}
 	if err := gitdeps.CheckCommitter(project.Path); err != nil {
-		return Applied{}, notApplied("git does not know who you are: set user.name and user.email with `git config`, then apply again", err)
+		return Applied{}, nothingChanged("git does not know who you are: set user.name and user.email with `git config`, then apply again", err)
 	}
 
 	merger, err := gitdeps.NewMerger(project.Path)
@@ -266,19 +265,19 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 	result, err := input.build(merger, request.Strategy, session)
 	switch {
 	case errors.Is(err, gitdeps.ErrTooSlow):
-		return Applied{}, notApplied("git did not finish in time, perhaps while a signing prompt was waiting: apply again", err)
+		return Applied{}, nothingChanged("git did not finish in time, perhaps while a signing prompt was waiting: apply again", err)
 	case errors.Is(err, gitdeps.ErrSigning):
-		return Applied{}, notApplied("git could not sign the commit: check your signing key, then apply again", err)
+		return Applied{}, nothingChanged("git could not sign the commit: check your signing key, then apply again", err)
 	case err != nil:
-		return Applied{}, notApplied("git could not build the commits: see what it said", err)
+		return Applied{}, nothingChanged("git could not build the commits: see what it said", err)
 	case result.conflicted:
 		what := "the session"
 		if result.stoppedAt != nil {
 			what = fmt.Sprintf("commit %q", result.stoppedAt.Subject)
 		}
-		return Applied{}, notApplied(fmt.Sprintf("%s conflicts with %s", what, status.Branch), nil)
+		return Applied{}, nothingChanged(fmt.Sprintf("%s conflicts with %s", what, status.Branch), nil)
 	case len(result.commits) == 0:
-		return Applied{}, notApplied(status.Branch+" already has these changes", nil)
+		return Applied{}, nothingChanged(status.Branch+" already has these changes", nil)
 	}
 
 	branch, _ := gitdeps.CurrentBranch(project.Path)
@@ -294,12 +293,12 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 		return Applied{}, err
 	}
 	if lock != "" {
-		return Applied{}, notApplied(fmt.Sprintf("another git command is working in your checkout: wait for it, or delete %s if none is running", lock), nil)
+		return Applied{}, nothingChanged(fmt.Sprintf("another git command is working in your checkout: wait for it, or delete %s if none is running", lock), nil)
 	}
 
 	applied := Applied{At: time.Now().UTC(), Branch: status.Branch, From: status.Head, Commits: result.commits, Strategy: request.Strategy, Tip: status.Tip, Pending: true}
 	if err := s.writeApplied(project.ID, session.ID, applied); err != nil {
-		return Applied{}, notApplied("Stile could not record the Apply first: "+err.Error(), nil)
+		return Applied{}, nothingChanged("Stile could not record the Apply first: "+err.Error(), nil)
 	}
 	target := result.commits[len(result.commits)-1]
 	files, err := gitdeps.ChangedFiles(project.Path, status.Head, target)
@@ -323,9 +322,9 @@ func (s *projectStore) apply(project Project, session Session, request applyRequ
 		return Applied{}, &applyFailure{Message: fmt.Sprintf("git stopped part way: %s did not move, but run `git status` in %s before you apply again.", status.Branch, project.Path), Output: fmt.Sprint(failed)}
 	}
 	if errors.Is(failed, gitdeps.ErrTooSlow) {
-		return Applied{}, notApplied("git did not finish in time: apply again", failed)
+		return Applied{}, nothingChanged("git did not finish in time: apply again", failed)
 	}
-	return Applied{}, notApplied("git would not update your checkout: clear what it names, then apply again", failed)
+	return Applied{}, nothingChanged("git would not update your checkout: clear what it names, then apply again", failed)
 }
 
 func (s *projectStore) handleApply(w http.ResponseWriter, req *http.Request) {
@@ -338,13 +337,6 @@ func (s *projectStore) handleApply(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 	applied, err := s.apply(project, session, request)
-	var failure *applyFailure
-	if errors.As(err, &failure) {
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusConflict)
-		json.NewEncoder(w).Encode(failure)
-		return
-	}
 	if err != nil {
 		writeFailure(w, err, "apply the session")
 		return

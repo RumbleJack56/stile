@@ -3,6 +3,7 @@ package daemon
 import (
 	"net/http"
 
+	"stile/internal/gitdeps"
 	"stile/internal/ledger"
 )
 
@@ -28,9 +29,13 @@ type overviewCommit struct {
 	FileChanges []ledger.FileChange `json:"file_changes"`
 }
 
+const ignoredListed = 3
+
 type sessionOverview struct {
-	Commits []overviewCommit `json:"commits"`
-	Apply   applyStatus      `json:"apply"`
+	Commits      []overviewCommit `json:"commits"`
+	Apply        applyStatus      `json:"apply"`
+	Ignored      []string         `json:"ignored,omitempty"`
+	IgnoredCount int              `json:"ignored_count,omitempty"`
 }
 
 func (s *projectStore) describeOverview(project Project, session Session) (sessionOverview, error) {
@@ -60,10 +65,22 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		}
 		overview.Commits = append(overview.Commits, entry)
 	}
+	if session.Archived != nil {
+		overview.Apply.Blockers = []string{}
+		overview.Apply.Applied, err = s.readApplied(project.ID, session.ID)
+		return overview, err
+	}
 	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
 	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
+	if overview.Apply.Applied != nil {
+		_, ignored, err := gitdeps.WorktreeChanges(session.Worktree)
+		if err != nil {
+			return sessionOverview{}, err
+		}
+		overview.Ignored, overview.IgnoredCount = ignored[:min(len(ignored), ignoredListed)], len(ignored)
+	}
 	return overview, nil
 }
 

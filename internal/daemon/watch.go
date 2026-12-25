@@ -114,6 +114,7 @@ func (s *projectStore) changedAgents(seen map[string]string) []event {
 }
 
 func (s *projectStore) sessionFingerprint(projectID, sessionID string) string {
+	defer s.lockSession(projectID, sessionID)()
 	project, err := s.get(projectID)
 	if err != nil {
 		return ""
@@ -122,7 +123,10 @@ func (s *projectStore) sessionFingerprint(projectID, sessionID string) string {
 	if err != nil {
 		return ""
 	}
-	tip, _ := gitdeps.ResolveCommit(project.Path, "refs/heads/"+session.Branch)
+	if session.Archived != nil {
+		return "archived"
+	}
+	tip, _ := gitdeps.ResolveCommit(project.Path, session.ref())
 	work, _ := gitdeps.WorktreeFingerprint(session.Worktree)
 	return tip + "|" + work
 }

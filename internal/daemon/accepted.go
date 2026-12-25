@@ -56,7 +56,7 @@ func (s *projectStore) setAccepted(project Project, session Session, request acc
 	if len(request.Changes) == 0 {
 		return &requestError{http.StatusBadRequest, "name at least one change"}
 	}
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {
 		return err
 	}

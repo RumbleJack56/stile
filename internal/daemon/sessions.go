@@ -45,6 +45,7 @@ type Session struct {
 	Worktree   string    `json:"worktree"`
 	CreatedAt  time.Time `json:"created_at,omitzero"`
 	Brief      string    `json:"brief,omitempty"`
+	Archived   *Archive  `json:"archived,omitempty"`
 }
 
 const uncommittedSelection = "uncommitted"
@@ -108,6 +109,9 @@ func (s *projectStore) listItems(project Project, sessions []Session) []SessionL
 	for index, session := range sessions {
 		activity := activities[index]
 		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt, Damage: s.inspect(project, session, branches)}
+		if item.Damaged != "" {
+			item.Archived = nil
+		}
 		for _, moment := range []time.Time{activity.Since, activity.LastSeen} {
 			if moment.After(item.LastActive) {
 				item.LastActive = moment
@@ -389,17 +393,23 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		return sessionDetail{}, err
 	}
 
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {
 		return sessionDetail{}, err
 	}
 	detail.CommitsAhead = len(commits)
 
 	var uncommitted []gitdeps.FileLines
-	snapshot, snapshotErr := gitdeps.ViewWorktree(session.Worktree)
-	defer snapshot.Close()
-	if snapshotErr == nil {
-		uncommitted, snapshotErr = snapshot.FileLines()
+	var snapshot gitdeps.Snapshot
+	var snapshotErr error
+	if session.Archived == nil {
+		snapshot, snapshotErr = gitdeps.ViewWorktree(session.Worktree)
+		defer snapshot.Close()
+		if snapshotErr == nil {
+			uncommitted, snapshotErr = snapshot.FileLines()
+		}
+	} else if selection == uncommittedSelection {
+		selection = ""
 	}
 	generated, err := findGenerated(project, session, append(filesOf(commits), uncommitted...))
 	if err != nil {

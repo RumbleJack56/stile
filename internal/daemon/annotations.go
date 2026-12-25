@@ -152,11 +152,18 @@ func (s *projectStore) branchCommit(project Project, session Session, ref string
 	if strings.HasPrefix(ref, "-") {
 		return gitdeps.BranchCommit{}, &requestError{http.StatusBadRequest, "invalid commit: it must not start with '-'"}
 	}
-	id, err := gitdeps.ResolveCommit(session.Worktree, ref)
+	dir := session.Worktree
+	if session.Archived != nil {
+		dir = project.Path
+		if rest, found := strings.CutPrefix(ref, defaultCommitRef); found {
+			ref = session.ref() + rest
+		}
+	}
+	id, err := gitdeps.ResolveCommit(dir, ref)
 	if err != nil {
 		return gitdeps.BranchCommit{}, &requestError{http.StatusBadRequest, err.Error()}
 	}
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {
 		return gitdeps.BranchCommit{}, err
 	}
