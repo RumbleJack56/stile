@@ -56,6 +56,7 @@ type commitSummary struct {
 	Removed  int  `json:"removed"`
 	Large    bool `json:"large"`
 	Accepted bool `json:"accepted,omitempty"`
+	Applied  bool `json:"applied,omitempty"`
 }
 
 type uncommittedSummary struct {
@@ -419,8 +420,14 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 	if err != nil {
 		return sessionDetail{}, err
 	}
-	for _, commit := range commits {
+	applied, err := s.settleApplied(project, session.ID)
+	if err != nil {
+		return sessionDetail{}, err
+	}
+	waiting := len(unappliedCommits(project, session, applied, commits))
+	for position, commit := range commits {
 		summary := summarizeCommit(commit, generated)
+		summary.Applied = position >= waiting
 		if ids := accepted[commit.ID]; len(ids) > 0 {
 			derived, err := s.hunks.derive(project.Path, commit, generated)
 			if err != nil {

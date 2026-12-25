@@ -741,3 +741,11 @@ func HasStagedChanges(repoRoot string) (bool, error) {
 	}
 	return output != "", nil
 }
+
+func HasCommit(repoRoot, branch, commit string) bool {
+	if IsAncestor(repoRoot, commit, branch) {
+		return true
+	}
+	output, err := quick.run(repoRoot, "cherry", branch, commit, commit+"^")
+	return err == nil && strings.HasPrefix(output, "-")
+}

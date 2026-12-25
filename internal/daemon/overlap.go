@@ -39,12 +39,16 @@ type branchPair struct {
 	other branchPart
 }
 
-func workOf(project Project, session Session) (sessionWork, error) {
+func (s *projectStore) workOf(project Project, session Session) (sessionWork, error) {
 	tip, err := gitdeps.ResolveCommit(project.Path, session.ref())
 	if err != nil {
 		return sessionWork{}, err
 	}
-	fork, err := gitdeps.MergeBase(project.Path, session.BaseCommit, tip)
+	applied, err := s.settleApplied(project, session.ID)
+	if err != nil {
+		return sessionWork{}, err
+	}
+	fork, err := gitdeps.MergeBase(project.Path, unappliedFrom(project.Path, session, applied, tip), tip)
 	if err != nil {
 		return sessionWork{}, err
 	}
@@ -117,17 +121,7 @@ func (s *projectStore) sibling(project Project, own sessionWork, other Session, 
 	if err := s.inspect(project, other, refs).Refusal(); err != nil {
 		return nil, err
 	}
-	applied, err := s.settleApplied(project, other.ID)
-	if err != nil {
-		return nil, err
-	}
-	if applied != nil {
-		tip, err := gitdeps.ResolveCommit(project.Path, other.ref())
-		if err != nil || applied.Tip == "" || applied.Tip == tip {
-			return nil, err
-		}
-	}
-	theirs, err := workOf(project, other)
+	theirs, err := s.workOf(project, other)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +148,7 @@ func (s *projectStore) siblings(project Project, session Session) []Sibling {
 	if session.Archived != nil {
 		return siblings
 	}
-	own, err := workOf(project, session)
+	own, err := s.workOf(project, session)
 	if err != nil {
 		log.Printf("finding the siblings of session %q: %v", session.ID, err)
 		return siblings
