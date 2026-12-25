@@ -133,7 +133,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
   - Comments and pinned reviews are not rewritten. Old commit ids are looked up through the saved map.
   - The agent's chat still remembers the old files. Its next `stile status` says the branch was updated and which files `main` changed: read them again, run the tests, then report (proposed: `stile sync done --summary`). Until then Apply warns "not re-tested since the update" but still works.
   - *Done when:* a session behind by three commits, one of them its own, updates in one click, keeps its explanations and clean accepts, and its agent re-checks it unprompted.
-- [ ] **H4 (M). Bring up to date, with a conflict.**
+- [ ] **H4 (M), built, in #37. Bring up to date, with a conflict.**
   - The page names the files and both sides' commits before the click. After it, the worktree is left mid-rebase and the branch stays at the old tip until the end.
   - `stile status` tells the agent. It edits the files, runs `git add`, then `stile sync --continue`, which may stop at the next commit. A conflict is not an error exit. If both sides changed the same behaviour, the agent asks the human first.
   - Cancel puts everything back. Every hunk from a conflicted commit needs a new accept.
