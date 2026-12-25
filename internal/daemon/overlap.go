@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"log"
 	"net/http"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -17,6 +18,7 @@ type Sibling struct {
 	ID          string   `json:"id"`
 	Title       string   `json:"title"`
 	State       string   `json:"state"`
+	Changed     []string `json:"changed"`
 	Files       []string `json:"files"`
 	Conflicts   []string `json:"conflicts"`
 	Uncommitted []string `json:"uncommitted"`
@@ -58,7 +60,7 @@ func (s *projectStore) workOf(project Project, session Session) (sessionWork, er
 	}
 	uncommitted, err := gitdeps.UncommittedPaths(session.Worktree)
 	if err != nil {
-		return sessionWork{}, err
+		log.Printf("comparing only the commits of session %q with its siblings: %v", session.ID, err)
 	}
 	slices.Sort(uncommitted)
 	files := slices.Concat(committed, uncommitted)
@@ -66,20 +68,36 @@ func (s *projectStore) workOf(project Project, session Session) (sessionWork, er
 	return sessionWork{branchPart: branchPart{fork, tip}, files: slices.Compact(files), uncommitted: uncommitted}, nil
 }
 
+func covers(sortedSet []string, file string) bool {
+	for path := file; path != "."; path = filepath.Dir(path) {
+		if _, found := slices.BinarySearch(sortedSet, path); found {
+			return true
+		}
+	}
+	next, _ := slices.BinarySearch(sortedSet, file+"/")
+	return next < len(sortedSet) && strings.HasPrefix(sortedSet[next], file+"/")
+}
+
 func within(files []string, sortedSets ...[]string) []string {
 	kept := []string{}
 	for _, file := range files {
-		if slices.ContainsFunc(sortedSets, func(set []string) bool {
-			_, found := slices.BinarySearch(set, file)
-			return found
-		}) {
+		if slices.ContainsFunc(sortedSets, func(set []string) bool { return covers(set, file) }) {
 			kept = append(kept, file)
 		}
 	}
 	return kept
 }
 
-func (p branchPair) conflictingNames() ([]string, error) {
+func allNames(files []string, changes []gitdeps.CommitChanges) []string {
+	var names []string
+	for _, file := range files {
+		names = append(names, gitdeps.NamesOf(file, changes)...)
+	}
+	slices.Sort(names)
+	return names
+}
+
+func (p branchPair) conflictingNames(changes []gitdeps.CommitChanges) ([]string, error) {
 	merger, err := gitdeps.NewScratchMerger(p.repo)
 	if err != nil {
 		return nil, err
@@ -87,34 +105,25 @@ func (p branchPair) conflictingNames() ([]string, error) {
 	defer merger.Close()
 
 	merged, err := merger.Merge(p.one.fork, p.one.tip, p.other.tip)
-	if err != nil {
+	if err != nil || len(merged.Files) == 0 {
 		return nil, err
 	}
-	conflicting := merged.Files
-	if len(conflicting) > 0 && p.one.fork != p.other.fork {
-		merged, err := merger.Merge(p.other.fork, p.one.tip, p.other.tip)
-		if err != nil {
-			return nil, err
-		}
-		conflicting = within(conflicting, merged.Files)
-	}
-	if len(conflicting) == 0 {
-		return nil, nil
-	}
-	var changes []gitdeps.CommitChanges
-	for _, part := range []branchPart{p.one, p.other} {
+	for _, part := range []branchPart{p.other, p.one} {
 		commits, err := gitdeps.ListChanges(p.repo, part.fork, part.tip)
 		if err != nil {
 			return nil, err
 		}
-		changes = append(changes, commits...)
+		changes = slices.Concat(commits, changes)
 	}
-	var names []string
-	for _, file := range conflicting {
-		names = append(names, gitdeps.NamesOf(file, changes)...)
+	conflicting := allNames(merged.Files, changes)
+	if p.one.fork != p.other.fork {
+		merged, err := merger.Merge(p.other.fork, p.one.tip, p.other.tip)
+		if err != nil {
+			return nil, err
+		}
+		conflicting = within(conflicting, allNames(merged.Files, changes))
 	}
-	slices.Sort(names)
-	return names, nil
+	return conflicting, nil
 }
 
 func (s *projectStore) sibling(project Project, own sessionWork, other Session, refs map[string]bool) (*Sibling, error) {
@@ -125,22 +134,37 @@ func (s *projectStore) sibling(project Project, own sessionWork, other Session, 
 	if err != nil {
 		return nil, err
 	}
-	shared := within(own.files, theirs.files)
-	if len(shared) == 0 {
+	if len(theirs.files) == 0 {
 		return nil, nil
+	}
+	var renames []gitdeps.CommitChanges
+	theirNames, theirUncommitted := theirs.files, theirs.uncommitted
+	if own.fork != theirs.fork {
+		renamed, err := gitdeps.Renames(project.Path, own.fork, theirs.fork)
+		if err != nil {
+			return nil, err
+		}
+		renames = append(renames, renamed)
+		theirNames, theirUncommitted = allNames(theirs.files, renames), allNames(theirs.uncommitted, renames)
+	}
+	found := &Sibling{ID: other.ID, Title: other.Title, Changed: theirs.files, Files: within(own.files, theirNames), Conflicts: []string{}, Uncommitted: []string{}}
+	if len(found.Files) == 0 {
+		return found, nil
 	}
 
 	pair := branchPair{project.Path, own.branchPart, theirs.branchPart}
 	if pair.one.tip > pair.other.tip {
 		pair.one, pair.other = pair.other, pair.one
 	}
-	once, _ := s.overlaps.LoadOrStore(pair, sync.OnceValues(pair.conflictingNames))
+	once, _ := s.overlaps.LoadOrStore(pair, sync.OnceValues(func() ([]string, error) { return pair.conflictingNames(renames) }))
 	conflicting, err := once.(func() ([]string, error))()
 	if err != nil {
 		s.overlaps.Delete(pair)
 		return nil, err
 	}
-	return &Sibling{ID: other.ID, Title: other.Title, Files: shared, Conflicts: within(shared, conflicting), Uncommitted: within(shared, own.uncommitted, theirs.uncommitted)}, nil
+	found.Conflicts = within(found.Files, conflicting)
+	found.Uncommitted = within(found.Files, own.uncommitted, theirUncommitted)
+	return found, nil
 }
 
 func (s *projectStore) siblings(project Project, session Session) []Sibling {
