@@ -273,7 +273,10 @@ func (s *projectStore) continueSync(project Project, sessionID string) (*Sync, e
 			return nil, err
 		}
 		s.announceStanding(project.ID)
-		if next != "" && next != stopped || !resumable {
+		if !resumable {
+			return refuse("%s", tornStop)
+		}
+		if next != "" && next != stopped {
 			return syncingNow(project, session, run), nil
 		}
 		return refuse("git could not go on. Clear what it names, %s git said: %s", again, said)
