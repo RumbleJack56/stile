@@ -53,7 +53,7 @@ func lockedFolder(root string) (folder string) {
 
 func (s *projectStore) archivableTip(project Project, session Session, shown string) (string, error) {
 	refuse := func(format string, values ...any) (string, error) {
-		return "", &requestError{http.StatusConflict, fmt.Sprintf(format, values...)}
+		return "", &requestError{http.StatusConflict, "Not archived: " + fmt.Sprintf(format, values...)}
 	}
 
 	applied, err := s.settleApplied(project, session.ID)
@@ -138,7 +138,7 @@ func (s *projectStore) archive(project Project, sessionID, shown string) error {
 	defer s.applyLocks.lock(project.ID)()
 	defer s.lockSession(project.ID, sessionID)()
 	if s.serving.Err() != nil {
-		return &requestError{http.StatusConflict, "Stile is stopping, so nothing was archived: run `stile open`, then archive again"}
+		return &requestError{http.StatusConflict, "Not archived: Stile is stopping. Run `stile open`, then archive again"}
 	}
 
 	session, err := s.getSession(project.ID, sessionID)
@@ -150,7 +150,7 @@ func (s *projectStore) archive(project Project, sessionID, shown string) error {
 	}
 	branches, _ := gitdeps.Branches(project.Path)
 	if found := s.inspect(project, session, branches); found.Damaged != "" {
-		return &requestError{http.StatusConflict, fmt.Sprintf("this session is damaged (%s): fix that first, then archive", strings.TrimSuffix(found.Damaged, "."))}
+		return &requestError{http.StatusConflict, fmt.Sprintf("Not archived: this session is damaged (%s). Fix that first, then archive", strings.TrimSuffix(found.Damaged, "."))}
 	}
 	tip, err := s.archivableTip(project, session, shown)
 	if err != nil {

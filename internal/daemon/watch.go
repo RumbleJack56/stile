@@ -78,6 +78,7 @@ func (s *projectStore) pollSession(ctx context.Context, projectID, sessionID str
 			next := s.sessionFingerprint(projectID, sessionID)
 			if next != last {
 				last = next
+				s.lockSession(projectID, sessionID)()
 				s.events.publish(event{Type: changedEvent, Project: projectID, Session: sessionID})
 			}
 		}
@@ -114,7 +115,6 @@ func (s *projectStore) changedAgents(seen map[string]string) []event {
 }
 
 func (s *projectStore) sessionFingerprint(projectID, sessionID string) string {
-	defer s.lockSession(projectID, sessionID)()
 	project, err := s.get(projectID)
 	if err != nil {
 		return ""

@@ -9,7 +9,6 @@ export type ProjectSummary = Project & {
   working: number;
   last_active: string;
   missing: boolean;
-  archived: number;
   recent: Session[];
 };
 

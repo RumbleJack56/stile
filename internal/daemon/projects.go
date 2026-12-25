@@ -50,7 +50,6 @@ type projectStore struct {
 type projectSummary struct {
 	Project
 	Sessions   int               `json:"sessions"`
-	Archived   int               `json:"archived"`
 	Working    int               `json:"working"`
 	LastActive time.Time         `json:"last_active"`
 	Missing    bool              `json:"missing"`
@@ -168,7 +167,7 @@ func (s *projectStore) summarize(project Project) projectSummary {
 		}
 	}
 	items = slices.DeleteFunc(items, func(item SessionListItem) bool { return item.Archived != nil })
-	summary.Sessions, summary.Archived = len(items), len(sessions)-len(items)
+	summary.Sessions = len(items)
 	slices.SortStableFunc(items, func(a, b SessionListItem) int {
 		return b.LastActive.Compare(a.LastActive)
 	})
