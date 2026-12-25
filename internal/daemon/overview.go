@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"net/http"
+	"slices"
 
 	"stile/internal/gitdeps"
 	"stile/internal/ledger"
@@ -76,9 +77,8 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	}
 	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
 	if overview.Apply.Applied == nil {
-		overview.Siblings = s.siblings(project, session)
-	}
-	if overview.Apply.Applied != nil {
+		overview.Siblings = slices.DeleteFunc(s.siblings(project, session), func(sibling Sibling) bool { return len(sibling.Files) == 0 })
+	} else {
 		_, ignored, err := gitdeps.WorktreeChanges(session.Worktree)
 		if err != nil {
 			return sessionOverview{}, err
