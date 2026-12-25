@@ -1,11 +1,13 @@
 package commands
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"stile/internal/daemon"
@@ -61,10 +63,12 @@ func Status(args []string) int {
 			return failure("status", err)
 		}
 		report.ReviewsPending = pendingNumbers(reviews)
-		if report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID); err != nil {
-			return failure("status", err)
-		}
-		if report.Sync, err = ws.info.Standing(ws.project.ID, session.ID); err != nil {
+		var checking sync.WaitGroup
+		var syncErr error
+		checking.Go(func() { report.Sync, syncErr = ws.info.Standing(ws.project.ID, session.ID) })
+		report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID)
+		checking.Wait()
+		if err := cmp.Or(err, syncErr); err != nil {
 			return failure("status", err)
 		}
 	}
@@ -111,8 +115,19 @@ func Status(args []string) int {
 	return 0
 }
 
+const siblingFilesShown = 20
+
 func printSibling(sibling daemon.Sibling) {
-	line := fmt.Sprintf("sibling:  %s (%s) %q shares %s", sibling.ID, sibling.State, sibling.Title, strings.Join(sibling.Files, ", "))
+	changed := sibling.Changed
+	more := ""
+	if len(changed) > siblingFilesShown {
+		changed = changed[:siblingFilesShown]
+		more = fmt.Sprintf(" and %d more (all in --json)", len(sibling.Changed)-siblingFilesShown)
+	}
+	line := fmt.Sprintf("sibling:  %s (%s) %q changed %s%s", sibling.ID, sibling.State, sibling.Title, strings.Join(changed, ", "), more)
+	if len(sibling.Files) > 0 {
+		line += "; so did you: " + strings.Join(sibling.Files, ", ")
+	}
 	if len(sibling.Conflicts) > 0 {
 		line += "; would conflict in " + strings.Join(sibling.Conflicts, ", ")
 	}

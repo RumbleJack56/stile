@@ -117,11 +117,11 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     return commitIn(router.state.location) !== commitIn(router.state.resolvedLocation);
   }
 
-  function goTo(next: Walk, inMode: ReviewMode = mode) {
+  function goTo(next: Walk, inMode: ReviewMode = mode, lead = "") {
     if (subtaskIsLoading()) return;
     flushSync(() => place(next, inMode));
     bringIntoView(next);
-    announce(inMode === "steps" ? `Step ${next.step} of ${counts[next.hunk]}, hunk ${next.hunk + 1} of ${hunks.length}` : `Hunk ${next.hunk + 1} of ${hunks.length}`);
+    announce(lead + (inMode === "steps" ? `Step ${next.step} of ${counts[next.hunk]}, hunk ${next.hunk + 1} of ${hunks.length}` : `Hunk ${next.hunk + 1} of ${hunks.length}`));
   }
 
   function now(): Walk | null {
@@ -191,8 +191,8 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     goTo({ hunk: index, step: 1 });
   }
 
-  function jumpToHunk(index: number) {
-    goTo({ hunk: index, step: 1 });
+  function jumpToHunk(index: number, lead?: string) {
+    goTo({ hunk: index, step: 1 }, mode, lead);
   }
 
   function switchMode(next: ReviewMode) {
@@ -205,5 +205,5 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     announce(next === "steps" ? "Step mode: j and k walk each change inside a hunk" : "Hunk mode: j and k move a hunk at a time");
   }
 
-  return { walkRef, unseen, follow, counts, current, mode, stepping: mode === "steps", move, moveFile, jumpToHunk, switchMode };
+  return { walkRef, unseen, follow, counts, current, mode, stepping: mode === "steps", move, moveFile, jumpToHunk, switchMode, subtaskIsLoading };
 }

@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"log"
 	"regexp"
 	"slices"
 	"strings"
@@ -171,17 +170,6 @@ func touching(names []string, commits []gitdeps.CommitChanges) []gitdeps.Commit 
 	}
 	slices.Reverse(found)
 	return found
-}
-
-func (s *projectStore) predictApply(project Project, session Session, status applyStatus) map[string]mergePrediction {
-	if !status.Ready {
-		return nil
-	}
-	predictions, err := s.predict(mergeInput{repo: project.Path, base: session.BaseCommit, onto: status.Head, tip: status.Tip})
-	if err != nil {
-		log.Printf("predict a merge in %s: %v", project.Path, err)
-	}
-	return predictions
 }
 
 func (s *projectStore) predict(input mergeInput) (map[string]mergePrediction, error) {

@@ -20,6 +20,18 @@ func (c CommitChanges) Touches(names []string) bool {
 	})
 }
 
+func Renames(repoRoot, from, to string) (CommitChanges, error) {
+	output, err := quick.run(repoRoot, "diff", "-z", "-M", "--diff-filter=R", "--name-status", from, to, "--")
+	if err != nil {
+		return CommitChanges{}, fmt.Errorf("listing the files renamed between %s and %s: %w", from, to, err)
+	}
+	var renames CommitChanges
+	for fields := splitNUL(output); len(fields) >= 3; fields = fields[3:] {
+		renames.paths = append(renames.paths, fields[1:3])
+	}
+	return renames, nil
+}
+
 func NamesOf(file string, newestFirst []CommitChanges) []string {
 	names := []string{file}
 	for _, commit := range newestFirst {

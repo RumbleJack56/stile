@@ -94,7 +94,7 @@ flowchart LR
 2. **Work.** The agent reports that it is working, writes a short brief (what you asked for and why), commits, and explains every hunk.
 3. **Read.** The session overview starts with your next step and lists every subtask (commit) with its description, size and a process map of its hunks and their reasons; Copy as Markdown (in the session details and the search) exports it. Press Enter to start the review: one subtask at a time, the current hunk in full with its neighbours muted, in hunk mode or step mode (one change at a time).
 4. **Send back.** Your comments stay drafts until you press Submit for revision. The agent reads them with `stile review`, fixes forward (no amending, no rewriting history), answers each comment (addressed in a commit, or won't do and why) and closes the round. Its answer shows under your comment.
-5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch, as one commit or one by one. Files the session touches must be clean in your checkout; a conflict is shown before you click, and nothing changes.
+5. **Accept and apply.** Mark each hunk accepted (`v`, or Accept all on a subtask). A reworked hunk is a new hunk, so it needs accepting again. When every hunk is accepted, no review is open and no draft is unsent, the overview's Apply copies the session's commits onto your current branch, as one commit or one by one. Files the session touches must be clean in your checkout; a conflict is shown before you click, and nothing changes. The agent can keep committing: the next Apply copies only the new commits.
 
 ## Keyboard
 
@@ -106,7 +106,8 @@ Lowercase acts on the smallest unit, the capital on the next larger one. Press `
 | `j` `k` | next, previous hunk (change in step mode) | `a` | show every hunk |
 | `J` `K` | next, previous file | `c` | comment |
 | `h` `l` | previous, next subtask | `S` | submit the review |
-| `v` | accept the hunk, or take it back | `g` `o` | session overview |
+| `v` `u` | accept and move on, take it back | `g` `o` | session overview |
+| `n` `N` | next, previous not accepted | | |
 | `H` `L` | first subtask, latest changes | `r` | refresh |
 | `Ctrl` `K` | search and commands | `t` | toggle theme |
 | `Ctrl` `/` | keyboard shortcuts | `Ctrl` `.` | settings |

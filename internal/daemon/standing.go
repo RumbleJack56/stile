@@ -1,8 +1,8 @@
 package daemon
 
 import (
-	"cmp"
 	"context"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -35,6 +35,18 @@ type standingInput struct {
 	applied string
 }
 
+func (s *projectStore) predictUnapplied(input mergeInput, session Session, applied applications) (map[string]mergePrediction, error) {
+	from := applied.state(input.repo, session, input.tip).from
+	if from == input.tip {
+		return nil, nil
+	}
+	if merges, err := gitdeps.HasMerges(input.repo, from, input.tip); err != nil || merges {
+		return nil, err
+	}
+	input.base = from
+	return s.predict(input)
+}
+
 type standing struct {
 	once        sync.Once
 	done        atomic.Bool
@@ -53,24 +65,9 @@ func (e *standing) sync(branch string) *Sync {
 	return found
 }
 
-func (s *projectStore) predictUnapplied(input standingInput) (map[string]mergePrediction, error) {
-	from := input.base
-	if input.applied != "" && gitdeps.IsAncestor(input.repo, input.base, input.applied) && gitdeps.IsAncestor(input.repo, input.applied, input.tip) {
-		from = input.applied
-	}
-	if from == input.tip {
-		return nil, nil
-	}
-	if merges, err := gitdeps.HasMerges(input.repo, from, input.tip); err != nil || merges {
-		return nil, err
-	}
-	input.base = from
-	return s.predict(input.mergeInput)
-}
-
-func (s *projectStore) settleStanding(input standingInput, entry *standing) {
+func (s *projectStore) settleStanding(input standingInput, entry *standing, session Session, applied applications) {
 	entry.once.Do(func() {
-		predictions, err := s.predictUnapplied(input)
+		predictions, err := s.predictUnapplied(input.mergeInput, session, applied)
 		if err != nil {
 			s.standings.Delete(input)
 			log.Printf("checking for conflicts in %s: %v", input.repo, err)
@@ -91,14 +88,14 @@ func (s *projectStore) standingOf(project Project, session Session, damage Damag
 		log.Printf("checking session %q for conflicts: %v", session.ID, err)
 		return s.answer(project.ID, session.ID, nil), nil
 	}
-	if applied != nil {
-		input.applied = cmp.Or(applied.Tip, input.tip)
+	for _, application := range applied {
+		input.applied += fmt.Sprintln(application.Tip, application.Base, application.Commits, refs["refs/heads/"+application.Branch])
 	}
 
 	stored, loaded := s.standings.LoadOrStore(input, &standing{})
 	entry := stored.(*standing)
 	if wait {
-		s.settleStanding(input, entry)
+		s.settleStanding(input, entry, session, applied)
 	}
 	if entry.done.Load() {
 		return s.answer(project.ID, session.ID, entry.sync(branch)), entry.predictions
@@ -106,7 +103,7 @@ func (s *projectStore) standingOf(project Project, session Session, damage Damag
 	if !loaded {
 		go func() {
 			standingSlots <- struct{}{}
-			s.settleStanding(input, entry)
+			s.settleStanding(input, entry, session, applied)
 			<-standingSlots
 			s.answer(project.ID, session.ID, entry.sync(branch))
 		}()

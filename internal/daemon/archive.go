@@ -60,7 +60,7 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 	if err != nil {
 		return "", err
 	}
-	if applied == nil {
+	if len(applied) == 0 {
 		return refuse("this session is not applied: apply it first, then archive")
 	}
 	if s.readActivity(project.ID, session.ID).current().State == StateWorking {
@@ -81,8 +81,12 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 	if err != nil {
 		return "", err
 	}
-	if applied.Tip != "" && tip != applied.Tip {
-		return refuse("%s is not at the commit that was applied: keep newer commits on another branch, run `git reset --keep %.7s` in %s, then archive", session.Branch, applied.Tip, session.Worktree)
+	state := applied.state(project.Path, session, tip)
+	if state.lacks != "" {
+		return refuse("%s does not have all the commits Stile applied: apply them again, then archive", state.lacks)
+	}
+	if state.from != tip {
+		return refuse("%s is not at the commit that was applied: apply the new commits, or keep them on another branch and run `git reset --keep %.7s` in %s, then archive", session.Branch, applied[len(applied)-1].Tip, session.Worktree)
 	}
 	if tip != shown {
 		return refuse("%s changed since you looked: reload the page, then archive", session.Branch)

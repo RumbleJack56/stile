@@ -2,6 +2,8 @@ package daemon
 
 import (
 	"net/http"
+	"slices"
+	"sync"
 
 	"stile/internal/gitdeps"
 	"stile/internal/ledger"
@@ -46,7 +48,12 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		return sessionOverview{}, err
 	}
 	overview := sessionOverview{Commits: make([]overviewCommit, 0, len(commits)), Siblings: []Sibling{}}
-	for _, branchCommit := range commits {
+	applied, err := s.settleApplied(project, session.ID)
+	if err != nil {
+		return sessionOverview{}, err
+	}
+	waiting := len(applied.unapplied(project.Path, session, commits))
+	for position, branchCommit := range commits {
 		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit, generated)
 		if err != nil {
 			return sessionOverview{}, err
@@ -57,6 +64,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 			Hunks:         make([]overviewHunk, len(hunks)),
 			FileChanges:   fileChanges,
 		}
+		entry.Applied = position >= waiting
 		for index, hunk := range hunks {
 			entry.Hunks[index] = overviewHunk{
 				ID: hunk.ID, File: hunk.File,
@@ -68,23 +76,26 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		overview.Commits = append(overview.Commits, entry)
 	}
 	if session.Archived != nil {
-		overview.Apply.Blockers = []string{}
-		overview.Apply.Applied, err = s.readApplied(project.ID, session.ID)
-		return overview, err
+		overview.Apply.Blockers, overview.Apply.Applied = []string{}, applied
+		return overview, nil
 	}
 	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
-	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
-	refs, _ := gitdeps.SessionRefs(project.Path)
-	found, predictions := s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
-	if found != nil {
-		overview.Sync, overview.Apply.Prediction = found, predictions
+	var found *Sync
+	var predictions map[string]mergePrediction
+	var checking sync.WaitGroup
+	checking.Go(func() {
+		refs, _ := gitdeps.SessionRefs(project.Path)
+		found, predictions = s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
+	})
+	overview.Siblings = slices.DeleteFunc(s.siblings(project, session), func(sibling Sibling) bool { return len(sibling.Files) == 0 })
+	checking.Wait()
+	overview.Sync = found
+	if overview.Apply.Ready || found != nil {
+		overview.Apply.Prediction = predictions
 	}
-	if overview.Apply.Applied == nil {
-		overview.Siblings = s.siblings(project, session)
-	}
-	if overview.Apply.Applied != nil {
+	if len(overview.Apply.Applied) > 0 && overview.Apply.Commits == 0 {
 		_, ignored, err := gitdeps.WorktreeChanges(session.Worktree)
 		if err != nil {
 			return sessionOverview{}, err
