@@ -467,8 +467,16 @@ func CheckCommitter(repoRoot string) error {
 }
 
 func IsAncestor(repoRoot, commit, ref string) bool {
+	found, _ := Contains(repoRoot, commit, ref)
+	return found
+}
+
+func Contains(repoRoot, commit, ref string) (bool, error) {
 	_, err := quick.run(repoRoot, "merge-base", "--is-ancestor", commit, ref)
-	return err == nil
+	if err == nil || foundNothing(err) {
+		return err == nil, nil
+	}
+	return false, fmt.Errorf("looking for %s in %s: %w", commit, ref, err)
 }
 
 func FastForward(repoRoot, commit string) error {

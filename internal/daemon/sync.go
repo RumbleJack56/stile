@@ -387,16 +387,18 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 	if waitingRun(project, session, record) != nil {
 		return nil
 	}
-	_, noWorktree := os.Stat(session.Worktree)
-	if noWorktree != nil && run.Waiting != nil {
-		return nil
-	}
-	if noWorktree == nil {
+	if _, err := os.Stat(session.Worktree); err == nil {
 		onto, origHead, found, err := gitdeps.RebaseState(session.Worktree)
 		if err != nil {
 			return nil
 		}
-		if found && onto == run.Onto && gitdeps.IsAncestor(project.Path, run.Tip, origHead) {
+		ours := false
+		if found && onto == run.Onto {
+			if ours, err = gitdeps.Contains(project.Path, run.Tip, origHead); err != nil {
+				return err
+			}
+		}
+		if ours {
 			if run.Expected {
 				if recorded, err := s.recordStop(project, session, record, false); err != nil || recorded {
 					return err
@@ -425,7 +427,19 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 	if err != nil {
 		return nil
 	}
-	if !gitdeps.IsAncestor(project.Path, run.Onto, tip) || gitdeps.IsAncestor(project.Path, run.Tip, tip) && !gitdeps.IsAncestor(project.Path, run.Tip, run.Onto) {
+	updated, err := gitdeps.Contains(project.Path, run.Onto, tip)
+	if err != nil {
+		return err
+	}
+	untouched, err := gitdeps.Contains(project.Path, run.Tip, tip)
+	if err != nil {
+		return err
+	}
+	fastForward, err := gitdeps.Contains(project.Path, run.Tip, run.Onto)
+	if err != nil {
+		return err
+	}
+	if !updated || untouched && !fastForward {
 		return forget()
 	}
 	if run.Waiting != nil {
