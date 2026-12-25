@@ -56,6 +56,9 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 		return "", &requestError{http.StatusConflict, "Not archived: " + fmt.Sprintf(format, values...)}
 	}
 
+	if s.waiting(project, session) != nil {
+		return refuse("%s", errMidSync.message)
+	}
 	applied, err := s.settleApplied(project, session.ID)
 	if err != nil {
 		return "", err

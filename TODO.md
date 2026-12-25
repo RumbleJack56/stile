@@ -119,7 +119,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
 - Drafts and an open review also block it, because they point at commits that are about to change.
 
 - [x] **H1 (M). Siblings.** Which other sessions touch the same files, and which would conflict, on the overview and in `stile status`. The skill has the agent ask before editing a shared file. The page says that two changes can merge cleanly and still be wrong together.
-- [ ] **H2 (M), built, in #35. Sessions say when they need a sync.** When `main` moves, by an Apply or by hand, every session is checked again and says where it stands, without a refresh.
+- [x] **H2 (M). Sessions say when they need a sync.** When `main` moves, by an Apply or by hand, every session is checked again and says where it stands, without a refresh.
   - *Needs sync:* it would conflict. Shown as a marker with words, not colour alone, on the rail, the home and Sessions tiles, the overview and while reviewing. It names the clashing files and links to "Bring up to date".
   - *Behind, applies cleanly:* a quiet line on the overview only. It is not an issue, so it gets no marker.
   - *Syncing:* waiting on the agent to resolve files. *Not re-tested:* updated, but not checked by the agent yet.
@@ -127,13 +127,13 @@ Rules that hold for the whole group (owner, 2026-12-24):
   - One marker per session, showing the most urgent issue: damaged, agent stopped, needs sync, syncing, not re-tested, review waiting. D2 builds the marker for "agent stopped"; G1 and this slice add to it.
   - The check is the E1 prediction, cached by the two tips, so it runs only when one of them moves. Two Applies at once run one after the other, and the second is predicted again first.
   - *Done when:* applying one of four sessions marks exactly the sessions that now conflict, on every open page, within a few seconds.
-- [ ] **H3 (L), built, in #36. Bring up to date, no conflict.**
+- [x] **H3 (L). Bring up to date, no conflict.**
   - Pin the old tip at `refs/stile/<session>/pre-sync-<n>`, then rebase in the session's worktree with hooks, autostash and signing off. After an earlier Apply, use `--onto` from the last applied tip. Commits already on `main` drop out.
   - Match old and new commits by author date, author and subject. Move the base. Copy explanations by hunk id. An accept carries only when the hunk and its context are unchanged; the rest show "changed by update".
   - Comments and pinned reviews are not rewritten. Old commit ids are looked up through the saved map.
   - The agent's chat still remembers the old files. Its next `stile status` says the branch was updated and which files `main` changed: read them again, run the tests, then report (proposed: `stile sync done --summary`). Until then Apply warns "not re-tested since the update" but still works.
   - *Done when:* a session behind by three commits, one of them its own, updates in one click, keeps its explanations and clean accepts, and its agent re-checks it unprompted.
-- [ ] **H4 (M). Bring up to date, with a conflict.**
+- [ ] **H4 (M), built, in #37. Bring up to date, with a conflict.**
   - The page names the files and both sides' commits before the click. After it, the worktree is left mid-rebase and the branch stays at the old tip until the end.
   - `stile status` tells the agent. It edits the files, runs `git add`, then `stile sync --continue`, which may stop at the next commit. A conflict is not an error exit. If both sides changed the same behaviour, the agent asks the human first.
   - Cancel puts everything back. Every hunk from a conflicted commit needs a new accept.

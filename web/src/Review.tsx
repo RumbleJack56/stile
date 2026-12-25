@@ -1,7 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Switch } from "./Segmented";
-import { ActivityStatus, conflictLabel } from "./Activity";
+import { ActivityStatus, conflictLabel, syncingLabel } from "./Activity";
 import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce, toast } from "./Announcer";
 import { placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
@@ -253,6 +253,12 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
             <Link className="subtask-clash" to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }}>
               <Icon name="conflict" size={14} />
               {conflictLabel(session.sync)}
+            </Link>
+          )}
+          {session.sync?.state === "syncing" && (
+            <Link className="subtask-clash" to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }}>
+              <Icon name="refresh" size={14} />
+              {syncingLabel(session.sync)}
             </Link>
           )}
           <h2 id="review-title" tabIndex={-1}>

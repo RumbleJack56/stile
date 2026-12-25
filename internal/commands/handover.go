@@ -137,6 +137,10 @@ func printHandover(handover daemon.Handover) {
 		fmt.Printf("not in the snapshot, only in the worktree: %s%s\n", strings.Join(handover.LeftOutPaths, ", "), more)
 	}
 
+	if handover.Sync != nil {
+		fmt.Println("\nan update is waiting halfway:")
+		printSync(handover.Sync.Steps)
+	}
 	if handover.IndexLock != "" {
 		fmt.Printf("\nleftover git lock: %s\n", handover.IndexLock)
 	}

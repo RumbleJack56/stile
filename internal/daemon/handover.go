@@ -28,6 +28,7 @@ type Handover struct {
 	Snapshot    string           `json:"snapshot,omitempty"`
 	IndexLock   string           `json:"index_lock,omitempty"`
 	Operation   string           `json:"operation,omitempty"`
+	Sync        *Sync            `json:"sync,omitempty"`
 	DoFirst     []string         `json:"do_first,omitempty"`
 	LeftOut
 }
@@ -77,6 +78,9 @@ func (s *projectStore) handover(project Project, session Session) (Handover, err
 	if report.Activity.State == StateStopped {
 		report.Snapshot = s.pinUncommitted(project, session, report.Activity.LastSeen)
 	}
+	if run := s.waiting(project, session); run != nil {
+		report.Sync, report.Operation, report.Uncommitted = s.syncingNow(project, session, run), "", nil
+	}
 	if report.Snapshot != "" {
 		leftOut, err := gitdeps.LeftOutFiles(session.Worktree)
 		if err != nil {
@@ -95,6 +99,18 @@ func (h Handover) whatToDoFirst() []string {
 	var todo []string
 	if h.IndexLock != "" {
 		todo = append(todo, "Check that no git process runs in this worktree, then remove the lock file.")
+	}
+	if h.Sync != nil {
+		switch {
+		case h.Sync.Busy:
+			return append(todo, "git is still working on the update: wait a moment, then run `stile status`.")
+		case h.Sync.Stuck:
+			return append(todo, "The waiting update cannot go on: ask the human to press Cancel on the session page. Do not run git yourself.")
+		}
+		if h.Activity.State == StateStopped {
+			todo = append(todo, "The agent before you may have left a resolution half-written: read the files with `git diff HEAD` before you build on them.")
+		}
+		return append(todo, "Finish the waiting update with the sync steps above (`stile status` prints them too). Do not abort it.", "Then continue with what is left of the task.")
 	}
 	if h.Operation != "" && len(h.Uncommitted) > 0 {
 		todo = append(todo, "Copy the uncommitted changes to a folder outside this worktree (`git diff HEAD` and the new files): the next step discards them.")

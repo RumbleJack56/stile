@@ -23,7 +23,7 @@ func main() {
 			{Name: "hunks", Usage: commands.HunksUsage, Who: "agent", Summary: "list a commit's hunks and their ids (after each commit)", Run: commands.Hunks},
 			{Name: "annotate", Usage: commands.AnnotateUsage, Who: "agent", Summary: "explain hunks: why, alternative, order (after each commit)", Run: commands.Annotate},
 			{Name: "review", Usage: commands.ReviewUsage, Who: "agent", Summary: "read the human's review and close it (when status shows one pending)", Run: commands.Review},
-			{Name: "sync", Usage: commands.SyncUsage, Who: "agent", Summary: "report the re-test (when status shows the branch was updated)", Run: commands.Sync},
+			{Name: "sync", Usage: commands.SyncUsage, Who: "agent", Summary: "continue an update after a conflict, or report the re-test", Run: commands.Sync},
 			{Name: "base", Usage: commands.BaseUsage, Who: "agent", Summary: "move the session's base (when asked)", Run: commands.Base},
 			{Name: "init", Usage: commands.InitUsage, Who: "either", Summary: "set stile up here (when asked)", Run: commands.Init},
 			{Name: "doctor", Usage: commands.DoctorUsage, Who: "either", Summary: "check git and the environment", Run: commands.Doctor},

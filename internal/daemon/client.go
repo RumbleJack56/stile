@@ -242,6 +242,12 @@ func (i Info) SetActivity(projectID, sessionID, state, note string, agent Agent)
 	return activity, err
 }
 
+func (i Info) SyncContinue(projectID, sessionID string) (Sync, error) {
+	var found Sync
+	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/sync/continue", struct{}{}, &found)
+	return found, err
+}
+
 func (i Info) SyncDone(projectID, sessionID, summary string) (TestReport, error) {
 	var report TestReport
 	err := i.sessionCall(http.MethodPost, projectID, sessionID, "/sync/done", map[string]string{"summary": summary}, &report)

@@ -1,9 +1,35 @@
-Tells the human that you checked your work after an update. When their branch
-had moved on and they pressed "Bring up to date", Stile rebased your commits
-onto it. `stile status` shows `sync` until you report. Read the files it lists
-again, because what you remember of them is out of date, run the repo's tests,
-fix what broke in new commits, then report from inside the session worktree.
-The only subcommand is `done`.
+Your part when the human's branch had moved on and they pressed "Bring up to
+date", which rebases your commits onto it. Run both forms from inside the
+session worktree.
+
+sync --continue
+When your commits conflict with their branch, git stops in your worktree and
+`stile status` shows `sync: syncing` with the steps. Resolve the files it lists,
+keeping what both sides meant; `git add` them (`git rm` one that should be
+gone); then run `stile sync --continue`. If both sides changed the same
+behaviour, ask the human first. This is the only way you ever move a rebase on:
+do not commit, rebase or abort yourself. It stops again at the next commit that
+conflicts, which is not a failure (exit 0), or it finishes and says what is left
+to do. Only the human can cancel, on the session page.
+The finished steps also name the commits the update did not repeat: one their
+branch already had needs no action, one "left out" has none of its change in the
+session, so tell the human.
+
+flags:
+  --json             print the "sync" object, as in `stile help status`
+
+It refuses, changes nothing and exits 1, saying what to do, when a file is
+unmerged, changed but not staged, or new and not added; when a staged file still
+has a conflict marker (a line of ======= alone is not one, and a marker your own
+commit added to that file is not either); when another git command holds the
+index; when the update can only be cancelled; or when no update is waiting. It
+also exits 1 when git itself fails to go on.
+
+sync done
+Tells the human that you checked your work after an update. `stile status` shows
+`sync` until you report. Read the files it lists again, because what you
+remember of them is out of date, run the repo's tests, fix what broke in new
+commits, then report.
 
 flags:
   --summary <text>   what you ran and what happened, failures included.
@@ -22,8 +48,8 @@ example:
   sync:    re-test reported
   summary: go test ./... passed after the update
 
-It refuses, changes nothing and exits 1 when the session is not waiting for a
-re-test, or this directory is not a session worktree. It also fails with the
-errors listed under `stile help status` (no project, no daemon, a different
-build). Exit codes: 0 ok, 1 failure, 2 wrong usage (no `done`, no --summary,
-an unknown flag).
+`sync done` refuses, changes nothing and exits 1 when the session is not waiting
+for a re-test, or an update is still waiting on you. Both forms also fail
+outside a session worktree and with the errors listed under `stile help status`
+(no project, no daemon, a different build). Exit codes: 0 ok, 1 failure, 2
+wrong usage (neither --continue nor `done`, no --summary, an unknown flag).

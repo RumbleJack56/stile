@@ -71,6 +71,9 @@ func Status(args []string) int {
 		if err := cmp.Or(err, syncErr); err != nil {
 			return failure("status", err)
 		}
+		if report.Sync != nil && report.Sync.State == "syncing" {
+			report.Unfinished = report.Unfinished && session.Activity.LeftByAnother(agent)
+		}
 	}
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
@@ -105,6 +108,9 @@ func Status(args []string) int {
 	}
 	if report.Sync != nil && report.Sync.State == "untested" {
 		printUntested(*report.Sync)
+	}
+	if report.Sync != nil && report.Sync.State == "syncing" {
+		printSync(report.Sync.Steps)
 	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))

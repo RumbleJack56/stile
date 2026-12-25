@@ -33,9 +33,15 @@ type TestReport struct {
 }
 
 type keptFiles struct {
-	Ref     string   `json:"ref"`
-	Files   []string `json:"files"`
-	Restore string   `json:"restore"`
+	Ref       string   `json:"ref"`
+	Files     []string `json:"files"`
+	Restore   string   `json:"restore"`
+	Cancelled bool     `json:"cancelled,omitempty"`
+}
+
+type droppedCommit struct {
+	Subject string `json:"subject"`
+	Had     bool   `json:"had,omitempty"`
 }
 
 type commitPair struct {
@@ -52,6 +58,12 @@ type syncRun struct {
 	Onto     string              `json:"onto"`
 	Commits  []commitPair        `json:"commits,omitempty"`
 	Changed  map[string][]string `json:"changed,omitempty"`
+	Dropped  []droppedCommit     `json:"dropped,omitempty"`
+
+	Expected   bool      `json:"expected,omitempty"`
+	Waiting    *syncStop `json:"waiting,omitempty"`
+	Conflicted []string  `json:"conflicted,omitempty"`
+	Blind      bool      `json:"blind,omitempty"`
 }
 
 type syncRecord struct {
@@ -69,7 +81,6 @@ type behindStatus struct {
 	Commits   int      `json:"commits"`
 	Blocker   string   `json:"blocker,omitempty"`
 	Conflicts []string `json:"conflicts,omitempty"`
-	stoppedAt *gitdeps.Commit
 	upstream  string
 }
 
@@ -81,7 +92,6 @@ type syncRequest struct {
 
 type rebasePrediction struct {
 	conflicts []string
-	stoppedAt *gitdeps.Commit
 	written   []string
 }
 
@@ -208,12 +218,111 @@ func emptied(file *os.File) *os.File {
 func saidIn(file *os.File) string {
 	file.Seek(0, io.SeekStart)
 	words, _ := io.ReadAll(file)
-	return strings.TrimSpace(string(words))
+	lines := slices.DeleteFunc(strings.Split(string(words), "\n"), func(line string) bool {
+		return strings.HasPrefix(line, "hint:") || strings.HasPrefix(line, "[detached HEAD ") || strings.HasPrefix(line, " ")
+	})
+	return strings.TrimSpace(strings.Join(lines, "\n"))
+}
+
+func (s *projectStore) syncBusy(projectID, sessionID string) bool {
+	lock, err := s.holdSync(projectID, sessionID)
+	if err != nil {
+		return errors.Is(err, errStillUpdating)
+	}
+	lock.Close()
+	return false
+}
+
+func (s *projectStore) recordStop(project Project, session Session, record syncRecord, seen bool) (bool, error) {
+	stopped, _, err := gitdeps.RebaseStop(session.Worktree)
+	if err != nil || stopped == "" {
+		return false, err
+	}
+	head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
+	if err != nil {
+		return false, err
+	}
+	record.Current.Waiting = &syncStop{Head: head, Commit: stopped}
+	if seen {
+		record.Current.Conflicted = []string{stopped}
+	} else {
+		record.Current.Blind = true
+	}
+	defer s.announceStanding(project.ID)
+	return true, s.writeSync(project.ID, session.ID, record)
+}
+
+var errNotAborted = errors.New("git could not undo the rebase")
+
+func (s *projectStore) putBack(project Project, session Session, record *syncRecord, lock *os.File, label string, changed func(origHead, head, snapshot string) ([]string, error)) error {
+	run := record.Current
+	_, origHead, midway, err := gitdeps.RebaseState(session.Worktree)
+	if err != nil {
+		return err
+	}
+	if !midway {
+		origHead = run.Tip
+	}
+	snapshot, _, err := gitdeps.SnapshotWorktree(session.Worktree)
+	if err != nil {
+		return &requestError{http.StatusConflict, "Stile could not save the files first, so it left everything as it is: " + err.Error()}
+	}
+	head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
+	if err != nil {
+		return err
+	}
+	ref := sessionRef(session.ID, fmt.Sprintf("pre-sync-%d-%s-%d", len(record.Done)+1, label, time.Now().UnixNano()))
+	if _, err := pinTree(project.Path, ref, head, snapshot, "Stile: files of an update that was "+label); err != nil {
+		return err
+	}
+	files, err := changed(origHead, head, snapshot)
+	if err != nil {
+		return err
+	}
+	keptBefore := record.Kept
+	if len(files) > 0 {
+		record.Kept = append(slices.Clip(keptBefore), keptFiles{Ref: ref, Files: files, Restore: restoreCommand(session.Worktree, ref, files), Cancelled: label == "cancelled"})
+		if err := s.writeSync(project.ID, session.ID, *record); err != nil {
+			return err
+		}
+	}
+	forgetKept := func(failure error) error {
+		if label != "cancelled" {
+			return failure
+		}
+		record.Kept = keptBefore
+		return errors.Join(failure, s.writeSync(project.ID, session.ID, *record))
+	}
+	if midway {
+		if err := gitdeps.AbortRebase(session.Worktree, emptied(lock)); err != nil {
+			return forgetKept(errNotAborted)
+		}
+		return gitdeps.UndoCheckout(session.Worktree, origHead, run.Onto)
+	}
+
+	if pinned, err := gitdeps.TreeID(project.Path, ref); err != nil || pinned != snapshot {
+		return forgetKept(fmt.Errorf("the files were not saved at %s, so nothing was touched: %v", ref, err))
+	}
+	written, err := gitdeps.ChangedFiles(session.Worktree, run.Tip, head)
+	if err != nil {
+		return err
+	}
+	hidden, err := hiddenByGit(session.Worktree, written)
+	if err != nil {
+		return err
+	}
+	if hidden != "" {
+		return forgetKept(&requestError{http.StatusConflict, fmt.Sprintf("Not cancelled: putting the branch back would overwrite %s: move it out of the worktree, then cancel again.", hidden)})
+	}
+	if err := gitdeps.ForceCheckout(session.Worktree, session.Branch, emptied(lock)); err != nil {
+		return forgetKept(errNotAborted)
+	}
+	return nil
 }
 
 func (s *projectStore) settleSync(project Project, session *Session) error {
 	record, err := s.readSync(project.ID, session.ID)
-	if err != nil || record.Current == nil {
+	if err != nil || record.Current == nil || waitingRun(project, *session, record) != nil {
 		return nil
 	}
 	running, err := s.holdSync(project.ID, session.ID)
@@ -275,12 +384,26 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 		s.announceStanding(project.ID)
 		return nil
 	}
+	if waitingRun(project, session, record) != nil {
+		return nil
+	}
 	if _, err := os.Stat(session.Worktree); err == nil {
 		onto, origHead, found, err := gitdeps.RebaseState(session.Worktree)
 		if err != nil {
 			return nil
 		}
-		if found && onto == run.Onto && gitdeps.IsAncestor(project.Path, run.Tip, origHead) {
+		ours := false
+		if found && onto == run.Onto {
+			if ours, err = gitdeps.Contains(project.Path, run.Tip, origHead); err != nil {
+				return err
+			}
+		}
+		if ours {
+			if run.Expected {
+				if recorded, err := s.recordStop(project, session, record, false); err != nil || recorded {
+					return err
+				}
+			}
 			held, err := gitdeps.ExistingGitPath(session.Worktree, "index.lock")
 			if err != nil {
 				return err
@@ -288,32 +411,13 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 			if held != "" {
 				return &requestError{http.StatusConflict, fmt.Sprintf("an update of this session was interrupted: if no git command is running in its worktree, delete %s, then reload the page", held)}
 			}
-			snapshot, _, err := gitdeps.SnapshotWorktree(session.Worktree)
-			if err != nil {
-				return fmt.Errorf("saving the files of an interrupted update: %w", err)
-			}
-			head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
-			if err != nil {
-				return err
-			}
-			kept := sessionRef(session.ID, fmt.Sprintf("pre-sync-%d-interrupted-%d", len(record.Done)+1, time.Now().UnixNano()))
-			if _, err := pinTree(project.Path, kept, head, snapshot, "Stile: files of an interrupted update"); err != nil {
-				return err
-			}
-			files, err := changedMidway(session.Worktree, run, origHead, head)
-			if err != nil {
-				return err
-			}
-			if len(files) > 0 {
-				record.Kept = append(record.Kept, keptFiles{Ref: kept, Files: files, Restore: restoreCommand(session.Worktree, kept, files)})
-				if err := s.writeSync(project.ID, sessionID, record); err != nil {
-					return err
-				}
-			}
-			if err := gitdeps.AbortRebase(session.Worktree, emptied(lock)); err != nil {
+			err = s.putBack(project, session, &record, lock, "interrupted", func(origHead, head, _ string) ([]string, error) {
+				return changedMidway(session.Worktree, run, origHead, head)
+			})
+			if errors.Is(err, errNotAborted) {
 				return &requestError{http.StatusConflict, fmt.Sprintf("an update of this session was interrupted and git could not undo it: fix what git says, then reload the page. git said: %s", saidIn(lock))}
 			}
-			if err := gitdeps.UndoCheckout(session.Worktree, origHead, run.Onto); err != nil {
+			if err != nil {
 				return err
 			}
 			return forget()
@@ -323,8 +427,23 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 	if err != nil {
 		return nil
 	}
-	if !gitdeps.IsAncestor(project.Path, run.Onto, tip) || gitdeps.IsAncestor(project.Path, run.Tip, tip) && !gitdeps.IsAncestor(project.Path, run.Tip, run.Onto) {
+	updated, err := gitdeps.Contains(project.Path, run.Onto, tip)
+	if err != nil {
+		return err
+	}
+	untouched, err := gitdeps.Contains(project.Path, run.Tip, tip)
+	if err != nil {
+		return err
+	}
+	fastForward, err := gitdeps.Contains(project.Path, run.Tip, run.Onto)
+	if err != nil {
+		return err
+	}
+	if !updated || untouched && !fastForward {
 		return forget()
+	}
+	if run.Waiting != nil {
+		record.Current.Blind, record.Current.Waiting = true, nil
 	}
 	return s.carryOver(project, session, record, tip)
 }
@@ -447,6 +566,22 @@ func readHistory(project Project, base, tip string) (history, error) {
 	return read, err
 }
 
+func (r syncRun) stoppedAmong(replayed []gitdeps.SourceCommit) []gitdeps.SourceCommit {
+	if !r.Expected {
+		return nil
+	}
+	first := slices.IndexFunc(replayed, func(source gitdeps.SourceCommit) bool {
+		return len(r.Conflicted) > 0 && source.ID == r.Conflicted[0]
+	})
+	switch {
+	case first < 0:
+		return replayed
+	case r.Blind:
+		return replayed[first:]
+	}
+	return slices.DeleteFunc(slices.Clone(replayed), func(source gitdeps.SourceCommit) bool { return !slices.Contains(r.Conflicted, source.ID) })
+}
+
 func (s *projectStore) carryOver(project Project, session Session, record syncRecord, tip string) error {
 	run := *record.Current
 	before, err := readHistory(project, run.Base, run.Tip)
@@ -469,6 +604,8 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 	replayed := before.sources[slices.IndexFunc(before.sources, func(source gitdeps.SourceCommit) bool { return source.ID == run.Upstream })+1:]
 	nowAt := map[string]string{}
 	run.Changed = map[string][]string{}
+	stopped := run.stoppedAmong(replayed)
+	added := map[string]bool{}
 	for _, source := range after.sources {
 		derived, err := s.hunks.derive(project.Path, after.commits[source.ID], after.generated)
 		if err != nil {
@@ -500,6 +637,10 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 			}
 		}
 		if best < 0 {
+			added[source.Subject] = true
+			if run.Expected {
+				run.Changed[source.ID] = changeIDs(derived)
+			}
 			continue
 		}
 		nowAt[old.ID] = source.ID
@@ -522,6 +663,10 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 		}
 
 		carried, changed := carriedMarks(oldDerived, derived, idSet(accepted[old.ID]), idSet(marked[old.ID]))
+		if slices.ContainsFunc(stopped, func(commit gitdeps.SourceCommit) bool { return sameCommit(commit, source) }) {
+			carried, changed = nil, changeIDs(derived)
+			delete(accepted, source.ID)
+		}
 		if len(carried) > 0 {
 			accepted[source.ID] = carried
 		}
@@ -531,6 +676,10 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 	}
 	for _, source := range before.sources {
 		run.Commits = append(run.Commits, commitPair{Old: source.ID, New: nowAt[source.ID]})
+	}
+	gone := slices.DeleteFunc(slices.Clone(replayed), func(source gitdeps.SourceCommit) bool { return nowAt[source.ID] != "" || added[source.Subject] })
+	if run.Dropped, err = droppedOnto(project.Path, run.Onto, gone); err != nil {
+		return err
 	}
 
 	if damaged == "" && len(accepted) > 0 {
@@ -582,6 +731,30 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 	return nil
 }
 
+func droppedOnto(repo, onto string, gone []gitdeps.SourceCommit) ([]droppedCommit, error) {
+	if len(gone) == 0 {
+		return nil, nil
+	}
+	merger, err := gitdeps.NewScratchMerger(repo)
+	if err != nil {
+		return nil, err
+	}
+	defer merger.Close()
+	tree, err := gitdeps.TreeID(repo, onto)
+	if err != nil {
+		return nil, err
+	}
+	var dropped []droppedCommit
+	for _, source := range gone {
+		merged, err := merger.Merge(source.ID+"^", onto, source.ID)
+		if err != nil {
+			return nil, err
+		}
+		dropped = append(dropped, droppedCommit{Subject: source.Subject, Had: !merged.Conflicted && merged.Tree == tree})
+	}
+	return dropped, nil
+}
+
 func (m mergeInput) predictRebase() (rebasePrediction, error) {
 	merger, err := gitdeps.NewScratchMerger(m.repo)
 	if err != nil {
@@ -593,14 +766,17 @@ func (m mergeInput) predictRebase() (rebasePrediction, error) {
 	if err != nil {
 		return rebasePrediction{}, err
 	}
+	spans := [][2]string{{m.tip, m.onto}}
+	var predicted rebasePrediction
 	if result.conflicted {
-		return rebasePrediction{conflicts: result.files, stoppedAt: result.stoppedAt}, nil
+		predicted.conflicts = result.files
+	} else {
+		final := m.onto
+		if len(result.commits) > 0 {
+			final = result.commits[len(result.commits)-1]
+		}
+		spans = append(spans, [2]string{m.tip, final})
 	}
-	final := m.onto
-	if len(result.commits) > 0 {
-		final = result.commits[len(result.commits)-1]
-	}
-	spans := [][2]string{{m.tip, m.onto}, {m.tip, final}}
 	sources, err := gitdeps.SourceCommits(m.repo, m.base, m.tip)
 	if err != nil {
 		return rebasePrediction{}, err
@@ -608,7 +784,6 @@ func (m mergeInput) predictRebase() (rebasePrediction, error) {
 	for _, source := range sources {
 		spans = append(spans, [2]string{source.ID + "^", source.ID})
 	}
-	var predicted rebasePrediction
 	for _, span := range spans {
 		files, err := merger.ChangedFiles(span[0], span[1])
 		if err != nil {
@@ -678,6 +853,9 @@ func syncUpstream(project Project, session Session, applied applications, tip, h
 }
 
 func (s *projectStore) behind(project Project, session Session) (*behindStatus, error) {
+	if s.waiting(project, session) != nil {
+		return nil, nil
+	}
 	head, err := gitdeps.HeadCommit(project.Path)
 	if err != nil {
 		return nil, err
@@ -758,9 +936,7 @@ func (s *projectStore) behind(project Project, session Session) (*behindStatus, 
 	if err != nil {
 		return nil, err
 	}
-	if status.Conflicts, status.stoppedAt = predicted.conflicts, predicted.stoppedAt; len(status.Conflicts) > 0 {
-		return status, nil
-	}
+	status.Conflicts = predicted.conflicts
 	status.Blocker, err = s.syncBlocker(project, session, predicted.written)
 	return status, err
 }
@@ -845,6 +1021,9 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	if session.Archived != nil {
 		return errArchived
 	}
+	if s.waiting(project, session) != nil {
+		return errMidSync
+	}
 	refs := refsOf(project)
 	if found := s.inspect(project, session, refs); found.Refusal() != nil {
 		return refuse("this session is damaged (%s). Fix that first.", strings.TrimSuffix(found.Damaged, "."))
@@ -861,12 +1040,6 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	switch {
 	case request.Tip != status.Tip || request.Branch != status.Branch || request.Head != status.Head:
 		return moved
-	case len(status.Conflicts) > 0:
-		at := ""
-		if status.stoppedAt != nil {
-			at = fmt.Sprintf(" at %q", status.stoppedAt.Subject)
-		}
-		return refuse("it would conflict with %s%s in %s, and Stile cannot update through a conflict yet.", status.Branch, at, strings.Join(status.Conflicts, ", "))
 	case status.Blocker != "":
 		return refuse("%s", status.Blocker)
 	}
@@ -878,7 +1051,7 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	if err != nil {
 		return err
 	}
-	run := syncRun{At: time.Now().UTC(), Branch: status.Branch, Tip: status.Tip, Base: session.BaseCommit, Upstream: status.upstream, Onto: status.Head}
+	run := syncRun{At: time.Now().UTC(), Branch: status.Branch, Tip: status.Tip, Base: session.BaseCommit, Upstream: status.upstream, Onto: status.Head, Expected: len(status.Conflicts) > 0}
 	record.Current = &run
 	if err := s.writeSync(project.ID, session.ID, record); err != nil {
 		return nothingChanged("Stile could not record the update first: "+err.Error(), nil)
@@ -894,6 +1067,11 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	keptBefore := len(record.Kept)
 	failed := gitdeps.Rebase(session.Worktree, run.Onto, run.Upstream, emptied(lock))
 	said, conflicted := saidIn(lock), failed != nil && gitdeps.HasUnmergedFiles(session.Worktree)
+	if run.Expected && failed != nil {
+		if recorded, err := s.recordStop(project, session, record, true); err != nil || recorded {
+			return err
+		}
+	}
 	if err := s.finishSync(project, session.ID, lock); err != nil {
 		return err
 	}
@@ -933,6 +1111,9 @@ func (s *projectStore) reportTested(project Project, session Session, summary st
 	record, err := s.readSync(project.ID, session.ID)
 	if err != nil {
 		return TestReport{}, err
+	}
+	if waitingRun(project, session, record) != nil {
+		return TestReport{}, errMidSync
 	}
 	if record.Untested == nil {
 		return TestReport{}, &requestError{http.StatusConflict, "this session is not waiting for a re-test, so there is nothing to report"}

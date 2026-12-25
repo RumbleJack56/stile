@@ -107,6 +107,8 @@ func Serve() error {
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/archive", projects.announcing(projects.handleArchive))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/sync", projects.announcing(projects.handleSync))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/sync/done", projects.announcing(projects.handleSyncDone))
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/sync/continue", projects.announcing(projects.handleSyncContinue))
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/sync/cancel", projects.announcing(projects.handleSyncCancel))
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/hunks", projects.handleHunks)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/handover", projects.handleHandover)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/siblings", projects.handleSiblings)

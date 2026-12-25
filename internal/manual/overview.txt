@@ -26,14 +26,17 @@ rules:
   - If status shows "sync" as "untested", the human brought your branch up to
     date: read the files it lists again, run the tests, then run
     `stile sync done`. "needed" means your work conflicts with their branch:
-    name the files to them, do not rebase.
+    name the files to them, do not rebase. "syncing" means their update stopped
+    on a conflict: follow the steps status prints, ending in
+    `stile sync --continue`. That is the only rebase step you ever take.
   - After each commit, explain it: `stile hunks` lists its hunks and ids, then
     `stile annotate` gives every hunk a why.
   - Never switch, reset, rebase or delete the shadow branch, never push, never
     merge into the human's branch.
   - Data goes to stdout: pass --json where offered and parse it.
   - Exit 1: tell the human exactly what stderr said, then stop. The message
-    says what to do next. Do not work around it.
+    says what to do next. Do not work around it. Only a refusal from
+    `stile sync --continue` is yours to fix.
   - Exit 2: you called it wrongly. Read `stile help <command>`, call it again.
   - A pipeline hides stile's exit status, but its stderr message still prints:
     treat that message as a failure.
