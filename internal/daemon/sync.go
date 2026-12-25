@@ -266,6 +266,13 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 			return nil
 		}
 		if found && onto == run.Onto && origHead == run.Tip {
+			held, err := gitdeps.ExistingGitPath(session.Worktree, "index.lock")
+			if err != nil {
+				return err
+			}
+			if held != "" {
+				return &requestError{http.StatusConflict, fmt.Sprintf("an update of this session was interrupted: if no git command is running in its worktree, delete %s, then reload the page", held)}
+			}
 			snapshot, _, err := gitdeps.SnapshotWorktree(session.Worktree)
 			if err != nil {
 				return fmt.Errorf("saving the files of an interrupted update: %w", err)
@@ -276,6 +283,9 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 			}
 			if err := gitdeps.AbortRebase(session.Worktree, emptied(lock)); err != nil {
 				return &requestError{http.StatusConflict, fmt.Sprintf("an update of this session was interrupted and git could not undo it: fix what git says, then reload the page. git said: %s", saidIn(lock))}
+			}
+			if err := gitdeps.RemoveLeftovers(session.Worktree, run.Tip, run.Onto); err != nil {
+				return err
 			}
 			return forget()
 		}

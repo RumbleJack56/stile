@@ -46,6 +46,33 @@ func RebaseState(worktree string) (onto, origHead string, found bool, err error)
 	return "", "", false, nil
 }
 
+func RemoveLeftovers(worktree, tip, onto string) error {
+	output, err := readOnly.run(worktree, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", tip, onto, "--")
+	if err != nil {
+		return fmt.Errorf("listing the files added between %s and %s: %w", tip, onto, err)
+	}
+	for _, file := range splitNUL(output) {
+		path := filepath.Join(worktree, file)
+		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
+			continue
+		}
+		committed, committedErr := readOnly.run(worktree, "rev-parse", onto+":"+file)
+		found, foundErr := readOnly.run(worktree, "hash-object", "--", file)
+		if committedErr != nil || foundErr != nil || found != committed {
+			continue
+		}
+		if err := os.Remove(path); err != nil {
+			return fmt.Errorf("removing what an interrupted update left: %w", err)
+		}
+		for folder := filepath.Dir(file); folder != "."; folder = filepath.Dir(folder) {
+			if os.Remove(filepath.Join(worktree, folder)) != nil {
+				break
+			}
+		}
+	}
+	return nil
+}
+
 func HasUnmergedFiles(worktree string) bool {
 	output, err := readOnly.run(worktree, "ls-files", "--unmerged")
 	return err == nil && output != ""
