@@ -76,6 +76,7 @@ Details, and what must not get lost: `docs/design-page.md`.
 - [x] **U2 (M). What is new, what is left.** Accepted marks in the panel, "new since review", replies linked to their fixes, your overall note readable after sending.
 - [x] **U3 (M). Room for the code.** Title and Submit in the top bar, accepted subtasks fold.
 - [x] **U4 (M). Quiet frame, honest when broken.** One logo, smaller search, `claude` only, a strip when Stile has stopped, working error pages. Split it if it is too big.
+- [x] **U5 (S). Home on one screen.** A greeting, the three latest sessions with Continue on the first, Start new session, Open project, and help for a missing project.
 
 ## E. Safe Apply
 

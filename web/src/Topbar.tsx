@@ -27,8 +27,8 @@ export function Topbar({ project }: { project?: Project }) {
         </button>
       )}
       {!wordmarkInRail && (
-        <Link to="/" className="wordmark" title="All projects">
-          <img src={wordmarkUrl} alt="Stile, all projects" width="98" height="26" />
+        <Link to="/" className="wordmark" title="Home">
+          <img src={wordmarkUrl} alt="Stile, home" width="98" height="26" />
         </Link>
       )}
       {hasPanel && (

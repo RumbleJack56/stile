@@ -35,7 +35,7 @@ func Doctor(args []string) int {
 	if repoRoot, err := gitdeps.FindRepoRoot(); err == nil {
 		printCheck("ok", "inside git repo %s", repoRoot)
 	} else {
-		printCheck("info", "not inside a git repo (stile init needs one; stile open then shows every project)")
+		printCheck("info", "not inside a git repo (stile init needs one; stile open then shows the home page)")
 	}
 
 	return exitCode

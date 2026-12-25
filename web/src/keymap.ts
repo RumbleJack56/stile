@@ -8,7 +8,7 @@ type Group = (typeof groups)[number];
 type Action = { group: Group; label: string; keys: string; fixed?: boolean };
 
 export const actions = {
-  "go-projects": { group: "Go to", label: "All projects", keys: "g p" },
+  "go-projects": { group: "Go to", label: "Home", keys: "g p" },
   "go-new": { group: "Go to", label: "New session", keys: "g n" },
   "go-sessions": { group: "Go to", label: "All sessions", keys: "g s" },
   "go-settings": { group: "Go to", label: "Settings", keys: "Mod+.", fixed: true },

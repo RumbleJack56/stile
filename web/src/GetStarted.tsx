@@ -24,7 +24,7 @@ export function useStartCommand(projectId: string, session: Session | null): str
   return activity.state === "stopped" ? freshCommand(worktree) : startCommand(worktree);
 }
 
-function Command({ text, primary }: { text: string; primary?: boolean }) {
+export function Command({ text, primary }: { text: string; primary?: boolean }) {
   return (
     <div className="command">
       <Icon name="terminal" size={16} />

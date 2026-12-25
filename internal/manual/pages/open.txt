@@ -10,9 +10,8 @@ shadow branch and the worktree and shows the command that starts you in it.
 --resume opens the project's earlier sessions instead, most recently active
 first, so the human can pick one up again.
 
-Outside a git repo it opens the Projects page instead: every registered project,
-most recently active first, with its folder, its sessions and any agent that is
-working.
+Outside a git repo it opens the home page instead: the three latest sessions of
+all projects, and buttons to start a session or open another project.
 
 If a daemon of another build is running, or an old one is still stopping, it
 waits for that one to exit and says so. An Apply can make that take minutes.
@@ -24,7 +23,7 @@ output:
   project: <name> (<id>)
   url:     http://127.0.0.1:<port>/p/<id>   (with --resume: .../p/<id>/sessions)
 Outside a git repo the project line reads "project: none (not inside a git
-repo), showing every project" and the url is http://127.0.0.1:<port>/.
+repo), showing the home page" and the url is http://127.0.0.1:<port>/.
 If no browser can be opened it prints "could not open a browser" on stderr,
 shows the url, and still exits 0.
 

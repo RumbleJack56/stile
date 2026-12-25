@@ -33,7 +33,7 @@ func Open(args []string) int {
 
 	if repoErr != nil {
 		pageURL := info.HomeURL()
-		fmt.Println("project: none (not inside a git repo), showing every project")
+		fmt.Println("project: none (not inside a git repo), showing the home page")
 		fmt.Printf("url:     %s\n", pageURL)
 		openBrowser(pageURL)
 		return 0

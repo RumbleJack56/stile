@@ -6,6 +6,7 @@ import { Icon, IconName } from "./Icons";
 import { useBindings } from "./keymap";
 import markUrl from "./assets/mark.webp";
 import wordmarkUrl from "./assets/wordmark.webp";
+import { ProjectPicker } from "./ProjectPicker";
 import { projectsOpenKey, sessionsOpenKey, usePref } from "./prefs";
 import { useShell } from "./Shell";
 
@@ -80,9 +81,7 @@ function ProjectsSection({ project, projects }: { project: Project; projects: Pr
         })}
       </ul>
       {projects.length > shown.length && (
-        <Link to="/" className="rail-more">
-          More projects
-        </Link>
+        <ProjectPicker projects={projects} to="/p/$projectId/sessions" label="All projects" trigger="rail-more" />
       )}
     </RailSection>
   );
@@ -153,8 +152,8 @@ export function Rail({
           <span className="sr-only">{narrow ? "Close the sidebar" : collapsed ? "Expand the sidebar" : "Collapse the sidebar"}</span>
         </button>
         {!narrow && !collapsed && (
-          <Link to="/" className="wordmark" title="All projects">
-            <img src={wordmarkUrl} alt="Stile, all projects" width="98" height="26" />
+          <Link to="/" className="wordmark" title="Home">
+            <img src={wordmarkUrl} alt="Stile, home" width="98" height="26" />
           </Link>
         )}
       </div>
