@@ -321,6 +321,9 @@ func (s *projectStore) moveBase(project Project, sessionID, ref string) (Session
 		return session, nil
 	}
 
+	if s.waiting(project, session) != nil {
+		return Session{}, errMidSync
+	}
 	branch, err := gitdeps.CurrentBranch(session.Worktree)
 	if err != nil {
 		return Session{}, &requestError{http.StatusConflict, fmt.Sprintf("the worktree is not on the shadow branch %q (it is on a detached HEAD, or it cannot be read): switch back to the shadow branch first, then run it again", session.Branch)}

@@ -29,6 +29,8 @@ type Sync struct {
 	State  string   `json:"state"`
 	Branch string   `json:"branch"`
 	Files  []string `json:"files,omitempty"`
+	Commit string   `json:"commit,omitempty"`
+	Steps  []string `json:"steps,omitempty"`
 }
 
 type standingInput struct {
@@ -121,6 +123,9 @@ func (s *projectStore) announceStanding(projectID string) {
 func (s *projectStore) syncOf(project Project, session Session, needed *Sync, refs map[string]string) *Sync {
 	if session.Archived != nil {
 		return nil
+	}
+	if run := s.waiting(project, session); run != nil {
+		return syncingNow(project, session, run)
 	}
 	if needed != nil {
 		return needed

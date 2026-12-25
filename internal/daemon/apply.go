@@ -203,6 +203,9 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 		}
 	}
 
+	if s.waiting(project, session) != nil {
+		status.Blockers = []string{errMidSync.message}
+	}
 	status.Ready = len(status.Blockers) == 0
 	return status, nil
 }

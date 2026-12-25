@@ -33,9 +33,10 @@ type TestReport struct {
 }
 
 type keptFiles struct {
-	Ref     string   `json:"ref"`
-	Files   []string `json:"files"`
-	Restore string   `json:"restore"`
+	Ref       string   `json:"ref"`
+	Files     []string `json:"files"`
+	Restore   string   `json:"restore"`
+	Cancelled bool     `json:"cancelled,omitempty"`
 }
 
 type commitPair struct {
@@ -52,6 +53,11 @@ type syncRun struct {
 	Onto     string              `json:"onto"`
 	Commits  []commitPair        `json:"commits,omitempty"`
 	Changed  map[string][]string `json:"changed,omitempty"`
+
+	Expected   bool      `json:"expected,omitempty"`
+	Waiting    *syncStop `json:"waiting,omitempty"`
+	Conflicted []string  `json:"conflicted,omitempty"`
+	Blind      bool      `json:"blind,omitempty"`
 }
 
 type syncRecord struct {
@@ -69,7 +75,6 @@ type behindStatus struct {
 	Commits   int      `json:"commits"`
 	Blocker   string   `json:"blocker,omitempty"`
 	Conflicts []string `json:"conflicts,omitempty"`
-	stoppedAt *gitdeps.Commit
 	upstream  string
 }
 
@@ -81,7 +86,6 @@ type syncRequest struct {
 
 type rebasePrediction struct {
 	conflicts []string
-	stoppedAt *gitdeps.Commit
 	written   []string
 }
 
@@ -213,7 +217,7 @@ func saidIn(file *os.File) string {
 
 func (s *projectStore) settleSync(project Project, session *Session) error {
 	record, err := s.readSync(project.ID, session.ID)
-	if err != nil || record.Current == nil {
+	if err != nil || record.Current == nil || waitingRun(project, *session, record) != nil {
 		return nil
 	}
 	running, err := s.holdSync(project.ID, session.ID)
@@ -275,12 +279,34 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 		s.announceStanding(project.ID)
 		return nil
 	}
-	if _, err := os.Stat(session.Worktree); err == nil {
+	_, noWorktree := os.Stat(session.Worktree)
+	if noWorktree != nil && run.Waiting != nil {
+		return nil
+	}
+	if noWorktree == nil {
 		onto, origHead, found, err := gitdeps.RebaseState(session.Worktree)
 		if err != nil {
 			return nil
 		}
 		if found && onto == run.Onto && gitdeps.IsAncestor(project.Path, run.Tip, origHead) {
+			if run.Waiting != nil {
+				return nil
+			}
+			if run.Expected {
+				stopped, _, err := gitdeps.RebaseStop(session.Worktree)
+				if err != nil {
+					return err
+				}
+				if stopped != "" {
+					head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
+					if err != nil {
+						return err
+					}
+					record.Current.Waiting, record.Current.Blind = &syncStop{Head: head, Commit: stopped}, true
+					defer s.announceStanding(project.ID)
+					return s.writeSync(project.ID, sessionID, record)
+				}
+			}
 			held, err := gitdeps.ExistingGitPath(session.Worktree, "index.lock")
 			if err != nil {
 				return err
@@ -325,6 +351,9 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 	}
 	if !gitdeps.IsAncestor(project.Path, run.Onto, tip) || gitdeps.IsAncestor(project.Path, run.Tip, tip) && !gitdeps.IsAncestor(project.Path, run.Tip, run.Onto) {
 		return forget()
+	}
+	if run.Waiting != nil {
+		record.Current.Blind, record.Current.Waiting = true, nil
 	}
 	return s.carryOver(project, session, record, tip)
 }
@@ -447,6 +476,22 @@ func readHistory(project Project, base, tip string) (history, error) {
 	return read, err
 }
 
+func (r syncRun) stoppedAmong(replayed []gitdeps.SourceCommit) []gitdeps.SourceCommit {
+	if !r.Expected {
+		return nil
+	}
+	first := slices.IndexFunc(replayed, func(source gitdeps.SourceCommit) bool {
+		return len(r.Conflicted) > 0 && source.ID == r.Conflicted[0]
+	})
+	switch {
+	case first < 0:
+		return replayed
+	case r.Blind:
+		return replayed[first:]
+	}
+	return slices.DeleteFunc(slices.Clone(replayed), func(source gitdeps.SourceCommit) bool { return !slices.Contains(r.Conflicted, source.ID) })
+}
+
 func (s *projectStore) carryOver(project Project, session Session, record syncRecord, tip string) error {
 	run := *record.Current
 	before, err := readHistory(project, run.Base, run.Tip)
@@ -469,6 +514,7 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 	replayed := before.sources[slices.IndexFunc(before.sources, func(source gitdeps.SourceCommit) bool { return source.ID == run.Upstream })+1:]
 	nowAt := map[string]string{}
 	run.Changed = map[string][]string{}
+	stopped := run.stoppedAmong(replayed)
 	for _, source := range after.sources {
 		derived, err := s.hunks.derive(project.Path, after.commits[source.ID], after.generated)
 		if err != nil {
@@ -500,6 +546,9 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 			}
 		}
 		if best < 0 {
+			if run.Expected {
+				run.Changed[source.ID] = changeIDs(derived)
+			}
 			continue
 		}
 		nowAt[old.ID] = source.ID
@@ -522,6 +571,10 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 		}
 
 		carried, changed := carriedMarks(oldDerived, derived, idSet(accepted[old.ID]), idSet(marked[old.ID]))
+		if slices.ContainsFunc(stopped, func(commit gitdeps.SourceCommit) bool { return sameCommit(commit, source) }) {
+			carried, changed = nil, changeIDs(derived)
+			delete(accepted, source.ID)
+		}
 		if len(carried) > 0 {
 			accepted[source.ID] = carried
 		}
@@ -593,14 +646,17 @@ func (m mergeInput) predictRebase() (rebasePrediction, error) {
 	if err != nil {
 		return rebasePrediction{}, err
 	}
+	spans := [][2]string{{m.tip, m.onto}}
+	var predicted rebasePrediction
 	if result.conflicted {
-		return rebasePrediction{conflicts: result.files, stoppedAt: result.stoppedAt}, nil
+		predicted.conflicts = result.files
+	} else {
+		final := m.onto
+		if len(result.commits) > 0 {
+			final = result.commits[len(result.commits)-1]
+		}
+		spans = append(spans, [2]string{m.tip, final})
 	}
-	final := m.onto
-	if len(result.commits) > 0 {
-		final = result.commits[len(result.commits)-1]
-	}
-	spans := [][2]string{{m.tip, m.onto}, {m.tip, final}}
 	sources, err := gitdeps.SourceCommits(m.repo, m.base, m.tip)
 	if err != nil {
 		return rebasePrediction{}, err
@@ -608,7 +664,6 @@ func (m mergeInput) predictRebase() (rebasePrediction, error) {
 	for _, source := range sources {
 		spans = append(spans, [2]string{source.ID + "^", source.ID})
 	}
-	var predicted rebasePrediction
 	for _, span := range spans {
 		files, err := merger.ChangedFiles(span[0], span[1])
 		if err != nil {
@@ -678,6 +733,9 @@ func syncUpstream(project Project, session Session, applied applications, tip, h
 }
 
 func (s *projectStore) behind(project Project, session Session) (*behindStatus, error) {
+	if s.waiting(project, session) != nil {
+		return nil, nil
+	}
 	head, err := gitdeps.HeadCommit(project.Path)
 	if err != nil {
 		return nil, err
@@ -758,9 +816,7 @@ func (s *projectStore) behind(project Project, session Session) (*behindStatus, 
 	if err != nil {
 		return nil, err
 	}
-	if status.Conflicts, status.stoppedAt = predicted.conflicts, predicted.stoppedAt; len(status.Conflicts) > 0 {
-		return status, nil
-	}
+	status.Conflicts = predicted.conflicts
 	status.Blocker, err = s.syncBlocker(project, session, predicted.written)
 	return status, err
 }
@@ -845,6 +901,9 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	if session.Archived != nil {
 		return errArchived
 	}
+	if s.waiting(project, session) != nil {
+		return errMidSync
+	}
 	refs := refsOf(project)
 	if found := s.inspect(project, session, refs); found.Refusal() != nil {
 		return refuse("this session is damaged (%s). Fix that first.", strings.TrimSuffix(found.Damaged, "."))
@@ -861,12 +920,6 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	switch {
 	case request.Tip != status.Tip || request.Branch != status.Branch || request.Head != status.Head:
 		return moved
-	case len(status.Conflicts) > 0:
-		at := ""
-		if status.stoppedAt != nil {
-			at = fmt.Sprintf(" at %q", status.stoppedAt.Subject)
-		}
-		return refuse("it would conflict with %s%s in %s, and Stile cannot update through a conflict yet.", status.Branch, at, strings.Join(status.Conflicts, ", "))
 	case status.Blocker != "":
 		return refuse("%s", status.Blocker)
 	}
@@ -878,7 +931,7 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	if err != nil {
 		return err
 	}
-	run := syncRun{At: time.Now().UTC(), Branch: status.Branch, Tip: status.Tip, Base: session.BaseCommit, Upstream: status.upstream, Onto: status.Head}
+	run := syncRun{At: time.Now().UTC(), Branch: status.Branch, Tip: status.Tip, Base: session.BaseCommit, Upstream: status.upstream, Onto: status.Head, Expected: len(status.Conflicts) > 0}
 	record.Current = &run
 	if err := s.writeSync(project.ID, session.ID, record); err != nil {
 		return nothingChanged("Stile could not record the update first: "+err.Error(), nil)
@@ -894,6 +947,21 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	keptBefore := len(record.Kept)
 	failed := gitdeps.Rebase(session.Worktree, run.Onto, run.Upstream, emptied(lock))
 	said, conflicted := saidIn(lock), failed != nil && gitdeps.HasUnmergedFiles(session.Worktree)
+	if run.Expected && failed != nil {
+		stopped, _, err := gitdeps.RebaseStop(session.Worktree)
+		if err != nil {
+			return err
+		}
+		if stopped != "" {
+			head, err := gitdeps.ResolveCommit(session.Worktree, "HEAD")
+			if err != nil {
+				return err
+			}
+			record.Current.Waiting, record.Current.Conflicted = &syncStop{Head: head, Commit: stopped}, []string{stopped}
+			defer s.announceStanding(project.ID)
+			return s.writeSync(project.ID, session.ID, record)
+		}
+	}
 	if err := s.finishSync(project, session.ID, lock); err != nil {
 		return err
 	}
@@ -933,6 +1001,9 @@ func (s *projectStore) reportTested(project Project, session Session, summary st
 	record, err := s.readSync(project.ID, session.ID)
 	if err != nil {
 		return TestReport{}, err
+	}
+	if waitingRun(project, session, record) != nil {
+		return TestReport{}, errMidSync
 	}
 	if record.Untested == nil {
 		return TestReport{}, &requestError{http.StatusConflict, "this session is not waiting for a re-test, so there is nothing to report"}

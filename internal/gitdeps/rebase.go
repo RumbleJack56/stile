@@ -16,7 +16,7 @@ const pathsAtOnce = 100
 
 var rebaseSettings = []string{
 	"-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "-c", "rerere.enabled=false", "-c", "submodule.recurse=false",
-	"-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "rebase.instructionFormat=%s", "-c", "core.commentChar=\x1f",
+	"-c", "gc.auto=0", "-c", "maintenance.auto=false", "-c", "rebase.instructionFormat=%s", "-c", "commit.cleanup=scissors",
 }
 
 func rebasing(said *os.File) gitCommand {
@@ -193,7 +193,7 @@ func EditedDuringRebase(worktree, onto, orig string) ([]string, error) {
 		file := entry[3:]
 		switch {
 		case unmerged(entry), entry[0] == 'D', entry[1] == 'D', merging && entry[1] == ' ':
-		case entry[0] == '?' && !inTree(worktree, orig, file):
+		case entry[0] == '?' && !InTree(worktree, orig, file):
 		case holds(worktree, onto, file), holds(worktree, orig, file), holds(worktree, "HEAD", file):
 		default:
 			edited = append(edited, file)
@@ -202,7 +202,7 @@ func EditedDuringRebase(worktree, onto, orig string) ([]string, error) {
 	return edited, nil
 }
 
-func inTree(worktree, commit, file string) bool {
+func InTree(worktree, commit, file string) bool {
 	_, err := readOnly.run(worktree, "rev-parse", "--verify", "--quiet", commit+":"+file)
 	return err == nil
 }

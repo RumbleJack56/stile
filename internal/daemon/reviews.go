@@ -244,6 +244,9 @@ func missingComment(id string, reviews []Review) error {
 
 func (s *projectStore) addComment(project Project, session Session, request commentRequest) (Draft, error) {
 	defer s.lockSession(project.ID, session.ID)()
+	if s.waiting(project, session) != nil {
+		return Draft{}, errMidSync
+	}
 
 	text, err := cleanText(request.Text, "a comment")
 	if err != nil {
@@ -331,6 +334,9 @@ func (s *projectStore) deleteComment(project Project, session Session, id string
 
 func (s *projectStore) saveOverall(project Project, session Session, text string) (Draft, error) {
 	defer s.lockSession(project.ID, session.ID)()
+	if s.waiting(project, session) != nil {
+		return Draft{}, errMidSync
+	}
 
 	text = strings.TrimSpace(text)
 	if utf8.RuneCountInString(text) > maxCommentRunes {
@@ -346,6 +352,9 @@ func (s *projectStore) saveOverall(project Project, session Session, text string
 
 func (s *projectStore) submitReview(project Project, session Session) (Review, error) {
 	defer s.lockSession(project.ID, session.ID)()
+	if s.waiting(project, session) != nil {
+		return Review{}, errMidSync
+	}
 
 	draft, reviews, err := s.readReviewState(project.ID, session.ID)
 	if err != nil {

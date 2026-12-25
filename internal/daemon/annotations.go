@@ -160,7 +160,7 @@ func (s *projectStore) branchCommit(project Project, session Session, ref string
 		return gitdeps.BranchCommit{}, &requestError{http.StatusBadRequest, "invalid commit: it must not start with '-'"}
 	}
 	dir := session.Worktree
-	if session.Archived != nil {
+	if session.Archived != nil || s.waiting(project, session) != nil {
 		dir = project.Path
 		if rest, found := strings.CutPrefix(ref, defaultCommitRef); found {
 			ref = session.ref() + rest
