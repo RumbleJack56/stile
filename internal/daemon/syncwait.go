@@ -32,14 +32,15 @@ func waitingRun(project Project, session Session, record syncRecord) *syncRun {
 	onto, origHead, found, err := gitdeps.RebaseState(session.Worktree)
 	switch {
 	case err != nil:
-		return nil
+		return run
 	case found:
-		if onto != run.Onto || !gitdeps.IsAncestor(project.Path, run.Tip, origHead) {
+		ours, err := gitdeps.Contains(project.Path, run.Tip, origHead)
+		if onto != run.Onto || err == nil && !ours {
 			return nil
 		}
 	default:
 		tip, err := gitdeps.ResolveCommit(project.Path, "refs/heads/"+session.Branch)
-		if err != nil || tip != run.Tip {
+		if err == nil && tip != run.Tip {
 			return nil
 		}
 		if _, err := gitdeps.CurrentBranch(session.Worktree); err == nil {
@@ -148,6 +149,7 @@ func (s *projectStore) syncingNow(project Project, session Session, run *syncRun
 		if at, err := gitdeps.ResolveCommit(session.Worktree, "HEAD"); err == nil && at != run.Onto {
 			head += " plus your commits replayed so far"
 		}
+		found.Steps = append(found.Steps, "Run `stile work start --note \"resolving the update\"` first, so the human does not cancel while you edit.")
 		found.Steps = append(found.Steps, fmt.Sprintf("1. Resolve these files, keeping what both sides meant (in conflict markers, HEAD is %s, and the other side is your commit):", head))
 		found.Steps = append(found.Steps, listed...)
 		found.Steps = append(found.Steps,
