@@ -4,8 +4,8 @@ import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce } from "./Announcer";
 import { plural } from "./diffLines";
 import { Icon } from "./Icons";
-import { useShortcuts } from "./keys";
-import { useBindings } from "./keymap";
+import { Shortcut, useShortcuts } from "./keys";
+import { ActionId, useBindings } from "./keymap";
 import { usePaletteItems } from "./palette";
 import { commitIn } from "./steps";
 import { commitsSince } from "./subtasks";
@@ -47,7 +47,7 @@ export function showsUncommitted({ uncommitted, selected }: SessionDetail): bool
   return (!uncommitted.error && uncommitted.files > 0) || selected === UNCOMMITTED;
 }
 
-export function useCommitMoves(projectId: string, session: SessionDetail, nav: RefObject<HTMLElement | null>) {
+export function useCommitMoves(projectId: string, session: SessionDetail, nav: RefObject<HTMLElement | null>, held: (id: ActionId, run: () => void) => Shortcut) {
   const { uncommitted, commits, selected } = session;
   const navigate = useNavigate();
   const router = useRouter();
@@ -80,8 +80,8 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
   }
 
   useShortcuts([
-    { id: "commit-previous", run: () => showAt(requestedPosition() - 1, -1) },
-    { id: "commit-next", run: () => showAt(requestedPosition() + 1, 1) },
+    held("commit-previous", () => showAt(requestedPosition() - 1, -1)),
+    held("commit-next", () => showAt(requestedPosition() + 1, 1)),
     { id: "commit-first", run: () => showAt(0, -1) },
     { id: "commit-last", run: () => showAt(oldestFirst.length - 1, 1) },
     ...(uncommitted.error ? [] : [{ id: "go-uncommitted" as const, run: () => selectCommit(UNCOMMITTED) }]),

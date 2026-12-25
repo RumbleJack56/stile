@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { ActionId, actions, bindingFor, groups, useBindings } from "./keymap";
 
-export type Shortcut = { id: ActionId; run: () => void };
+export type Shortcut = { id: ActionId; run: () => void; once?: boolean };
 
 export type ResolvedShortcut = Shortcut & { group: (typeof groups)[number]; label: string; keys: string };
 
@@ -22,6 +22,12 @@ function collect(): Shortcut[] {
 function publish() {
   snapshot = collect();
   listeners.forEach((listener) => listener());
+}
+
+export function runShortcut(id: ActionId) {
+  collect()
+    .find((shortcut) => shortcut.id === id)
+    ?.run();
 }
 
 function subscribe(listener: () => void) {
@@ -89,7 +95,7 @@ function handleKeyDown(event: KeyboardEvent) {
   if (modifierKeys.has(event.key) || isTyping(event.target) || document.querySelector("dialog:modal")) return;
   if (event.key === "Enter" && event.target instanceof Element && event.target.closest("a, button, summary, [role=button]")) return;
 
-  const bindings = collect().map((shortcut) => ({ keys: bindingFor(shortcut.id), run: shortcut.run }));
+  const bindings = collect().map((shortcut) => ({ ...shortcut, keys: bindingFor(shortcut.id) }));
   const earlier = pendingKeys;
   clearPending();
 
@@ -97,7 +103,7 @@ function handleKeyDown(event: KeyboardEvent) {
     const match = bindings.find((binding) => binding.keys === sequence);
     if (match) {
       event.preventDefault();
-      match.run();
+      if (!(match.once && event.repeat)) match.run();
       return;
     }
     if (bindings.some((binding) => binding.keys.startsWith(`${sequence} `))) {
