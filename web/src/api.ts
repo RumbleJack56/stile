@@ -5,7 +5,6 @@ export type Project = {
 };
 
 export type ProjectSummary = Project & {
-  sessions: number;
   working: number;
   last_active: string;
   missing: boolean;
