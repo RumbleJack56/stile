@@ -112,7 +112,8 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const unapplied = oldestFirst.filter((commit) => !commit.applied);
   const last = apply.applied?.at(-1);
   const done = !!last && apply.commits === 0;
-  const commits = plural(count, last ? "new commit" : "commit");
+  const earlier = oldestFirst.length - unapplied.length;
+  const commits = plural(count, earlier > 0 ? "new commit" : "commit");
   const changes = unapplied.flatMap(changesOf);
   const accepted = changes.filter((change) => change.accepted).length;
   const waiting = unapplied.map((commit) => ({ commit: commit.id, ...toAccept(commit, session) }));
@@ -142,12 +143,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
         </Link>
       );
       return {
-        sentence: apply.lacks ? (
-          <p className="status-warn">
-            <code>{apply.lacks}</code> does not have the commits applied <Time iso={last.at} />
-            {session.archived && ". Archived."}
-          </p>
-        ) : (
+        sentence: (
           <p className="status-done">
             <Icon name="check" size={18} /> Applied to <code>{last.branch}</code> as {last.commits.length === 1 ? "one commit" : plural(last.commits.length, "commit")}, <Time iso={last.at} />
             {session.archived && ". Archived."}
@@ -304,7 +300,6 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
           <p>
             Removes the folder <code>{session.worktree}</code> and the branch <code>{session.branch}</code>. The review stays here to read.
           </p>
-          {apply.lacks && <p className="status-warn">{apply.lacks} does not have the applied commits, and an archived session cannot apply them again.</p>}
           {ignoredCount > 0 && (
             <p>
               Also deleted, ignored by git: <code>{ignored.join(", ")}</code>
@@ -380,11 +375,14 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   return (
     <div className="next-step">
       {step.sentence && <div className="next-sentence">{step.sentence}</div>}
-      {last && !done && (
-        <p className={apply.lacks ? "status-warn" : "muted"}>
-          {apply.lacks ? `${apply.lacks} does not have the commits applied ` : `${plural(oldestFirst.length - unapplied.length, "earlier subtask")} applied to ${last.branch} `}
-          <Time iso={last.at} />
-          {apply.lacks && ". Apply copies only the new ones"}
+      {last && !done && apply.lacks && (
+        <p className="status-warn">
+          {apply.lacks} no longer has all the commits Stile applied (last <Time iso={last.at} />), so Apply copies the whole session again
+        </p>
+      )}
+      {last && !done && earlier > 0 && (
+        <p className="muted">
+          {plural(earlier, "earlier subtask")} applied to {last.branch} <Time iso={last.at} />
         </p>
       )}
       {conflicts && conflicts.length > 0 && (

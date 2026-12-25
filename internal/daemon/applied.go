@@ -2,6 +2,7 @@ package daemon
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"path/filepath"
 	"slices"
@@ -70,41 +71,62 @@ func (s *projectStore) settleApplied(project Project, sessionID string) (applica
 	return applied, writeJSONFile(filepath.Join(dir, appliedFileName), applied)
 }
 
-func unappliedFrom(repo string, session Session, applied applications, tip string) string {
-	if len(applied) == 0 {
-		return session.BaseCommit
-	}
-	switch last := applied[len(applied)-1].Tip; {
-	case last == "":
-		return tip
-	case gitdeps.IsAncestor(repo, session.BaseCommit, last) && gitdeps.IsAncestor(repo, last, tip):
-		return last
-	}
-	return session.BaseCommit
+type appliedState struct {
+	from      string
+	lacks     string
+	rewritten bool
 }
 
-func unappliedCommits(project Project, session Session, applied applications, newestFirst []gitdeps.BranchCommit) []gitdeps.BranchCommit {
-	if len(applied) == 0 || len(newestFirst) == 0 {
+func (a applications) state(repo string, session Session, tip string) appliedState {
+	if len(a) == 0 || gitdeps.IsAncestor(repo, a.lastCommit(), session.BaseCommit) {
+		return appliedState{from: session.BaseCommit}
+	}
+	last := a[len(a)-1].Tip
+	if last == "" {
+		last = tip
+	}
+	if lacks := a.lackingBranch(repo, last != tip); lacks != "" {
+		return appliedState{from: session.BaseCommit, lacks: lacks}
+	}
+	if gitdeps.IsAncestor(repo, session.BaseCommit, last) && gitdeps.IsAncestor(repo, last, tip) {
+		return appliedState{from: last}
+	}
+	return appliedState{from: session.BaseCommit, rewritten: true}
+}
+
+func (a applications) lackingBranch(repo string, inCheckout bool) string {
+	for _, applied := range a {
+		if applied.isIn(repo, "HEAD") {
+			continue
+		}
+		if inCheckout {
+			branch, _ := gitdeps.CurrentBranch(repo)
+			return cmp.Or(branch, "Your checkout")
+		}
+		if !applied.isIn(repo, "refs/heads/"+applied.Branch) {
+			return applied.Branch
+		}
+	}
+	return ""
+}
+
+func (a Applied) isIn(repo, rev string) bool {
+	if len(a.Commits) > 0 && gitdeps.IsAncestor(repo, a.Commits[len(a.Commits)-1], rev) {
+		return true
+	}
+	return !slices.ContainsFunc(a.Commits, func(commit string) bool { return !gitdeps.HasCommit(repo, rev, commit) })
+}
+
+func (a applications) unapplied(repo string, session Session, newestFirst []gitdeps.BranchCommit) []gitdeps.BranchCommit {
+	if len(a) == 0 || len(newestFirst) == 0 {
 		return newestFirst
 	}
-	from := unappliedFrom(project.Path, session, applied, newestFirst[0].ID)
+	return commitsAfter(a.state(repo, session, newestFirst[0].ID).from, newestFirst)
+}
+
+func commitsAfter(from string, newestFirst []gitdeps.BranchCommit) []gitdeps.BranchCommit {
 	if at := slices.IndexFunc(newestFirst, func(commit gitdeps.BranchCommit) bool { return commit.ID == from }); at >= 0 {
 		return newestFirst[:at]
 	}
 	return newestFirst
-}
-
-func lacksApplied(project Project, applied applications, head, branch string, waiting bool) string {
-	at := applied.lastCommit()
-	if at == "" || head == "" || gitdeps.HasCommit(project.Path, head, at) {
-		return ""
-	}
-	if waiting {
-		return branch
-	}
-	appliedTo := applied[len(applied)-1].Branch
-	if gitdeps.HasCommit(project.Path, "refs/heads/"+appliedTo, at) {
-		return ""
-	}
-	return appliedTo
 }

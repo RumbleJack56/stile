@@ -78,12 +78,16 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 		return applyStatus{}, err
 	}
 	status.Applied = applied
-	status.from = session.BaseCommit
 	if len(commits) > 0 {
 		status.Tip = commits[0].ID
-		status.from = unappliedFrom(project.Path, session, applied, status.Tip)
 	}
-	waiting := unappliedCommits(project, session, applied, commits)
+	state := applied.state(project.Path, session, status.Tip)
+	status.from, status.Lacks = state.from, state.lacks
+	waiting := commitsAfter(state.from, commits)
+	if state.rewritten {
+		last := applied[len(applied)-1].Tip
+		block("The agent rewrote commits that are already applied, so Stile cannot tell what is new. Keep the new work on another branch, run `git reset --keep %.7s` in %s, and have the agent add its fix as a new commit.", last, session.Worktree)
+	}
 	status.Commits = len(waiting)
 	switch {
 	case len(applied) > 0 && len(waiting) == 0:
@@ -108,7 +112,6 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	if head, err := gitdeps.HeadCommit(project.Path); err == nil {
 		status.Head = head
 		status.Moved = head != cmp.Or(applied.lastCommit(), session.BaseCommit)
-		status.Lacks = lacksApplied(project, applied, head, status.Branch, len(waiting) > 0)
 	}
 
 	uncommitted, err := gitdeps.HasUncommittedChanges(session.Worktree, ".")

@@ -424,7 +424,7 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 	if err != nil {
 		return sessionDetail{}, err
 	}
-	waiting := len(unappliedCommits(project, session, applied, commits))
+	waiting := len(applied.unapplied(project.Path, session, commits))
 	for position, commit := range commits {
 		summary := summarizeCommit(commit, generated)
 		summary.Applied = position >= waiting

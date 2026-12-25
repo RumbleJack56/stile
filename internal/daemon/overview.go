@@ -50,7 +50,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if err != nil {
 		return sessionOverview{}, err
 	}
-	waiting := len(unappliedCommits(project, session, applied, commits))
+	waiting := len(applied.unapplied(project.Path, session, commits))
 	for position, branchCommit := range commits {
 		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit, generated)
 		if err != nil {
