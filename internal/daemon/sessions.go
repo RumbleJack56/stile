@@ -290,7 +290,7 @@ func (s *projectStore) createSession(project Project, title string) (Session, er
 	session := Session{
 		ID:         id,
 		Title:      title,
-		Branch:     "stile/" + id,
+		Branch:     sessionBranchPrefix + id,
 		BaseCommit: baseCommit,
 		Worktree:   s.worktreePath(project.ID, id),
 		CreatedAt:  time.Now().UTC(),
@@ -463,6 +463,9 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 	}
 	if now := synced.commitNow(selection); !listed(selection) && listed(now) {
 		selection = now
+	}
+	if !listed(selection) && synced.dropped(selection) {
+		selection = ""
 	}
 
 	switch {

@@ -239,6 +239,7 @@ export type SessionOverview = {
   siblings: Sibling[];
   behind?: Behind;
   tested?: { summary: string; at: string };
+  kept?: { ref: string; files: string[]; restore: string }[];
   ignored?: string[];
   ignored_count?: number;
 };

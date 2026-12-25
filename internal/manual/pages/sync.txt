@@ -15,7 +15,7 @@ output, text:
   summary: <text>
 
 output, --json:
-  {"summary":"<text>","at":"<RFC 3339 time>"}
+  {"summary":"<text>","at":"<RFC 3339 time>","tip":"<commit id>"}
 
 example:
   $ stile sync done --summary "go test ./... passed after the update"

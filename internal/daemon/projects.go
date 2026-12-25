@@ -34,19 +34,20 @@ type Project struct {
 }
 
 type projectStore struct {
-	serving       context.Context
-	mu            sync.Mutex
-	sessionLocks  keyedLock
-	activityLocks keyedLock
-	applyLocks    keyedLock
-	appliedLocks  keyedLock
-	dir           string
-	events        *eventHub
-	pollersMu     sync.Mutex
-	pollers       map[string]*sessionPoller
-	predictions   sync.Map
-	overlaps      sync.Map
-	hunks         *hunkCache
+	serving           context.Context
+	mu                sync.Mutex
+	sessionLocks      keyedLock
+	activityLocks     keyedLock
+	applyLocks        keyedLock
+	appliedLocks      keyedLock
+	dir               string
+	events            *eventHub
+	pollersMu         sync.Mutex
+	pollers           map[string]*sessionPoller
+	predictions       sync.Map
+	rebasePredictions sync.Map
+	overlaps          sync.Map
+	hunks             *hunkCache
 }
 
 type projectSummary struct {

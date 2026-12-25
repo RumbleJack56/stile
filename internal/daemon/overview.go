@@ -40,6 +40,7 @@ type sessionOverview struct {
 	Siblings     []Sibling        `json:"siblings"`
 	Behind       *behindStatus    `json:"behind,omitempty"`
 	Tested       *TestReport      `json:"tested,omitempty"`
+	Kept         []keptFiles      `json:"kept,omitempty"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
 }
@@ -92,7 +93,10 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if err != nil {
 		return sessionOverview{}, err
 	}
-	overview.Tested = synced.Report
+	if synced.Report != nil && synced.Report.Tip == overview.Apply.Tip {
+		overview.Tested = synced.Report
+	}
+	overview.Kept = synced.Kept
 	overview.Siblings = slices.DeleteFunc(s.siblings(project, session), func(sibling Sibling) bool { return len(sibling.Files) == 0 })
 	if len(overview.Apply.Applied) > 0 && overview.Apply.Commits == 0 {
 		_, ignored, err := gitdeps.WorktreeChanges(session.Worktree)

@@ -7,6 +7,8 @@ import (
 	"stile/internal/gitdeps"
 )
 
+const sessionBranchPrefix = "stile/"
+
 func sessionRef(sessionID, name string) string {
 	return "refs/stile/" + sessionID + "/" + name
 }

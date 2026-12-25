@@ -85,6 +85,43 @@ func UndoCheckout(worktree, tip, onto string) error {
 	return nil
 }
 
+func BranchesContaining(repoRoot, commit string) ([]string, error) {
+	output, err := quick.run(repoRoot, "for-each-ref", "--contains", commit, "--format=%(refname:lstrip=2)", "refs/heads")
+	if err != nil {
+		return nil, fmt.Errorf("listing the branches that have %s: %w", commit, err)
+	}
+	return strings.Fields(output), nil
+}
+
+func EditedDuringRebase(worktree, onto, orig string) ([]string, error) {
+	output, err := readOnly.run(worktree, "status", "--porcelain", "-z", "--no-renames", "--untracked-files=all")
+	if err != nil {
+		return nil, fmt.Errorf("listing what is uncommitted in %s: %w", worktree, err)
+	}
+	entries := splitNUL(output)
+	unmerged := func(entry string) bool {
+		return entry[0] == 'U' || entry[1] == 'U' || entry[:2] == "AA" || entry[:2] == "DD"
+	}
+	merging := slices.ContainsFunc(entries, unmerged)
+	var edited []string
+	for _, entry := range entries {
+		file := entry[3:]
+		switch {
+		case unmerged(entry), entry[0] == 'D', entry[1] == 'D', merging && entry[1] == ' ':
+		case entry[0] == '?' && !inTree(worktree, orig, file):
+		case holds(worktree, onto, file), holds(worktree, orig, file), holds(worktree, "HEAD", file):
+		default:
+			edited = append(edited, file)
+		}
+	}
+	return edited, nil
+}
+
+func inTree(worktree, commit, file string) bool {
+	_, err := readOnly.run(worktree, "rev-parse", "--verify", "--quiet", commit+":"+file)
+	return err == nil
+}
+
 func holds(worktree, commit, file string) bool {
 	committed, committedErr := readOnly.run(worktree, "rev-parse", commit+":"+file)
 	found, foundErr := readOnly.run(worktree, "hash-object", "--", file)

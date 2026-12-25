@@ -16,10 +16,10 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
   const { kind } = useSessionActivity(projectId, session);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Error>();
-  const { behind, tested } = overview;
+  const { behind, tested, kept = [] } = overview;
   const untested = session.sync?.state === "untested" ? session.sync : undefined;
   useEffect(() => setFailure(undefined), [behind?.head, behind?.tip]);
-  if (session.archived || (!behind && !untested && !tested && !failure)) return null;
+  if (session.archived || (!behind && !untested && !tested && !failure && kept.length === 0)) return null;
 
   async function run() {
     if (!behind) return;
@@ -72,7 +72,18 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
       {!untested && tested && overview.apply.commits > 0 && (
         <p className="muted update-tested">Re-tested after the update: {tested.summary}</p>
       )}
-      {failure && (
+      {kept.map(({ ref, files, restore }) => (
+        <div className="alert" role="alert" key={ref}>
+          <p>
+            An update was undone while files in the worktree were changing. {plural(files.length, "file")} kept: <code>{files.join(", ")}</code>. Bring {files.length === 1 ? "it" : "them"} back with:
+          </p>
+          <pre className="git-said">{restore}</pre>
+          <button type="button" className="secondary small" onClick={() => copyToClipboard(restore, true)}>
+            Copy the command
+          </button>
+        </div>
+      ))}
+      {failure && !kept.some(({ ref }) => failure.message.includes(ref)) && (
         <div className="alert" role="alert">
           <p>{failure.message}</p>
           {typeof failure.cause === "string" && (
