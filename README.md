@@ -124,28 +124,28 @@ Stile has you work in a git worktree on a shadow branch (stile/<session>). The
 human reviews your commits in a browser, and their real branch changes only
 when they press Apply.
 
-  command                                                   who       what it does
-  work start [--note <text>] [--json] | work done [--json]  agent     tell the page you started or stopped working (every turn)
-  status [--json]                                           agent     project and session here (every turn)
-  handover [--json]                                         agent     what was left here and what to do first (when status shows unfinished)
-  brief [--json] [<text>]                                   agent     say what the human asked for and why (first turn, and when the plan changes)
-  hunks [--json] [--commit <ref>]                           agent     list a commit's hunks and their ids (after each commit)
-  annotate (--hunk <id> --why <text> | --stdin)             agent     explain hunks: why, alternative, order (after each commit)
-  review [--json] | review reply | review done              agent     read the human's review and close it (when status shows one pending)
-  sync done --summary <text> [--json]                       agent     report the re-test (when status shows the branch was updated)
-  base set [--json] <ref>                                   agent     move the session's base (when asked)
-  init [--update-skill]                                     either    set stile up here (when asked)
-  doctor                                                    either    check git and the environment
-  open [--resume]                                           human     open the review page in a browser
-  serve                                                     internal  run the daemon (started for you)
-  help [command|terms|guide]                                either    manual, one command, terms, guide
+  command                                                         who       what it does
+  work start [--note <text>] [--json] | work done [--json]        agent     tell the page you started or stopped working (every turn)
+  status [--json]                                                 agent     project and session here (every turn)
+  handover [--json]                                               agent     what was left here and what to do first (when status shows unfinished)
+  brief [--json] [<text>]                                         agent     say what the human asked for and why (first turn, and when the plan changes)
+  hunks [--json] [--commit <ref>]                                 agent     list a commit's hunks and their ids (after each commit)
+  annotate (--hunk <id> --why <text> | --stdin)                   agent     explain hunks: why, alternative, order (after each commit)
+  review [--json] | review reply | review done                    agent     read the human's review and close it (when status shows one pending)
+  sync --continue [--json] | sync done --summary <text> [--json]  agent     continue an update after a conflict, or report the re-test
+  base set [--json] <ref>                                         agent     move the session's base (when asked)
+  init [--update-skill]                                           either    set stile up here (when asked)
+  doctor                                                          either    check git and the environment
+  open [--resume]                                                 human     open the review page in a browser
+  serve                                                           internal  run the daemon (started for you)
+  help [command|terms|guide]                                      either    manual, one command, terms, guide
 
 who: agent = you. human = only the person at the keyboard. either = whoever
 needs it. internal = stile runs it.
 
 rules:
-  - Start every turn with `stile status --json`. "session": null means this is
-    the human's own checkout: do not work here, tell them to run `stile open`.
+  - Start every turn with `stile status`. "session: none" means this is the
+    human's own checkout: do not work here, tell them to run `stile open`.
   - Then run `stile work start --note <text>`, and finish every turn with
     `stile work done`: the human's page shows you as working, then idle.
   - If status shows "unfinished", run `stile handover` before `work start` and
@@ -153,21 +153,24 @@ rules:
   - If status shows no "brief", write one with `stile brief "<text>"` once
     you understand the task: what the human asked for and why. It is the first
     thing the human reads on the page.
-  - If status shows a pending review ("reviews_pending" is not empty), run
-    `stile review` and address it before any other work. Check again after each
-    commit and its explanations.
+  - If status shows "reviews: pending", run `stile review` and address it
+    before any other work. Check again after each commit and its explanations.
   - Edit and commit only inside the session's "worktree", on its "branch", with
     plain git. There is no commit or plan command, and Apply is the human's
     button on the page, not a command.
-  - If status shows "sync", the human brought your branch up to date: read the
-    files it lists again, run the tests, then run `stile sync done`.
+  - A "sync" line in status says what happened to your branch: do what it
+    says. "needed" means your work conflicts with the human's branch: name the
+    files to them, do not rebase. When their update stopped on a conflict,
+    status prints the steps, ending in `stile sync --continue`. That is the only
+    rebase step you ever take.
   - After each commit, explain it: `stile hunks` lists its hunks and ids, then
     `stile annotate` gives every hunk a why.
   - Never switch, reset, rebase or delete the shadow branch, never push, never
     merge into the human's branch.
-  - Data goes to stdout: pass --json where offered and parse it.
+  - Data goes to stdout; --json gives it as structured data.
   - Exit 1: tell the human exactly what stderr said, then stop. The message
-    says what to do next. Do not work around it.
+    says what to do next. Do not work around it. Only a refusal from
+    `stile sync --continue` is yours to fix.
   - Exit 2: you called it wrongly. Read `stile help <command>`, call it again.
   - A pipeline hides stile's exit status, but its stderr message still prints:
     treat that message as a failure.
