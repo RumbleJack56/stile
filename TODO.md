@@ -139,7 +139,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
   - Cancel puts everything back. Every hunk from a conflicted commit needs a new accept.
   - If the agent dies halfway, the handover (D3) says a rebase is in progress, and Cancel still works.
   - *Done when:* the `Round` clash from the acceptance test is resolved by the agent, and a second run is cancelled with the branch unchanged.
-- [ ] **H5 (M). Apply again.** Only the commits added since the last Apply.
+- [ ] **H5 (M), built, in #34. Apply again.** Only the commits added since the last Apply.
 
 ## I. Review flow and skill
 
