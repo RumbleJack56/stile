@@ -104,8 +104,19 @@ func Status(args []string) int {
 	return 0
 }
 
+const siblingFilesShown = 20
+
 func printSibling(sibling daemon.Sibling) {
-	line := fmt.Sprintf("sibling:  %s (%s) %q shares %s", sibling.ID, sibling.State, sibling.Title, strings.Join(sibling.Files, ", "))
+	changed := sibling.Changed
+	more := ""
+	if len(changed) > siblingFilesShown {
+		changed = changed[:siblingFilesShown]
+		more = fmt.Sprintf(" and %d more (all in --json)", len(sibling.Changed)-siblingFilesShown)
+	}
+	line := fmt.Sprintf("sibling:  %s (%s) %q changed %s%s", sibling.ID, sibling.State, sibling.Title, strings.Join(changed, ", "), more)
+	if len(sibling.Files) > 0 {
+		line += "; so did you: " + strings.Join(sibling.Files, ", ")
+	}
 	if len(sibling.Conflicts) > 0 {
 		line += "; would conflict in " + strings.Join(sibling.Conflicts, ", ")
 	}

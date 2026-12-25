@@ -233,7 +233,7 @@ The agent never blocks waiting for you. It ends its turn.
 
 ### F15. Apply
 
-- R15.1 Apply takes the whole session. It needs every hunk accepted, no open review, no unsent draft, nothing uncommitted in the worktree and no merge commit. The page lists everything that blocks it. A session can be applied once. **v1 (H5):** later commits can be applied too.
+- R15.1 Apply takes the whole session. It needs every hunk accepted, no open review, no unsent draft, nothing uncommitted in the worktree and no merge commit. The page lists everything that blocks it. Commits added after an Apply are applied the same way, and only those.
 - R15.2 It copies the session onto the branch your checkout is on, as one commit (the default) or commit by commit, skipping those that change nothing. A session of one commit keeps that commit. Not scheduled: leaving a rebased branch for a pull request.
 - R15.3 Your checkout must be on a branch, with no merge or rebase in progress, and the files Apply touches must be clean. The result is built off the checkout and lands in one step, so a conflict or a crash leaves your branch untouched or fully applied.
 - R15.4 The original author is kept and you are the committer. A commit copied on its own keeps its message, plus the `(cherry picked from commit …)` line that names the shadow commit. A single combined commit has the session's title, its brief and the subjects. No `Stile-` trailers.

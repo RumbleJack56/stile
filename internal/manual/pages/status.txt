@@ -20,9 +20,9 @@ output, text:
   warning:  another agent is live ...            (only when there is one)
   unfinished: work was left here (run stile handover)      (only when it was)
   reviews:  pending: 1, 2 (run stile review)     (only when a review is waiting)
-  sibling:  <session id> (<state>) "<title>" shares <files>; would conflict in
-            <files>; not committed, so not checked: <files>
-                                     (one line per session that shares a file)
+  sibling:  <session id> (<state>) "<title>" changed <files>; so did you:
+            <files>; would conflict in <files>; not committed, so not checked:
+            <files>          (one line per other session with unapplied changes)
 
 output, --json:
   {"project":{"id","name","path","opened_at"},"session":null,
@@ -31,7 +31,8 @@ output, --json:
   "created_at","brief"},"activity":{"state",...},
   "warning":"another agent is live ...","unfinished":true,
   "reviews_pending":[1,2],
-  "siblings":[{"id","title","state","files","conflicts","uncommitted"}]}
+  "siblings":[{"id","title","state","changed","files","conflicts",
+  "uncommitted"}]}
   "session" is null in the human's own checkout and an object inside a session
   worktree. That is how you tell which one you are in. "created_at" is an
   RFC 3339 UTC time and is absent for a session made before it was recorded.
@@ -44,14 +45,14 @@ output, --json:
   "reviews_pending" lists the numbers of the human's submitted reviews you have
   not closed. When it is not empty, run `stile review` and address them before
   any other work. It is always an array, empty outside a session.
-  "siblings" lists the project's other sessions that changed a file this one
-  also changed, and whose work is not applied. It is absent when there are none.
-  "files" is what both changed, committed or not; a rename counts under both
+  "siblings" lists the project's other sessions with changes that are not
+  applied yet. It is absent when there are none. "changed" is every file such a
+  session changed, committed or not: before you edit one of them, ask the human
+  in the chat. "files" are those you changed too; a rename counts under both
   names. "conflicts" are those where git cannot merge the two sessions' commits.
   "uncommitted" are those one side has not committed, so their latest content is
-  not checked. A clean merge does not mean the two changes work together. A
-  session Stile cannot read in time is left out and logged in daemon.log. Before
-  you edit a listed file, ask the human in the chat.
+  not checked. A clean merge does not mean the two changes work together. What
+  Stile cannot read in time is left out and logged in daemon.log.
 
 example:
   $ stile status --json

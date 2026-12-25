@@ -467,6 +467,18 @@ func (s *projectStore) carryOver(project Project, session Session, record syncRe
 			return err
 		}
 	}
+	if run.Upstream != run.Base {
+		applied, err := s.readApplied(project.ID, session.ID)
+		if err != nil {
+			return err
+		}
+		if len(applied) > 0 {
+			applied[len(applied)-1].Tip = run.Onto
+			if err := s.writeApplied(project.ID, session.ID, applied); err != nil {
+				return err
+			}
+		}
+	}
 	session.BaseCommit = run.Onto
 	if err := s.saveSession(project.ID, session); err != nil {
 		return err
@@ -579,14 +591,11 @@ func hiddenByGit(worktree string, written []string) (string, error) {
 	return "", nil
 }
 
-func syncUpstream(project Project, session Session, applied *Applied, head, tip string) string {
-	if applied == nil || applied.Tip == "" || len(applied.Commits) == 0 ||
-		!gitdeps.IsAncestor(project.Path, applied.Commits[len(applied.Commits)-1], head) ||
-		!gitdeps.IsAncestor(project.Path, session.BaseCommit, applied.Tip) ||
-		!gitdeps.IsAncestor(project.Path, applied.Tip, tip) {
-		return session.BaseCommit
+func syncUpstream(project Project, session Session, applied applications, tip string) appliedState {
+	if len(applied) > 0 && applied[len(applied)-1].Tip == "" {
+		return appliedState{from: session.BaseCommit}
 	}
-	return applied.Tip
+	return applied.state(project.Path, session, tip)
 }
 
 func (s *projectStore) behind(project Project, session Session) (*behindStatus, error) {
@@ -606,8 +615,8 @@ func (s *projectStore) behind(project Project, session Session) (*behindStatus, 
 	if err != nil {
 		return nil, err
 	}
-	if applied != nil {
-		for _, commit := range applied.Commits {
+	for _, application := range applied {
+		for _, commit := range application.Commits {
 			if gitdeps.IsAncestor(project.Path, commit, head) && !gitdeps.IsAncestor(project.Path, commit, tip) {
 				missing--
 			}
@@ -621,7 +630,8 @@ func (s *projectStore) behind(project Project, session Session) (*behindStatus, 
 	if branchErr == nil {
 		status.Branch = branch
 	}
-	status.upstream = syncUpstream(project, session, applied, head, tip)
+	state := syncUpstream(project, session, applied, tip)
+	status.upstream = state.from
 
 	if version, err := gitdeps.DetectVersion(); err != nil || !version.AtLeast(2, 40) {
 		status.Blocker = "Updating needs git 2.40 or newer: upgrade git, then run `stile doctor`."
@@ -644,6 +654,9 @@ func (s *projectStore) behind(project Project, session Session) (*behindStatus, 
 		return status, nil
 	case !gitdeps.IsAncestor(project.Path, session.BaseCommit, tip):
 		status.Blocker = fmt.Sprintf("%s no longer starts from its base %.7s, so Stile cannot tell which commits are the session's: put the branch back on it.", session.Branch, session.BaseCommit)
+		return status, nil
+	case state.rewritten:
+		status.Blocker = rewrittenBlocker(applied, session)
 		return status, nil
 	}
 	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, tip)

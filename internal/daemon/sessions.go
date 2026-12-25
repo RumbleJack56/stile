@@ -52,10 +52,11 @@ const uncommittedSelection = "uncommitted"
 
 type commitSummary struct {
 	gitdeps.BranchCommit
-	Added    int  `json:"added"`
-	Removed  int  `json:"removed"`
-	Large    bool `json:"large"`
-	Accepted bool `json:"accepted,omitempty"`
+	Added   int  `json:"added"`
+	Removed int  `json:"removed"`
+	Large   bool `json:"large"`
+	Left    *int `json:"left,omitempty"`
+	Applied bool `json:"applied,omitempty"`
 }
 
 type uncommittedSummary struct {
@@ -432,15 +433,22 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 	if err != nil {
 		return sessionDetail{}, err
 	}
-	for _, commit := range commits {
+	applied, err := s.settleApplied(project, session.ID)
+	if err != nil {
+		return sessionDetail{}, err
+	}
+	waiting := len(applied.unapplied(project.Path, session, commits))
+	for position, commit := range commits {
 		summary := summarizeCommit(commit, generated)
-		if ids := accepted[commit.ID]; len(ids) > 0 {
-			derived, err := s.hunks.derive(project.Path, commit, generated)
-			if err != nil {
-				return sessionDetail{}, err
-			}
-			summary.Accepted = allAccepted(derived, ids)
+		if summary.Applied = position >= waiting; summary.Applied {
+			detail.Commits = append(detail.Commits, summary)
+			continue
 		}
+		derived, err := s.hunks.derive(project.Path, commit, generated)
+		if err != nil {
+			return sessionDetail{}, err
+		}
+		summary.Left = changesLeft(derived, accepted[commit.ID])
 		detail.Commits = append(detail.Commits, summary)
 	}
 	added, removed := countedLines(uncommitted, generated)

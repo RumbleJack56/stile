@@ -30,9 +30,9 @@ function statusOf(commit: OverviewCommit, comments: Placed[]): Status[] {
   }
   const changes = changesOf(commit);
   const accepted = changes.filter((change) => change.accepted).length;
-  if (accepted < changes.length) statuses.push({ text: `${accepted} of ${changes.length} accepted`, tone: "plain" });
+  if (!commit.applied && accepted < changes.length) statuses.push({ text: `${accepted} of ${changes.length} accepted`, tone: "plain" });
   const changed = changes.filter((change) => change.changed_by_update).length;
-  if (changed > 0) statuses.push({ text: `${changed} changed by update`, tone: "warn" });
+  if (!commit.applied && changed > 0) statuses.push({ text: `${changed} changed by update`, tone: "warn" });
   const drafted = comments.filter(({ round }) => round === null).length;
   if (drafted > 0) statuses.push({ text: `${plural(drafted, "draft comment")}, not sent`, tone: "plain" });
   const unanswered = comments.filter((item) => item.round !== null && isOpen(item)).length;
@@ -81,13 +81,14 @@ function SubtaskCard({ commit, number, total, session, projectId }: { commit: Ov
     <li className={folded ? "subtask-card folded" : "subtask-card"} ref={card}>
       <div className="subtask-card-head">
         <Fraction value={number} total={total} spoken={`Subtask ${number} of ${total}:`} />
-        {complete && <AcceptedMark />}
+        {complete && !commit.applied && <AcceptedMark />}
         <h3>
           <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }} search={{ commit: commit.id }} title={commit.id.slice(0, 7)}>
             {commit.subject}
           </Link>
         </h3>
         <span className="subtask-figures">
+          {commit.applied && <span className="muted">applied</span>}
           {folded && <span className="muted">{plural(changes.length, "change")}</span>}
           <SizeCounts added={commit.added} removed={commit.removed} />
           {foldable && (
@@ -108,7 +109,7 @@ function SubtaskCard({ commit, number, total, session, projectId }: { commit: Ov
                   {status.text}
                 </span>
               ))}
-              {free.length > 0 && !session.archived && (
+              {free.length > 0 && !commit.applied && !session.archived && (
                 <button type="button" className="text-button" onClick={acceptRest}>
                   Accept all {plural(free.length, "change")}
                 </button>
@@ -186,7 +187,7 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
         </p>
       )}
 
-      {oldestFirst.length === 0 && session.uncommitted.files === 0 && (
+      {oldestFirst.length === 0 && session.uncommitted.files === 0 && !overview.apply.applied && (
         <div className="empty">
           <p className="empty-title">No commits yet</p>
           <p className="muted">The agent's commits show up here as subtasks while it works.</p>

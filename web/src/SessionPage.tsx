@@ -103,7 +103,7 @@ export function SessionPage({
     );
   }
 
-  const started = !unusable && (session.commits.length > 0 || session.uncommitted.files > 0 || Boolean(session.activity.since));
+  const started = !unusable && (session.commits.length > 0 || session.uncommitted.files > 0 || Boolean(session.activity.since) || Boolean(overview?.apply.applied));
 
   return (
     <Page>
