@@ -165,4 +165,4 @@ Rules that hold for the whole group (owner, 2026-12-24):
 
 ## Every slice
 
-Update the docs with the code: the command's page in `internal/manual/pages/`, its `Usage` and `Who` in `cmd/stile/main.go`, one row in the skill's command table, `terms.txt`, `handoff.md` (standing facts only), this file, and the PRD only when a decision changed. Run `stile help <command>` as the agent would read it. The gate is `gofmt`, `go vet`, `tsc`, `make build` and running it; no tests. Split `reviews.go` and `git.go` when a slice next touches them.
+Update the docs with the code: the command's page in `internal/manual/pages/`, its `Usage` and `Who` in `cmd/stile/main.go`, the command's name in the skill only where no command output leads the agent to it, `terms.txt`, `handoff.md` (standing facts only), this file, and the PRD only when a decision changed. Run `stile help <command>` as the agent would read it. The gate is `gofmt`, `go vet`, `tsc`, `make build` and running it; no tests. Split `reviews.go` and `git.go` when a slice next touches them.

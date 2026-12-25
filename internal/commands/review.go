@@ -102,7 +102,8 @@ func printReviews(reviews []daemon.Review) {
 			}
 		}
 		if review.Done == nil {
-			fmt.Printf("\nanswer each comment: stile review reply --comment <id> --status addressed|wont_do --text \"<what you did, or why not>\"\n")
+			fmt.Printf("\nanswer each comment: stile review reply --comment <id> --status addressed|wont_do [--commit <sha of the fix>] --text \"<what you did, or why not>\"\n")
+			fmt.Println("without --commit, addressed records HEAD: name the commit that fixed the comment")
 			fmt.Printf("when you are done: stile review done --review %d --summary \"<what you changed and why>\"\n", review.Number)
 		}
 	}

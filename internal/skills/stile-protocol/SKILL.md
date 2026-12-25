@@ -5,14 +5,14 @@ description: Load before any other step of any task when the git branch starts w
 
 # Stile protocol
 
-Stile is a local review gate. You work in a git worktree on a shadow branch, the human reviews your commits in a browser, and their real branch changes only when they press Apply. `stile help` is the manual: believe it over this file. Only the commands and flags it lists exist.
+Stile is a local review gate. You work in a git worktree on a shadow branch, the human reviews your commits in a browser, and their real branch changes only when they press Apply. `stile help` is the manual and `stile help guide` has the code rules: believe them over this file. Only the commands and flags it lists exist.
 
 ## Every turn
 
 1. Run `stile status` first and do what its lines say. `session: none` means this is the human's checkout: do not work here, tell them to run `stile open`. On a `warning:`, here or from `work start`, edit nothing until the human agrees.
 2. On `unfinished:`, run `stile handover` before `work start` replaces the dead agent's note, and finish what it lists first. On `reviews: pending`, run `stile review` before any new work.
 3. Run `stile work start --note "<your plan>"`, and `stile brief "<what the human asked for and why>"` if there is none or the task changed.
-4. Run `stile work done` last, also when the turn ends in a question.
+4. Run `stile work done` as your last command, then write your answer in full, the question included.
 
 ## Ask before you edit
 
@@ -34,11 +34,11 @@ Ask in the chat and change nothing when:
 
 ## Reviews
 
-Do what `stile review` prints. In each `stile review reply` pass `--commit <sha of its fix>`, or HEAD is recorded. Run `stile review done --summary <text>` once every comment is answered; one you had to ask about stays unanswered, and the review open.
+Do what `stile review` prints. Run `stile review done --summary <text>` once every comment is answered; one you had to ask about stays unanswered, and the review open.
 
 ## Never
 
-- Never amend, squash, reset, rebase, switch or delete the shadow branch, never `git push`, never touch the human's branch. The one exception is finishing a `sync: syncing` with `stile sync --continue`, as `status` tells you.
+- Never amend, squash, reset, rebase, switch or delete the shadow branch, never `git push`, never touch the human's branch. The one exception is `stile sync --continue`, when `status` tells you to run it.
 - Never run `stile open` or bare `stile`: they open the human's browser.
 - Never say anything is approved, applied or merged: only the human can.
 - Leave hunks the human accepted (`accepted` in `stile hunks`) alone unless a comment asks you to change them.
