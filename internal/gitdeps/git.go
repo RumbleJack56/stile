@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -442,13 +441,14 @@ func ChangedFiles(repoRoot, from, to string) ([]string, error) {
 	if err != nil {
 		return nil, fmt.Errorf("listing the files changed between %s and %s: %w", from, to, err)
 	}
-	paths := []string{}
-	for _, path := range strings.Split(output, "\x00") {
-		if path != "" {
-			paths = append(paths, path)
-		}
+	return splitNUL(output), nil
+}
+
+func splitNUL(output string) []string {
+	if output == "" {
+		return []string{}
 	}
-	return paths, nil
+	return strings.Split(strings.TrimSuffix(output, "\x00"), "\x00")
 }
 
 func DirtyPaths(repoRoot string, paths []string) ([]string, error) {
@@ -525,29 +525,6 @@ func HasStagedChanges(repoRoot string) (bool, error) {
 		return false, fmt.Errorf("reading the staged changes of %s: %w", repoRoot, err)
 	}
 	return output != "", nil
-}
-
-func CherryPick(repoRoot, head string, oldestFirst []string) error {
-	output, err := slow.run(repoRoot, "cherry-pick", append([]string{"-x", "--allow-empty"}, oldestFirst...)...)
-	if err == nil {
-		return nil
-	}
-	lines := slices.DeleteFunc(strings.Split(err.Error()+"\n"+output, "\n"), func(line string) bool { return strings.HasPrefix(line, "hint:") })
-	reason := strings.TrimSpace(strings.Join(lines, "\n"))
-
-	undo := "--abort"
-	_, notPicking := ResolveCommit(repoRoot, "CHERRY_PICK_HEAD")
-	if now, err := HeadCommit(repoRoot); notPicking != nil && err == nil && now == head {
-		undo = "--quit"
-	}
-	_, undoErr := slow.run(repoRoot, "cherry-pick", undo)
-	if now, err := HeadCommit(repoRoot); err != nil || now != head {
-		return fmt.Errorf("%s is not back at its old commit: finish or abort what `git status` shows there, then run `git reset --keep %s`. %s", repoRoot, head, reason)
-	}
-	if undoErr != nil {
-		return fmt.Errorf("undoing it failed too: run `git cherry-pick %s` in %s yourself. %s", undo, repoRoot, reason)
-	}
-	return fmt.Errorf("nothing was changed. %s", reason)
 }
 
 func RevList(repoRoot, from, to string) ([]string, error) {

@@ -25,6 +25,8 @@ type gitCommand struct {
 	input   string
 }
 
+var errTooSlow = errors.New("did not finish")
+
 var (
 	quick    = gitCommand{limit: quickLimit}
 	readOnly = gitCommand{limit: quickLimit, options: []string{"--no-optional-locks", "-c", "core.quotePath=false"}}
@@ -47,7 +49,7 @@ func (g gitCommand) run(dir, name string, args ...string) (string, error) {
 	}
 	if ctx.Err() != nil {
 		syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
-		return "", fmt.Errorf("git %s did not finish within %.0f seconds and was stopped", name, g.limit.Seconds())
+		return "", fmt.Errorf("git %s %w within %.0f seconds and was stopped", name, errTooSlow, g.limit.Seconds())
 	}
 	var exit *exec.ExitError
 	if errors.As(err, &exit) && len(exit.Stderr) > 0 {

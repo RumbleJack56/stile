@@ -43,6 +43,7 @@ type projectStore struct {
 	events        *eventHub
 	pollersMu     sync.Mutex
 	pollers       map[string]*sessionPoller
+	predictions   sync.Map
 }
 
 type projectSummary struct {
