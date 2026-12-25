@@ -5,7 +5,7 @@ description: Use whenever the user mentions Stile, a Stile session, a shadow bra
 
 # Stile protocol
 
-Stile is a local review gate. You work in a git worktree on a shadow branch, the human reviews your commits in a browser, and their real branch changes only when they press Apply. You use the `stile` command. `stile help` is the manual: believe it over this file.
+Stile is a local review gate. You work in a git worktree on a shadow branch, the human reviews your commits in a browser, and their real branch changes only when they press Apply. `stile help` is the manual: believe it over this file.
 
 ## Rules
 
@@ -36,14 +36,14 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 | `stile review [--json]` | `status` shows a pending review: prints the human's comments |
 | `stile base set [--json] <ref>` | the human asks to start the session from another commit |
 | `stile init` | the human asks you to set Stile up |
-| `stile doctor` | you need to know whether git is the problem |
+| `stile doctor` | git may be the problem |
 | `stile help [command\|terms\|guide]` | exact usage, the words Stile uses (hunk, step, base commit), or the code rules |
 
 ## Writing and delivering code
 
 - Do what was asked and nothing more: no drive-by refactors, renames or reformatting.
 - If the request already looks done, the fix would change shared behaviour outside the ask, or `siblings` in `status` lists a file you are about to change, stop and ask the human in the chat before you edit, then run `stile work done`. Never edit around a sibling.
-- One concern per commit, and keep each change small (a hunk over 40 lines is flagged oversized).
+- One concern per commit; keep changes small (a hunk over 40 lines is flagged oversized).
 - Commit message: the subject says what changed, the body says in a line or two what it does and why.
 - After each commit, run `stile hunks`, then `stile annotate` for every hunk: a why (the reason, not the code), an `--alt` only when a real alternative existed, and an `--order` (easiest to understand first).
 - Run the repo's own tests first. Report what you ran, failures included. Never claim a check you did not run.
