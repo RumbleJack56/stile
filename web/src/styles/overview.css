@@ -225,6 +225,36 @@
   font-size: var(--text-md);
 }
 
+.siblings {
+  margin-block-start: 2rem;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.siblings h3 {
+  margin: 0 0 0.5rem;
+  font-size: var(--text-md);
+}
+
+.siblings ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.siblings li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.75rem;
+}
+
+.siblings > p {
+  margin: 0.75rem 0 0;
+}
+
 @media (max-width: 40rem) {
   .process li {
     grid-template-columns: 1.5rem minmax(0, 1fr) auto;

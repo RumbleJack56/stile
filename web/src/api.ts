@@ -205,9 +205,18 @@ type ApplyFailure = {
   git_output?: string;
 };
 
+export type Sibling = {
+  id: string;
+  title: string;
+  files: string[];
+  conflicts: string[];
+  uncommitted: string[];
+};
+
 export type SessionOverview = {
   commits: OverviewCommit[];
   apply: ApplyStatus;
+  siblings: Sibling[];
   ignored?: string[];
   ignored_count?: number;
 };
