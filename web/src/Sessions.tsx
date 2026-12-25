@@ -7,6 +7,16 @@ import { SessionTile } from "./SessionTile";
 export function Sessions({ project, sessions }: { project: Project; sessions: Session[] }) {
   useDocumentTitle(`Sessions | ${project.name} - Stile`);
   const byRecency = [...sessions].sort((a, b) => (b.last_active ?? "").localeCompare(a.last_active ?? ""));
+  const archived = byRecency.filter((session) => session.archived);
+  const tiles = (list: Session[]) => (
+    <ul className="tiles">
+      {list.map((session, index) => (
+        <li key={session.id} style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
+          <SessionTile projectId={project.id} session={session} />
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <Page>
@@ -29,13 +39,15 @@ export function Sessions({ project, sessions }: { project: Project; sessions: Se
             </Link>
           </div>
         ) : (
-          <ul className="tiles">
-            {byRecency.map((session, index) => (
-              <li key={session.id} style={{ "--i": Math.min(index, 8) } as React.CSSProperties}>
-                <SessionTile projectId={project.id} session={session} />
-              </li>
-            ))}
-          </ul>
+          <>
+            {tiles(byRecency.filter((session) => !session.archived))}
+            {archived.length > 0 && (
+              <details className="archived-fold">
+                <summary>Archived ({archived.length})</summary>
+                {tiles(archived)}
+              </details>
+            )}
+          </>
         )}
       </section>
     </Page>

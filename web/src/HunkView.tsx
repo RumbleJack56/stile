@@ -64,7 +64,7 @@ export function HunkView({
   modeSwitch?: ReactNode;
   placed: Placed[];
   composing: Composing | null;
-  onCompose: (line: number, side: Side) => void;
+  onCompose?: (line: number, side: Side) => void;
   onFocus: () => void;
   onAccept?: () => void;
   draft: string;
@@ -140,9 +140,11 @@ export function HunkView({
             <div className="hunk-tools">
               {modeSwitch}
               {onAccept && <AcceptButton what="hunk" accepted={hunk.accepted} onAccept={onAccept} />}
-              <button type="button" className="secondary small hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
-                Comment
-              </button>
+              {onCompose && (
+                <button type="button" className="secondary small hunk-comment" onClick={() => onCompose(0, "")} aria-label={`Comment on ${hunk.file}, ${label}`}>
+                  Comment
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -166,17 +168,18 @@ export function HunkView({
               const onOldSide = line.kind === "remove";
               const rowComments = placed.filter((item) => sitsOn(item.comment, line));
               const composingHere = composing !== null && composing.line > 0 && composing.line === anchor.line && composing.side === anchor.side;
-              const commentOnLine = () => onCompose(anchor.line, anchor.side);
+              const commentOnLine = onCompose && (() => onCompose(anchor.line, anchor.side));
+              const hint = onCompose && "Comment on this line";
               return (
                 <Fragment key={index}>
                   <tr className={`${row.kind}${row.current ? " current" : ""}`}>
-                    <td className={onOldSide ? "num commentable" : "num"} onClick={onOldSide ? commentOnLine : undefined} title={onOldSide ? "Comment on this line" : undefined}>
+                    <td className={onOldSide && onCompose ? "num commentable" : "num"} onClick={onOldSide ? commentOnLine : undefined} title={onOldSide ? hint : undefined}>
                       {line.old}
                     </td>
-                    <td className={onOldSide ? "num" : "num commentable"} onClick={onOldSide ? undefined : commentOnLine} title={onOldSide ? undefined : "Comment on this line"}>
+                    <td className={onOldSide || !onCompose ? "num" : "num commentable"} onClick={onOldSide ? undefined : commentOnLine} title={onOldSide ? undefined : hint}>
                       {line.new}
                     </td>
-                    <td className="mark" onClick={commentOnLine} title="Comment on this line">
+                    <td className={onCompose ? "mark commentable" : "mark"} onClick={commentOnLine} title={hint}>
                       <span aria-hidden="true">{row.kind === "add" ? "+" : row.kind === "remove" ? "−" : ""}</span>
                       {changed && <span className="sr-only">{row.kind === "add" ? "added" : "removed"}</span>}
                     </td>

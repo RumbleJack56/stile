@@ -418,13 +418,13 @@ button.hunk-open:hover .hunk-range {
   background: var(--accent-soft);
 }
 
-.diff .mark {
+.diff .mark.commentable {
   position: relative;
   cursor: pointer;
 }
 
 @media (hover: hover) {
-  .diff tr:hover .mark::after {
+  .diff tr:hover .mark.commentable::after {
     position: absolute;
     inset-block-start: 0.05rem;
     inset-inline-start: -0.75rem;

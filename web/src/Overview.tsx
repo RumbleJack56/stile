@@ -104,7 +104,7 @@ function SubtaskCard({ commit, number, total, session, projectId }: { commit: Ov
                   {status.text}
                 </span>
               ))}
-              {free.length > 0 && (
+              {free.length > 0 && !session.archived && (
                 <button type="button" className="text-button" onClick={acceptRest}>
                   Accept all {plural(free.length, "change")}
                 </button>

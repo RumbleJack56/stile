@@ -20,18 +20,33 @@ function SessionDetails({ session, overview }: { session: SessionDetail; overvie
     <Popover icon="info" label="Session details" className="details-pop">
       <p className="pop-title">Session details</p>
       <dl className="facts">
-        <dt>Branch</dt>
-        <dd>
-          <code>{session.branch}</code>
-        </dd>
+        {session.archived ? (
+          <>
+            <dt>Archived</dt>
+            <dd>
+              <Time iso={session.archived.at} />
+            </dd>
+          </>
+        ) : (
+          <>
+            <dt>Branch</dt>
+            <dd>
+              <code>{session.branch}</code>
+            </dd>
+          </>
+        )}
         <dt>Base</dt>
         <dd>
           <code title={session.base_commit}>{session.base_commit.slice(0, 7)}</code>
         </dd>
-        <dt>Worktree</dt>
-        <dd>
-          <code>{session.worktree}</code>
-        </dd>
+        {!session.archived && (
+          <>
+            <dt>Worktree</dt>
+            <dd>
+              <code>{session.worktree}</code>
+            </dd>
+          </>
+        )}
         {session.created_at && (
           <>
             <dt>Created</dt>
@@ -68,7 +83,8 @@ export function SessionPage({
     if (wasReviewing.current && !reviewing && document.activeElement === document.body) document.querySelector<HTMLElement>("h1")?.focus();
     wasReviewing.current = reviewing;
   }, [reviewing]);
-  useShortcuts(session && !unusable ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
+  const archived = Boolean(session?.archived);
+  useShortcuts(session && !unusable && !archived ? [{ id: "copy-start", run: () => copyToClipboard(startCommand, true) }] : []);
   useDocumentTitle(session ? `${session.title}: ${unusable ? "Damaged" : overview ? "Overview" : viewLabel(session)} | ${project.name} - Stile` : `Session not found | ${project.name} - Stile`);
 
   if (!session) {
@@ -96,10 +112,10 @@ export function SessionPage({
             <div className="session-title">
               <PageHeading>{session.title}</PageHeading>
               {!unusable && <SessionDetails session={session} overview={overview} />}
-              {started && <StartAgentButton projectId={project.id} session={session} />}
-              {started && <ActivityStatus projectId={project.id} session={session} />}
+              {started && !archived && <StartAgentButton projectId={project.id} session={session} />}
+              {started && !archived && <ActivityStatus projectId={project.id} session={session} />}
             </div>
-            {!unusable && <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} />}
+            {!unusable && <Brief key={session.id} projectId={project.id} sessionId={session.id} brief={session.brief} started={started} archived={archived} />}
           </header>
         )}
         {session.damaged && <DamageCard key={session.id} projectId={project.id} session={session} />}
