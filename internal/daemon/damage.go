@@ -37,16 +37,42 @@ func unusable(sentence string) Damage {
 	return Damage{Damaged: sentence, Remove: removeText}
 }
 
-func (s *projectStore) inspect(project Project, session Session, branches map[string]bool) Damage {
+func (s *projectStore) inspect(project Project, session Session, refs map[string]bool) Damage {
 	if session.BaseCommit == "" {
 		return unusable("session.json cannot be read.")
 	}
+	if session.Archived == nil {
+		if found := s.inspectWorktree(project, session, refs); found != (Damage{}) {
+			return found
+		}
+	} else if refs != nil && !refs[session.ref()] {
+		return unusable("The commits it kept when it was archived are gone.")
+	}
+	if err := s.readRecords(project.ID, session.ID); err != nil {
+		name := "One of its files"
+		var file *unreadableFile
+		if errors.As(err, &file) {
+			dir, _ := s.sessionDir(project.ID, session.ID)
+			relative, _ := filepath.Rel(dir, file.path)
+			name = "Its file " + relative
+		}
+		return unusable(name + " cannot be read.")
+	}
+	if _, damaged, _ := s.readAccepted(project.ID, session.ID); damaged != "" {
+		if ahead, _ := gitdeps.CommitsAhead(project.Path, session.BaseCommit, session.ref()); ahead > 0 {
+			return Damage{Damaged: "Its accepted changes cannot be read, so nothing counts as accepted."}
+		}
+	}
+	return Damage{}
+}
+
+func (s *projectStore) inspectWorktree(project Project, session Session, refs map[string]bool) Damage {
 	_, err := os.Stat(session.Worktree)
 	noFolder := errors.Is(err, fs.ErrNotExist)
 	if _, err := os.Stat(filepath.Join(session.Worktree, ".git")); !noFolder && errors.Is(err, fs.ErrNotExist) {
 		return unusable("Its worktree folder has no .git file, so git does not see it.")
 	}
-	noBranch := branches != nil && !branches[session.Branch]
+	noBranch := refs != nil && !refs[session.ref()]
 	if noFolder || noBranch {
 		sentence := "Its worktree folder is missing."
 		switch {
@@ -62,35 +88,24 @@ func (s *projectStore) inspect(project Project, session Session, branches map[st
 				return found
 			}
 		}
-		if branches != nil {
+		if refs != nil {
 			found.Repair, found.tip = s.repairPlan(project, session, noBranch, noFolder)
 			found.noFolder = noFolder
 		}
 		return found
 	}
-	if err := s.readRecords(project.ID, session.ID); err != nil {
-		name := "One of its files"
-		var file *unreadableFile
-		if errors.As(err, &file) {
-			dir, _ := s.sessionDir(project.ID, session.ID)
-			relative, _ := filepath.Rel(dir, file.path)
-			name = "Its file " + relative
-		}
-		return unusable(name + " cannot be read.")
-	}
-	if _, damaged, _ := s.readAccepted(project.ID, session.ID); damaged != "" {
-		if ahead, _ := gitdeps.CommitsAhead(project.Path, session.BaseCommit, "refs/heads/"+session.Branch); ahead > 0 {
-			return Damage{Damaged: "Its accepted changes cannot be read, so nothing counts as accepted."}
-		}
-	}
 	return Damage{}
 }
 
-func worktreeBlocker(project Project, session Session) string {
-	here := session.Worktree
-	if parent, err := filepath.EvalSymlinks(filepath.Dir(here)); err == nil {
-		here = filepath.Join(parent, filepath.Base(here))
+func asGitListsIt(path string) string {
+	if parent, err := filepath.EvalSymlinks(filepath.Dir(path)); err == nil {
+		return filepath.Join(parent, filepath.Base(path))
 	}
+	return path
+}
+
+func worktreeBlocker(project Project, session Session) string {
+	here := asGitListsIt(session.Worktree)
 	worktrees, _ := gitdeps.Worktrees(project.Path)
 	for _, worktree := range worktrees {
 		switch {
@@ -198,8 +213,13 @@ func (s *projectStore) onDamaged(action func(Project, Session, Damage) error, do
 		if !ok {
 			return
 		}
-		branches, _ := gitdeps.Branches(project.Path)
-		if err := action(project, session, s.inspect(project, session, branches)); err != nil {
+		refs, _ := gitdeps.SessionRefs(project.Path)
+		found := s.inspect(project, session, refs)
+		if session.Archived != nil && found.Damaged == "" {
+			writeFailure(w, errArchived, doing)
+			return
+		}
+		if err := action(project, session, found); err != nil {
 			writeFailure(w, err, doing)
 			return
 		}

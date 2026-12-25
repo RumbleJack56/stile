@@ -45,6 +45,7 @@ function ModeSwitch({ mode, onChange }: { mode: ReviewMode; onChange: (mode: Rev
 
 export function Review({ session, projectId, replaced }: { session: SessionDetail; projectId: string; replaced?: string }) {
   const { commit, hunks, file_changes: fileChanges, selected } = session;
+  const archived = Boolean(session.archived);
   const previousSelected = useRef(selected);
   const section = useRef<HTMLElement>(null);
   const { refresh } = useRefresh();
@@ -183,9 +184,13 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
     { id: "step", run: () => switchMode(stepping ? "hunks" : "steps") },
     ...(stepping ? [{ id: "step-leave" as const, run: () => switchMode("hunks") }] : []),
     { id: "show-all", run: toggleShowAll },
-    { id: "accept", run: acceptCurrent },
-    { id: "comment", run: commentOnCurrent },
-    { id: "submit-review", run: () => setSubmitOpen(true) },
+    ...(archived
+      ? []
+      : [
+          { id: "accept" as const, run: acceptCurrent },
+          { id: "comment" as const, run: commentOnCurrent },
+          { id: "submit-review" as const, run: () => setSubmitOpen(true) },
+        ]),
     { id: "refresh", run: refresh },
     { id: "go-overview", run: goOverview },
   ]);
@@ -229,7 +234,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   const focusOf = (index: number): HunkFocus => (index === centre ? "current" : showAll ? "open" : "near");
 
   usePaletteItems([
-    { id: "act-submit", group: "Actions", label: "Submit for revision", keys: binding("submit-review"), icon: "send", run: () => setSubmitOpen(true) },
+    ...(archived ? [] : [{ id: "act-submit", group: "Actions" as const, label: "Submit for revision", keys: binding("submit-review"), icon: "send" as const, run: () => setSubmitOpen(true) }]),
     { id: "act-refresh", group: "Actions", label: "Refresh changes", keys: binding("refresh"), icon: "refresh", run: refresh },
     { id: "act-step", group: "Actions", label: stepping ? "Switch to hunk mode" : "Switch to step mode", keys: binding("step"), icon: "steps", run: () => switchMode(stepping ? "hunks" : "steps") },
     { id: "act-overview", group: "Actions", label: "Session overview", keys: binding("go-overview"), icon: "sessions", run: goOverview },
@@ -265,8 +270,8 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
             {session.title}
           </Link>
         </PageHeading>
-        <ActivityStatus projectId={projectId} session={session} />
-        {(hasChanges || unsent) && (
+        {!archived && <ActivityStatus projectId={projectId} session={session} />}
+        {!archived && (hasChanges || unsent) && (
           <button type="button" className={unsent && !composing && !submitOpen ? "submit-button" : "submit-button secondary"} onClick={() => setSubmitOpen(true)}>
             <span>
               Submit<span className="submit-rest"> for revision</span>
@@ -316,9 +321,9 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
                 modeSwitch={index === centre ? <ModeSwitch mode={mode} onChange={switchMode} /> : undefined}
                 placed={placedByHunk.get(hunk.id) ?? []}
                 composing={composing?.hunk === hunk.id ? composing : null}
-                onCompose={(line, side) => startComment({ hunk: hunk.id, line, side })}
+                onCompose={archived ? undefined : (line, side) => startComment({ hunk: hunk.id, line, side })}
                 onFocus={() => jumpToHunk(index)}
-                onAccept={isUncommitted ? undefined : () => toggleAccepted(index)}
+                onAccept={isUncommitted || archived ? undefined : () => toggleAccepted(index)}
                 draft={draftText.current}
                 onDraft={(text) => {
                   draftText.current = text;
@@ -339,7 +344,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
           </p>
         )}
 
-        {fileChanges.length > 0 && <FileChanges changes={fileChanges} onAccept={isUncommitted ? undefined : (change) => saveAccepted(change, fileName(change.file))} />}
+        {fileChanges.length > 0 && <FileChanges changes={fileChanges} onAccept={isUncommitted || archived ? undefined : (change) => saveAccepted(change, fileName(change.file))} />}
 
         {(next || nextIsUncommitted) && (
           <Link

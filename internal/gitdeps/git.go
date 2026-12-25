@@ -116,16 +116,76 @@ func RestoreWorktree(repoRoot, worktreePath, branch string) error {
 	return err
 }
 
-func Branches(repoRoot string) (map[string]bool, error) {
-	output, err := quick.run(repoRoot, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads/")
+func RemoveWorktree(repoRoot, worktreePath string) error {
+	seeingNewFiles := gitCommand{limit: SlowLimit, options: []string{"-c", "status.showUntrackedFiles=normal"}}
+	_, err := seeingNewFiles.run(repoRoot, "worktree", "remove", worktreePath)
+	return err
+}
+
+func WorktreeChanges(worktree string) (changed, ignored []string, err error) {
+	output, err := readOnly.run(worktree, "status", "--porcelain=v1", "-z", "--ignored", "--untracked-files=normal", "--ignore-submodules=none", "--no-renames")
+	if err != nil {
+		return nil, nil, fmt.Errorf("reading the status of %s: %w", worktree, err)
+	}
+	for _, entry := range splitNUL(output) {
+		if path, found := strings.CutPrefix(entry, "!! "); found {
+			ignored = append(ignored, path)
+		} else {
+			changed = append(changed, entry[3:])
+		}
+	}
+	return changed, ignored, nil
+}
+
+func FilledSubmodule(worktree string) (path string, err error) {
+	output, err := readOnly.run(worktree, "ls-files", "--stage", "-z")
+	if err != nil {
+		return "", fmt.Errorf("listing the files of %s: %w", worktree, err)
+	}
+	for _, entry := range splitNUL(output) {
+		if !strings.HasPrefix(entry, "160000 ") {
+			continue
+		}
+		_, path, _ := strings.Cut(entry, "\t")
+		if files, _ := os.ReadDir(filepath.Join(worktree, path)); len(files) > 0 {
+			return path, nil
+		}
+	}
+	return "", nil
+}
+
+func HiddenFromStatus(worktree string) (path, flag string, err error) {
+	output, err := readOnly.run(worktree, "ls-files", "-v", "-z")
+	if err != nil {
+		return "", "", fmt.Errorf("listing the files of %s: %w", worktree, err)
+	}
+	for _, entry := range splitNUL(output) {
+		tag, path := entry[0], entry[2:]
+		assumed := tag >= 'a' && tag <= 'z'
+		if !assumed && tag != 'S' {
+			continue
+		}
+		if _, err := os.Lstat(filepath.Join(worktree, path)); err != nil {
+			continue
+		}
+		if assumed {
+			return path, "--no-assume-unchanged", nil
+		}
+		return path, "--no-skip-worktree", nil
+	}
+	return "", "", nil
+}
+
+func SessionRefs(repoRoot string) (map[string]bool, error) {
+	output, err := quick.run(repoRoot, "for-each-ref", "--format=%(refname)", "refs/heads/", "refs/stile/*/archived")
 	if err != nil {
 		return nil, fmt.Errorf("listing the branches of %s: %w", repoRoot, err)
 	}
-	branches := map[string]bool{}
+	refs := map[string]bool{}
 	for _, name := range strings.Fields(output) {
-		branches[name] = true
+		refs[name] = true
 	}
-	return branches, nil
+	return refs, nil
 }
 
 type Worktree struct {
@@ -364,6 +424,11 @@ func CommitTree(repoRoot, tree, parent, message string) (string, error) {
 
 func UpdateRef(repoRoot, ref, commit string) error {
 	_, err := quick.run(repoRoot, "update-ref", ref, commit)
+	return err
+}
+
+func DeleteRef(repoRoot, ref, commit string) error {
+	_, err := quick.run(repoRoot, "update-ref", "-d", ref, commit)
 	return err
 }
 

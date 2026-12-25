@@ -78,6 +78,7 @@ func (s *projectStore) pollSession(ctx context.Context, projectID, sessionID str
 			next := s.sessionFingerprint(projectID, sessionID)
 			if next != last {
 				last = next
+				s.lockSession(projectID, sessionID)()
 				s.events.publish(event{Type: changedEvent, Project: projectID, Session: sessionID})
 			}
 		}
@@ -122,7 +123,10 @@ func (s *projectStore) sessionFingerprint(projectID, sessionID string) string {
 	if err != nil {
 		return ""
 	}
-	tip, _ := gitdeps.ResolveCommit(project.Path, "refs/heads/"+session.Branch)
+	if session.Archived != nil {
+		return "archived"
+	}
+	tip, _ := gitdeps.ResolveCommit(project.Path, session.ref())
 	work, _ := gitdeps.WorktreeFingerprint(session.Worktree)
 	return tip + "|" + work
 }

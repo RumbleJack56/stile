@@ -36,6 +36,7 @@ export type Session = {
   created_at?: string;
   last_active?: string;
   brief?: string;
+  archived?: { at: string; tip: string };
   activity: Activity;
   damaged?: string;
   repair?: string;
@@ -206,6 +207,8 @@ type ApplyFailure = {
 export type SessionOverview = {
   commits: OverviewCommit[];
   apply: ApplyStatus;
+  ignored?: string[];
+  ignored_count?: number;
 };
 
 const unregistered = "This project is not registered with the daemon. Run `stile open` in the repo.";
@@ -338,4 +341,8 @@ export function removeSession(projectId: string, sessionId: string): Promise<voi
 
 export function applySession(projectId: string, sessionId: string, seen: { strategy: ApplyStrategy; tip: string; branch: string; head: string }): Promise<void> {
   return write(`${sessionPath(projectId, sessionId)}/apply`, "POST", seen);
+}
+
+export function archiveSession(projectId: string, sessionId: string, tip: string): Promise<void> {
+  return write(`${sessionPath(projectId, sessionId)}/archive`, "POST", { tip });
 }

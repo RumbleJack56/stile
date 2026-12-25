@@ -11,7 +11,7 @@ function failureText(failure: unknown): string {
   return failure instanceof Error ? failure.message : String(failure);
 }
 
-export function Brief({ projectId, sessionId, brief = "", started }: { projectId: string; sessionId: string; brief?: string; started: boolean }) {
+export function Brief({ projectId, sessionId, brief = "", started, archived }: { projectId: string; sessionId: string; brief?: string; started: boolean; archived: boolean }) {
   const router = useRouter();
   const openButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef(false);
@@ -100,7 +100,7 @@ export function Brief({ projectId, sessionId, brief = "", started }: { projectId
   }
 
   if (!brief) {
-    if (!started) return null;
+    if (!started || archived) return null;
     return (
       <div className="brief-view">
         <button type="button" className="text-button" ref={openButton} onClick={startEditing}>
@@ -113,10 +113,12 @@ export function Brief({ projectId, sessionId, brief = "", started }: { projectId
   return (
     <div className="brief-view">
       <Prose text={brief} className="brief" />
-      <button type="button" className="icon-button small" ref={openButton} title="Edit the brief" onClick={startEditing}>
-        <Icon name="pencil" size={15} />
-        <span className="sr-only">Edit the brief</span>
-      </button>
+      {!archived && (
+        <button type="button" className="icon-button small" ref={openButton} title="Edit the brief" onClick={startEditing}>
+          <Icon name="pencil" size={15} />
+          <span className="sr-only">Edit the brief</span>
+        </button>
+      )}
     </div>
   );
 }

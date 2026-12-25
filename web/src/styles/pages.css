@@ -190,3 +190,18 @@
     background-position: -200% 0;
   }
 }
+
+.archived-fold {
+  margin-block-start: 1.5rem;
+}
+
+.archived-fold summary {
+  padding-block: 0.5rem;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.archived-fold[open] summary {
+  margin-block-end: 0.5rem;
+}

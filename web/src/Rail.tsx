@@ -90,12 +90,17 @@ function ProjectsSection({ project, projects }: { project: Project; projects: Pr
 function SessionsSection({ project, sessions }: { project: Project; sessions: Session[] }) {
   const [showAll, setShowAll] = useState(false);
   const currentId = useLocation({ select: (current) => /^\/p\/[^/]+\/s\/([^/]+)/.exec(current.pathname)?.[1] });
-  const shown = showAll ? sessions : sessions.filter((session, index) => index < sessionsShownAtFirst || session.id === currentId || session.damaged);
+  const listed = sessions.filter((session) => !session.archived || session.id === currentId);
+  const shown = showAll ? listed : listed.filter((session, index) => index < sessionsShownAtFirst || session.id === currentId || session.damaged);
 
   return (
     <RailSection id="sessions" title="Sessions" openKey={sessionsOpenKey}>
       {sessions.length === 0 ? (
         <p className="rail-note">No sessions yet.</p>
+      ) : listed.length === 0 ? (
+        <Link to="/p/$projectId/sessions" params={{ projectId: project.id }} className="rail-more">
+          {sessions.length} archived
+        </Link>
       ) : (
         <ul className="rail-sessions">
           {shown.map((session) => (
@@ -108,9 +113,9 @@ function SessionsSection({ project, sessions }: { project: Project; sessions: Se
           ))}
         </ul>
       )}
-      {sessions.length > sessionsShownAtFirst && (
+      {listed.length > sessionsShownAtFirst && (
         <button type="button" className="rail-more" onClick={() => setShowAll(!showAll)} aria-expanded={showAll}>
-          {showAll ? "Show fewer" : `Show all ${sessions.length}`}
+          {showAll ? "Show fewer" : `Show all ${listed.length}`}
         </button>
       )}
     </RailSection>

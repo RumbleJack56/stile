@@ -45,6 +45,7 @@ type Session struct {
 	Worktree   string    `json:"worktree"`
 	CreatedAt  time.Time `json:"created_at,omitzero"`
 	Brief      string    `json:"brief,omitempty"`
+	Archived   *Archive  `json:"archived,omitempty"`
 }
 
 const uncommittedSelection = "uncommitted"
@@ -103,11 +104,14 @@ func (s *projectStore) listItems(project Project, sessions []Session) []SessionL
 		activities[index] = s.readActivity(project.ID, session.ID)
 	}
 	activities, _ = currentActivities(activities...)
-	branches, _ := gitdeps.Branches(project.Path)
+	refs, _ := gitdeps.SessionRefs(project.Path)
 	items := make([]SessionListItem, len(sessions))
 	for index, session := range sessions {
 		activity := activities[index]
-		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt, Damage: s.inspect(project, session, branches)}
+		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt, Damage: s.inspect(project, session, refs)}
+		if item.Damaged != "" {
+			item.Archived = nil
+		}
 		for _, moment := range []time.Time{activity.Since, activity.LastSeen} {
 			if moment.After(item.LastActive) {
 				item.LastActive = moment
@@ -377,8 +381,8 @@ func (s *projectStore) viewHunks(project Project, session Session, selection str
 func (s *projectStore) describeSession(project Project, session Session, selection string) (sessionDetail, error) {
 	detail := sessionDetail{Session: session, Commits: []commitSummary{}, Hunks: []reviewHunk{}, FileChanges: []ledger.FileChange{}, Activity: s.readActivity(project.ID, session.ID).current()}
 
-	branches, _ := gitdeps.Branches(project.Path)
-	detail.Damage = s.inspect(project, session, branches)
+	refs, _ := gitdeps.SessionRefs(project.Path)
+	detail.Damage = s.inspect(project, session, refs)
 	if detail.Refusal() != nil {
 		detail.Draft, detail.Reviews = Draft{Comments: []Comment{}}, []Review{}
 		return detail, nil
@@ -389,17 +393,23 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		return sessionDetail{}, err
 	}
 
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {
 		return sessionDetail{}, err
 	}
 	detail.CommitsAhead = len(commits)
 
 	var uncommitted []gitdeps.FileLines
-	snapshot, snapshotErr := gitdeps.ViewWorktree(session.Worktree)
-	defer snapshot.Close()
-	if snapshotErr == nil {
-		uncommitted, snapshotErr = snapshot.FileLines()
+	var snapshot gitdeps.Snapshot
+	var snapshotErr error
+	if session.Archived == nil {
+		snapshot, snapshotErr = gitdeps.ViewWorktree(session.Worktree)
+		defer snapshot.Close()
+		if snapshotErr == nil {
+			uncommitted, snapshotErr = snapshot.FileLines()
+		}
+	} else if selection == uncommittedSelection {
+		selection = ""
 	}
 	generated, err := findGenerated(project, session, append(filesOf(commits), uncommitted...))
 	if err != nil {

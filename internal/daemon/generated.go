@@ -49,7 +49,7 @@ func summarizeCommit(commit gitdeps.BranchCommit, generated map[string]bool) com
 }
 
 func sessionCommits(project Project, session Session) ([]gitdeps.BranchCommit, map[string]bool, error) {
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
+	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {
 		return nil, nil, err
 	}

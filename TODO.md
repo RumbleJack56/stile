@@ -104,7 +104,7 @@ Details, and what must not get lost: `docs/design-page.md`.
 ## G. Damaged and finished sessions
 
 - [ ] **G1 (M), built, in #20. Damaged sessions stay visible.** A missing worktree or branch, or an unreadable file, shows a card that says what is wrong, with Repair or Remove. A damaged `accepted.json` is set aside and counts as nothing accepted. Files are synced to disk before the rename.
-- [ ] **G2 (S), in work. Archive.** After Apply, offer to remove the worktree and branch. The review history and pins stay. Never automatic.
+- [ ] **G2 (S), built, in #31. Archive.** After Apply, offer to remove the worktree and branch. The review history and pins stay. Never automatic.
 - [ ] **G3 (S), built, in #13. Refuse other sites,** so a web page cannot reach the daemon: the Host must be local, and another site cannot call Stile or show it in a frame.
 
 ## H. Several sessions at once

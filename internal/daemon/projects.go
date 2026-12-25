@@ -165,7 +165,7 @@ func (s *projectStore) summarize(project Project) projectSummary {
 			summary.LastActive = item.LastActive
 		}
 	}
-	items = slices.DeleteFunc(items, func(item SessionListItem) bool { return item.Damaged != "" })
+	items = slices.DeleteFunc(items, func(item SessionListItem) bool { return item.Archived != nil || item.Damaged != "" })
 	slices.SortStableFunc(items, func(a, b SessionListItem) int {
 		return b.LastActive.Compare(a.LastActive)
 	})

@@ -3,7 +3,7 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { changesOf, heldNote, toAccept, useAcceptChanges } from "./accept";
 import { useSessionActivity } from "./Activity";
 import { toast } from "./Announcer";
-import { ApplyConflict, ApplyPrediction, applySession, ApplyStrategy, Commit, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
+import { ApplyConflict, ApplyPrediction, applySession, archiveSession, ApplyStrategy, Commit, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
 import { SubmitDialog, useCommentActions } from "./Comments";
 import { copyToClipboard } from "./CopyButton";
 import { plural } from "./diffLines";
@@ -89,6 +89,8 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const [submitOpen, setSubmitOpen] = useState(false);
   const [overall, setOverall] = useState(session.draft.overall);
   const [confirming, setConfirming] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const archiveButton = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<Error>();
   const button = useRef<HTMLButtonElement>(null);
@@ -116,7 +118,11 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const toSession = { to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id } } as const;
 
   const tip = oldestFirst.at(-1)?.id;
-  useEffect(() => setConfirming(false), [tip, apply.ready, apply.branch, apply.head]);
+  useEffect(() => {
+    setConfirming(false);
+    setArchiving(false);
+  }, [tip, apply.ready, apply.branch, apply.head]);
+  useEffect(() => setFailure(undefined), [Boolean(apply.applied)]);
 
   const step = decide();
   const action = step?.action;
@@ -125,16 +131,28 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
 
   function decide(): Step | null {
     if (apply.applied) {
+      if (archiving && !session.archived) return confirmArchive();
+      const readAgain = (
+        <Link {...toSession} search={{ commit: oldestFirst[0]?.id }}>
+          Read it again
+        </Link>
+      );
       return {
         sentence: (
           <p className="status-done">
             <Icon name="check" size={18} /> Applied to <code>{apply.applied.branch}</code> as {apply.applied.commits.length === 1 ? "one commit" : plural(apply.applied.commits.length, "commit")}, <Time iso={apply.applied.at} />
+            {session.archived && ". Archived."}
           </p>
         ),
-        extra: (
-          <Link {...toSession} search={{ commit: oldestFirst[0]?.id }}>
-            Read it again
-          </Link>
+        extra: session.archived ? (
+          readAgain
+        ) : (
+          <div className="next-buttons">
+            {readAgain}
+            <button type="button" className="secondary" ref={archiveButton} onClick={startArchive}>
+              Archive
+            </button>
+          </div>
         ),
         hidesBlockers: true,
       };
@@ -263,6 +281,61 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
     };
   }
 
+  function confirmArchive(): Step {
+    const { ignored = [], ignored_count: ignoredCount = 0 } = overview;
+    return {
+      sentence: <p>Archive this session?</p>,
+      extra: (
+        <>
+          <p>
+            Removes the folder <code>{session.worktree}</code> and the branch <code>{session.branch}</code>. The review stays here to read.
+          </p>
+          {ignoredCount > 0 && (
+            <p>
+              Also deleted, ignored by git: <code>{ignored.join(", ")}</code>
+              {ignoredCount > ignored.length && ` and ${ignoredCount - ignored.length} more`}
+            </p>
+          )}
+          <div className="next-buttons">
+            <button type="button" onClick={(event) => event.detail < 2 && runArchive()} disabled={busy}>
+              {busy ? "Archiving…" : "Archive"}
+            </button>
+            <button type="button" className="secondary" onClick={cancelArchive} disabled={busy} autoFocus>
+              Cancel
+            </button>
+          </div>
+        </>
+      ),
+      hidesBlockers: true,
+    };
+  }
+
+  function startArchive() {
+    setArchiving(true);
+    router.invalidate();
+  }
+
+  async function runArchive() {
+    setBusy(true);
+    setFailure(undefined);
+    try {
+      await archiveSession(projectId, session.id, apply.tip);
+      await router.invalidate();
+      toast("Archived");
+      focusOverview();
+    } catch (caught) {
+      setFailure(caught as Error);
+      setArchiving(false);
+      await router.invalidate();
+    }
+    setBusy(false);
+  }
+
+  function cancelArchive() {
+    setArchiving(false);
+    requestAnimationFrame(() => archiveButton.current?.focus());
+  }
+
   async function runApply() {
     setBusy(true);
     setFailure(undefined);
@@ -314,7 +387,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
         </div>
       )}
       {step.extra}
-      {failure && !apply.applied && (
+      {failure && !session.archived && (
         <div className="alert" role="alert">
           <p>{failure.message}</p>
           {typeof failure.cause === "string" && (

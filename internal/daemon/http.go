@@ -66,6 +66,13 @@ func writeJSON(w http.ResponseWriter, value any) {
 }
 
 func writeFailure(w http.ResponseWriter, err error, doing string) {
+	var failure *gitFailure
+	if errors.As(err, &failure) {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusConflict)
+		json.NewEncoder(w).Encode(failure)
+		return
+	}
 	var refusal *requestError
 	if errors.As(err, &refusal) {
 		http.Error(w, refusal.message, refusal.status)
@@ -84,9 +91,13 @@ func (s *projectStore) sessionRequest(w http.ResponseWriter, req *http.Request) 
 	if !ok {
 		return Project{}, Session{}, false
 	}
-	branches, _ := gitdeps.Branches(project.Path)
-	if err := s.inspect(project, session, branches).Refusal(); err != nil {
+	refs, _ := gitdeps.SessionRefs(project.Path)
+	if err := s.inspect(project, session, refs).Refusal(); err != nil {
 		writeFailure(w, err, "use the session")
+		return Project{}, Session{}, false
+	}
+	if session.Archived != nil && req.Method != http.MethodGet {
+		writeFailure(w, errArchived, "use the session")
 		return Project{}, Session{}, false
 	}
 	return project, session, true
