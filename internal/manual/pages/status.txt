@@ -23,6 +23,9 @@ output, text:
             files changed under you: <files>. Read them again, run the tests,
             then run stile sync done --summary "<what you ran>"
                                                  (only after an update)
+  sync:     Stile is bringing this session up to date with <branch>. It stopped
+            at commit "<subject>". Then the steps, the unmerged files among
+            them: `stile help sync`      (only while an update waits for you)
   reviews:  pending: 1, 2 (run stile review)     (only when a review is waiting)
   sync:     needed: conflicts with <branch> in <files>     (only when it does)
   sibling:  <session id> (<state>) "<title>" changed <files>; so did you:
@@ -56,10 +59,13 @@ output, --json:
   with the branch their checkout is on, both as one commit and one by one;
   "files" are those that clash. It is absent when they apply, or the check
   fails. Do not rebase: name the files to the human when you end your turn.
+  "state" is "syncing" while their update waits on you: "files" are the unmerged
+  ones, "commit" the subject git stopped at, "steps" what to do, and "stuck" is
+  true when only the human's Cancel can help. It comes before "needed".
   "state" is "untested" after the human brought this session up to date and
   until `stile sync done`, while commits are not applied: Stile rebased yours
   onto their "branch", so read "files" again (what that branch changed), run the
-  tests, then report with `stile sync done`. "needed" comes first.
+  tests, then report with `stile sync done`. "needed" comes before it.
   "siblings" lists the project's other sessions with changes that are not
   applied yet. It is absent when there are none. "changed" is every file such a
   session changed, committed or not: before you edit one of them, ask the human

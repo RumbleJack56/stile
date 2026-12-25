@@ -21,6 +21,9 @@ output, text (a part with nothing in it is left out):
             most 2,000 new files and 64 MB of them: the first 3 and a count
   leftover git lock: <path of index.lock>
   half done in git: a merge, rebase, cherry-pick, revert, am or bisect
+  an update is waiting halfway: the steps of `stile status`, instead of the
+            uncommitted files and the half done rebase. Finish it, never
+            abort it
   do this first: a numbered list, made from what was found
 
 output, --json:
@@ -29,9 +32,11 @@ output, --json:
   "left_out":["big.bin"],"left_out_count":1,
   "commits":[{"id","subject","body","unexplained":[<hunk>]}],
   "reviews":[{"number","unanswered"}],"uncommitted":["?? new.txt"],
-  "index_lock":"<path>","operation":"a rebase","do_first":["..."]}
+  "index_lock":"<path>","operation":"a rebase","sync":<sync>,
+  "do_first":["..."]}
   "session" and "activity" are the ones of `stile status --json`, a <hunk> the
-  one of `stile hunks --json`. Every other key is absent when it is empty.
+  one of `stile hunks --json`, <sync> the one of `stile status --json`. Every
+  other key is absent when it is empty.
 
 It fails with the errors listed under `stile help status`, and outside a
 session worktree. Exit codes: 0 ok, 1 failure, 2 wrong usage.

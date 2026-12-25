@@ -10,18 +10,18 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 ## Rules
 
 - Run `stile status --json` at the start of every turn. `"session": null` means you are in the human's checkout: do not work there, tell them to run `stile open`.
-- If `status` shows no `brief`, write one as soon as you understand the task: `stile brief "<what the human asked for and why>"`.
+- No `brief` in `status`: write one once you understand the task: `stile brief "<what the human asked for and why>"`.
 - If `status` shows `"unfinished": true`, run `stile handover` before `work start`, then do what it lists before anything new.
-- Then run `stile work start --note "<your plan in short>"`. After every commit update it: `stile work start --note "now: ...; next: ..."`, so another agent can take over if you die. `stile work done` comes last in a turn.
+- Then run `stile work start --note "<your plan in short>"`. After every commit update it: `stile work start --note "now: ...; next: ..."`, so another agent can take over. `stile work done` comes last in a turn.
 - If `status` or `work start` gives a `warning`, another agent is live in this session: do not edit. Run `stile work done`, tell the human and ask, unless they already agreed to two agents here.
-- If `reviews_pending` is not empty, run `stile review` and address it before anything else; look again after each commit and its explanations. Every comment applies to the whole diff, not only where it was written. Fix in new commits, answer each comment with `stile review reply --comment <id> --status addressed|wont_do --text <text>`, then `stile review done --summary <text>`. Ask the human in the chat when a comment is unclear.
-- `sync` in `status` with state `untested`: Stile rebased your branch. Read `sync.files` again, run the tests, then `stile sync done --summary "<what you ran>"`.
+- If `reviews_pending` is not empty, run `stile review` and address it before anything else; look again after each commit and its explanations. Every comment applies to the whole diff, not only where it was written. Fix in new commits, answer each comment with `stile review reply --comment <id> --status addressed|wont_do --text <text>`, then `stile review done --summary <text>`. Ask the human when a comment is unclear.
+- `sync.state` `syncing`: an update stopped on a conflict: follow `sync.steps`. `untested`: Stile rebased your branch: read `sync.files` again, run the tests, `stile sync done --summary "<what you ran>"`.
 - Edit and commit only inside `session.worktree`, on `session.branch`, with plain git.
 - Never switch, reset, rebase or delete the shadow branch. Never `git push`. Never touch the human's branch.
-- A `stile` command that exits 1: tell the human exactly what stderr said, then stop. Do not work around it.
-- Exit 2 is a wrong call: read `stile help <command>` and retry.
+- A `stile` command that exits 1: tell the human exactly what stderr said, then stop, unless it is `sync --continue`, which says what to fix.
+- Exit 2: wrong call: read `stile help <command>`, retry.
 - Never run `stile open` or bare `stile`: they launch the human's browser.
-- Never invent a command or flag. Only the ones in `stile help` exist.
+- Only the commands and flags in `stile help` exist.
 - Never say anything is approved, applied or merged: only the human can.
 
 ## Commands
@@ -41,12 +41,12 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 
 ## Writing and delivering code
 
-- Do only what was asked: no drive-by refactors, renames or reformatting.
+- Do only what was asked: no drive-by refactors or reformatting.
 - If the request already looks done, the fix would change shared behaviour outside the ask, or `siblings` in `status` lists a file you are about to change, stop and ask the human in the chat before you edit, then run `stile work done`. Never edit around a sibling.
 - One concern per commit; keep changes small (a hunk over 40 lines is flagged oversized).
 - Commit message: the subject says what changed, the body says in a line or two what it does and why.
 - After each commit, run `stile hunks`, then `stile annotate` for every hunk: a why (the reason, not the code), an `--alt` only when a real alternative existed, and an `--order` (easiest to understand first).
-- Run the repo's own tests first; report what ran and what failed. Claim no check you did not run.
+- Run the repo's tests; report what ran and failed. Claim no check you did not run.
 - Never amend or squash: fix forward with a new commit.
 - Leave hunks the human accepted (`accepted` in `stile hunks`) alone unless a review comment asks you to change them.
 - Finish with nothing uncommitted and every hunk explained, then tell the human what changed, why, how you verified it, and that it is ready for review (`stile open`). If `sync` is `needed` then, name its files; do not rebase.
