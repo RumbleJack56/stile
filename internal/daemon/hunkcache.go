@@ -39,8 +39,8 @@ func (c *hunkCache) path(commit gitdeps.BranchCommit, generated map[string]bool)
 	key := sha256.New()
 	io.WriteString(key, commit.ID)
 	for _, file := range commit.Files {
-		if generated[file.Path] {
-			fmt.Fprintf(key, "\x00%s", file.Path)
+		if generated[file.Path] || file.NoLines {
+			fmt.Fprintf(key, "\x00%s\x00%t\x00%t", file.Path, generated[file.Path], file.NoLines)
 		}
 	}
 	return filepath.Join(c.dir, hex.EncodeToString(key.Sum(nil))+".json")
@@ -62,7 +62,11 @@ func (c *hunkCache) derive(repo string, commit gitdeps.BranchCommit, generated m
 		if derived, err = ledger.Derive(patch, generated); err != nil {
 			return ledger.Result{}, fmt.Errorf("reading the diff of %s: %w", commit.ID, err)
 		}
-		if derived.HidesLines() {
+		withoutLines := map[string]bool{}
+		for _, file := range commit.Files {
+			withoutLines[file.Path] = file.NoLines
+		}
+		if derived.HidesLinesOutside(withoutLines) {
 			return derived, nil
 		}
 		data, err := json.Marshal(derived)

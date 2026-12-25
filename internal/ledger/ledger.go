@@ -77,8 +77,10 @@ type Result struct {
 	FileChanges []FileChange
 }
 
-func (r Result) HidesLines() bool {
-	return slices.ContainsFunc(r.FileChanges, func(change FileChange) bool { return strings.Contains(change.Reason, noLines) })
+func (r Result) HidesLinesOutside(known map[string]bool) bool {
+	return slices.ContainsFunc(r.FileChanges, func(change FileChange) bool {
+		return strings.Contains(change.Reason, noLines) && !known[change.File]
+	})
 }
 
 type fileHeader struct {

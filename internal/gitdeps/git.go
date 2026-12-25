@@ -318,6 +318,7 @@ type FileLines struct {
 	Path    string
 	Added   int
 	Removed int
+	NoLines bool
 }
 
 func BranchCommits(repoRoot, base, ref string) ([]BranchCommit, error) {
@@ -357,7 +358,7 @@ func parseNumstat(numstat string) []FileLines {
 			index += 2
 			path = records[index]
 		}
-		files = append(files, FileLines{Path: path, Added: added, Removed: removed})
+		files = append(files, FileLines{Path: path, Added: added, Removed: removed, NoLines: columns[0] == "-"})
 	}
 	return files
 }
