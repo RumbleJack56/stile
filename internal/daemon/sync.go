@@ -218,7 +218,9 @@ func emptied(file *os.File) *os.File {
 func saidIn(file *os.File) string {
 	file.Seek(0, io.SeekStart)
 	words, _ := io.ReadAll(file)
-	lines := slices.DeleteFunc(strings.Split(string(words), "\n"), func(line string) bool { return strings.HasPrefix(line, "hint:") })
+	lines := slices.DeleteFunc(strings.Split(string(words), "\n"), func(line string) bool {
+		return strings.HasPrefix(line, "hint:") || strings.HasPrefix(line, "[detached HEAD ") || strings.HasPrefix(line, " ")
+	})
 	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
