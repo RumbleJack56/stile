@@ -36,14 +36,14 @@ type standingInput struct {
 }
 
 func (s *projectStore) predictUnapplied(input mergeInput, session Session, applied applications) (map[string]mergePrediction, error) {
-	from := applied.state(input.repo, session, input.tip).from
-	if from == input.tip {
+	state := applied.state(input.repo, session, input.tip)
+	if state.rewritten || state.from == input.tip {
 		return nil, nil
 	}
-	if merges, err := gitdeps.HasMerges(input.repo, from, input.tip); err != nil || merges {
+	if merges, err := gitdeps.HasMerges(input.repo, state.from, input.tip); err != nil || merges {
 		return nil, err
 	}
-	input.base = from
+	input.base = state.from
 	return s.predict(input)
 }
 
