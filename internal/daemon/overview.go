@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"log"
 	"net/http"
 
 	"stile/internal/gitdeps"
@@ -20,6 +21,7 @@ type overviewHunk struct {
 	Why       string `json:"why"`
 	Order     int    `json:"order"`
 	Accepted  bool   `json:"accepted"`
+	Changed   bool   `json:"changed_by_update,omitempty"`
 }
 
 type overviewCommit struct {
@@ -35,6 +37,8 @@ type sessionOverview struct {
 	Commits      []overviewCommit `json:"commits"`
 	Apply        applyStatus      `json:"apply"`
 	Siblings     []Sibling        `json:"siblings"`
+	Behind       *behindStatus    `json:"behind,omitempty"`
+	Tested       *TestReport      `json:"tested,omitempty"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
 }
@@ -61,7 +65,7 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 				ID: hunk.ID, File: hunk.File,
 				OldStart: hunk.OldStart, OldCount: hunk.OldCount, NewStart: hunk.NewStart, NewCount: hunk.NewCount,
 				Added: hunk.Added, Removed: hunk.Removed, Oversized: hunk.Oversized,
-				Why: hunk.Why, Order: hunk.Order, Accepted: hunk.Accepted,
+				Why: hunk.Why, Order: hunk.Order, Accepted: hunk.Accepted, Changed: hunk.Changed,
 			}
 		}
 		overview.Commits = append(overview.Commits, entry)
@@ -75,6 +79,14 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		return sessionOverview{}, err
 	}
 	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
+	if overview.Behind, err = s.behind(project, session); err != nil {
+		log.Printf("comparing session %q with your branch: %v", session.ID, err)
+	}
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		return sessionOverview{}, err
+	}
+	overview.Tested = synced.Report
 	if overview.Apply.Applied == nil {
 		overview.Siblings = s.siblings(project, session)
 	}

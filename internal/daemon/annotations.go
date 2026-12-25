@@ -72,6 +72,7 @@ type reviewHunk struct {
 	ledger.Hunk
 	Annotation
 	Accepted bool `json:"accepted"`
+	Changed  bool `json:"changed_by_update,omitempty"`
 }
 
 func (s *projectStore) annotationsPath(projectID, sessionID, commitID string) (string, error) {
@@ -133,14 +134,20 @@ func (s *projectStore) commitHunks(project Project, session Session, commit gitd
 	if err != nil {
 		return nil, nil, err
 	}
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		return nil, nil, err
+	}
 	hunks := withAnnotations(derived.Hunks, annotations)
-	done := idSet(accepted[commit.ID])
+	done, changed := idSet(accepted[commit.ID]), synced.changedIn(commit.ID)
 	for index := range hunks {
 		hunks[index].Accepted = done[hunks[index].ID]
+		hunks[index].Changed = changed[hunks[index].ID] && !hunks[index].Accepted
 	}
 	fileChanges := slices.Clone(derived.FileChanges)
 	for index := range fileChanges {
 		fileChanges[index].Accepted = done[fileChanges[index].ID]
+		fileChanges[index].Changed = changed[fileChanges[index].ID] && !fileChanges[index].Accepted
 	}
 	return hunks, fileChanges, nil
 }
@@ -166,6 +173,13 @@ func (s *projectStore) branchCommit(project Project, session Session, ref string
 	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {
 		return gitdeps.BranchCommit{}, err
+	}
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		return gitdeps.BranchCommit{}, err
+	}
+	if !slices.ContainsFunc(commits, func(commit gitdeps.BranchCommit) bool { return commit.ID == id }) {
+		id = synced.commitNow(id)
 	}
 	index := slices.IndexFunc(commits, func(commit gitdeps.BranchCommit) bool { return commit.ID == id })
 	if index == -1 {

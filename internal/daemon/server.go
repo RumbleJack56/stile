@@ -105,6 +105,8 @@ func Serve() error {
 	mux.HandleFunc("PUT /api/projects/{id}/sessions/{session}/accepted", projects.announcing(projects.handleAccepted))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/apply", projects.announcing(projects.handleApply))
 	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/archive", projects.announcing(projects.handleArchive))
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/sync", projects.announcing(projects.handleSync))
+	mux.HandleFunc("POST /api/projects/{id}/sessions/{session}/sync/done", projects.announcing(projects.handleSyncDone))
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/hunks", projects.handleHunks)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/handover", projects.handleHandover)
 	mux.HandleFunc("GET /api/projects/{id}/sessions/{session}/siblings", projects.handleSiblings)
@@ -139,6 +141,7 @@ func Serve() error {
 	}()
 
 	log.Printf("listening on %s (pid %d)", s.info.Addr(), s.info.PID)
+	go projects.settleSyncs()
 	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}

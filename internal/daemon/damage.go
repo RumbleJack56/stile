@@ -125,6 +125,9 @@ func (s *projectStore) readRecords(projectID, sessionID string) error {
 	if _, err := s.readApplied(projectID, sessionID); err != nil {
 		return err
 	}
+	if _, err := s.readSync(projectID, sessionID); err != nil {
+		return err
+	}
 	dir, _ := s.sessionDir(projectID, sessionID)
 	explained, _ := fs.Glob(os.DirFS(dir), annotationsDirName+"/*.json")
 	for _, file := range explained {

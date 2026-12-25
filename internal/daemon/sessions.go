@@ -88,6 +88,7 @@ type sessionDetail struct {
 	Draft        Draft               `json:"draft"`
 	Reviews      []Review            `json:"reviews"`
 	Activity     Activity            `json:"activity"`
+	Sync         *Sync               `json:"sync,omitempty"`
 	Damage
 }
 
@@ -95,6 +96,7 @@ type SessionListItem struct {
 	Session
 	Activity   Activity  `json:"activity"`
 	LastActive time.Time `json:"last_active,omitzero"`
+	Sync       *Sync     `json:"sync,omitempty"`
 	Damage
 }
 
@@ -111,6 +113,9 @@ func (s *projectStore) listItems(project Project, sessions []Session) []SessionL
 		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt, Damage: s.inspect(project, session, refs)}
 		if item.Damaged != "" {
 			item.Archived = nil
+		}
+		if session.Archived == nil {
+			item.Sync = s.untested(project.ID, session.ID)
 		}
 		for _, moment := range []time.Time{activity.Since, activity.LastSeen} {
 			if moment.After(item.LastActive) {
@@ -329,7 +334,7 @@ func (s *projectStore) moveBase(project Project, sessionID, ref string) (Session
 		return Session{}, err
 	}
 	if ahead > 0 {
-		return Session{}, &requestError{http.StatusConflict, fmt.Sprintf("the shadow branch already has %d commit(s) of its own, and moving the base after that needs a rebase, which Stile does not do yet", ahead)}
+		return Session{}, &requestError{http.StatusConflict, fmt.Sprintf("the shadow branch already has %d commit(s) of its own, and moving the base after that needs a rebase. If your branch moved on, the human can press \"Bring up to date\" on the session page", ahead)}
 	}
 
 	dirty, err := gitdeps.HasUncommittedChanges(session.Worktree, ".")
@@ -392,6 +397,14 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 	if detail.Draft, detail.Reviews, err = s.readReviewState(project.ID, session.ID); err != nil {
 		return sessionDetail{}, err
 	}
+	synced, err := s.readSync(project.ID, session.ID)
+	if err != nil {
+		return sessionDetail{}, err
+	}
+	synced.translate(detail.Reviews)
+	if session.Archived == nil {
+		detail.Sync = synced.Untested
+	}
 
 	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, session.ref())
 	if err != nil {
@@ -437,6 +450,13 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		detail.Uncommitted.Error = snapshotErr.Error()
 	}
 
+	listed := func(id string) bool {
+		return slices.ContainsFunc(commits, func(commit gitdeps.BranchCommit) bool { return commit.ID == id })
+	}
+	if now := synced.commitNow(selection); !listed(selection) && listed(now) {
+		selection = now
+	}
+
 	switch {
 	case selection == uncommittedSelection:
 		if snapshotErr != nil {
@@ -444,7 +464,7 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 		}
 		detail.Selected = uncommittedSelection
 	case selection != "":
-		if !slices.ContainsFunc(commits, func(commit gitdeps.BranchCommit) bool { return commit.ID == selection }) {
+		if !listed(selection) {
 			return sessionDetail{}, &requestError{http.StatusNotFound, fmt.Sprintf("this session has no commit %q on its branch", selection)}
 		}
 		detail.Selected = selection
@@ -497,6 +517,10 @@ func (s *projectStore) handleSession(w http.ResponseWriter, req *http.Request) {
 		return
 	}
 
+	if err := s.settleSync(project, &session); err != nil && err != errStillUpdating {
+		writeFailure(w, err, "read the session")
+		return
+	}
 	detail, err := s.describeSession(project, session, req.URL.Query().Get("commit"))
 	if err != nil {
 		writeFailure(w, err, "read the session's commits")
@@ -549,6 +573,11 @@ func (s *projectStore) handleListSessions(w http.ResponseWriter, req *http.Reque
 		log.Printf("listing the sessions of project %q: %v", project.ID, err)
 		http.Error(w, "cannot list the sessions", http.StatusInternalServerError)
 		return
+	}
+	for index := range sessions {
+		if err := s.settleSync(project, &sessions[index]); err != nil {
+			log.Printf("finishing the update of session %q: %v", sessions[index].ID, err)
+		}
 	}
 	writeJSON(w, s.listItems(project, sessions))
 }
