@@ -89,6 +89,7 @@ type sessionDetail struct {
 	Draft        Draft               `json:"draft"`
 	Reviews      []Review            `json:"reviews"`
 	Activity     Activity            `json:"activity"`
+	Sync         *Sync               `json:"sync,omitempty"`
 	Damage
 }
 
@@ -96,6 +97,7 @@ type SessionListItem struct {
 	Session
 	Activity   Activity  `json:"activity"`
 	LastActive time.Time `json:"last_active,omitzero"`
+	Sync       *Sync     `json:"sync,omitempty"`
 	Damage
 }
 
@@ -110,6 +112,7 @@ func (s *projectStore) listItems(project Project, sessions []Session) []SessionL
 	for index, session := range sessions {
 		activity := activities[index]
 		item := SessionListItem{Session: session, Activity: activity, LastActive: session.CreatedAt, Damage: s.inspect(project, session, refs)}
+		item.Sync, _ = s.standingOf(project, session, item.Damage, refs, false)
 		if item.Damaged != "" {
 			item.Archived = nil
 		}
@@ -384,6 +387,7 @@ func (s *projectStore) describeSession(project Project, session Session, selecti
 
 	refs, _ := gitdeps.SessionRefs(project.Path)
 	detail.Damage = s.inspect(project, session, refs)
+	detail.Sync, _ = s.standingOf(project, session, detail.Damage, refs, false)
 	if detail.Refusal() != nil {
 		detail.Draft, detail.Reviews = Draft{Comments: []Comment{}}, []Review{}
 		return detail, nil

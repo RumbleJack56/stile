@@ -1,4 +1,4 @@
-import { Session } from "./api";
+import { Session, Sync } from "./api";
 import { ActivityKind, activityKind, useActivity, useNow } from "./activity";
 import { Icon } from "./Icons";
 import { Time } from "./Time";
@@ -11,13 +11,20 @@ export function useSessionActivity(projectId: string, session: Pick<Session, "id
   return { activity, kind };
 }
 
-export function ActivityMark({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity" | "damaged"> }) {
+export function conflictLabel({ branch, files = [] }: Sync): string {
+  const more = files.length > 1 ? ` and ${files.length - 1} more` : "";
+  return `Conflicts with ${branch}${files.length > 0 ? ` in ${files[0]}${more}` : ""}`;
+}
+
+export function ActivityMark({ projectId, session }: { projectId: string; session: Pick<Session, "id" | "activity" | "damaged" | "sync"> }) {
   const { kind } = useSessionActivity(projectId, session);
   const mark = session.damaged
     ? { kind: "damaged", label: session.damaged, word: "Damaged", icon: "warning" as const }
     : kind === "stopped"
       ? { kind, label: "Agent stopped", word: "Stopped", icon: "stopped" as const }
-      : null;
+      : session.sync?.state === "needed"
+        ? { kind: "sync", label: conflictLabel(session.sync), word: "Conflicts", icon: "conflict" as const }
+        : null;
   if (mark) {
     return (
       <span className="activity-mark" data-kind={mark.kind} role="img" aria-label={mark.label} title={mark.label}>

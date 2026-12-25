@@ -1,7 +1,6 @@
 package daemon
 
 import (
-	"log"
 	"regexp"
 	"slices"
 	"strings"
@@ -173,16 +172,11 @@ func touching(names []string, commits []gitdeps.CommitChanges) []gitdeps.Commit 
 	return found
 }
 
-func (s *projectStore) predictApply(project Project, session Session, status applyStatus) map[string]mergePrediction {
-	if !status.Ready {
-		return nil
-	}
-	input := mergeInput{repo: project.Path, base: status.from, onto: status.Head, tip: status.Tip}
+func (s *projectStore) predict(input mergeInput) (map[string]mergePrediction, error) {
 	once, _ := s.predictions.LoadOrStore(input, sync.OnceValues(input.predict))
 	predictions, err := once.(func() (map[string]mergePrediction, error))()
 	if err != nil {
 		s.predictions.Delete(input)
-		log.Printf("predict a merge in %s: %v", input.repo, err)
 	}
-	return predictions
+	return predictions, err
 }

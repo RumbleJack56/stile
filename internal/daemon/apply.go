@@ -82,7 +82,7 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 	if len(commits) > 0 {
 		status.Tip = commits[0].ID
 	}
-	state := applied.state(project.Path, session, status.Tip)
+	state := applied.state(project.Path, session, status.Tip, "HEAD")
 	status.from, status.Lacks = state.from, state.lacks
 	waiting := commitsAfter(state.from, commits)
 	if state.rewritten {

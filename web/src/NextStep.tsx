@@ -106,6 +106,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   if (addsNothing && applicable(predicted[otherThan(strategy)])) strategy = otherThan(strategy);
   const outcome = predicted?.[strategy];
   const conflicts = outcome?.conflicted ? outcome.conflicts : undefined;
+  const clash = !conflicts && overview.sync?.state === "needed" ? overview.sync : undefined;
   const choosable = count > 1 && (!predicted || (applicable(predicted.squash) && applicable(predicted.replay)));
   const asOne = strategy === "squash" && count > 1 ? " as one commit" : "";
   const oldestFirst = [...overview.commits].reverse();
@@ -118,6 +119,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
   const accepted = changes.filter((change) => change.accepted).length;
   const waiting = unapplied.map((commit) => ({ commit: commit.id, ...toAccept(commit, session) }));
   const own = new Set(apply.applied?.flatMap((application) => application.commits));
+  const notOwn = (list: ApplyConflict[]) => list.map((conflict) => ({ ...conflict, branch: conflict.branch.filter((commit) => !own.has(commit.id)) }));
   const free = waiting.reduce((sum, commit) => sum + commit.free.length, 0);
   const held = waiting.reduce((sum, commit) => sum + commit.held, 0);
   const toSession = { to: "/p/$projectId/s/$sessionId", params: { projectId, sessionId: session.id } } as const;
@@ -386,7 +388,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
         </p>
       )}
       {conflicts && conflicts.length > 0 && (
-        <Conflicts conflicts={conflicts.map((conflict) => ({ ...conflict, branch: conflict.branch.filter((commit) => !own.has(commit.id)) }))} branch={apply.branch} projectId={projectId} sessionId={session.id} />
+        <Conflicts conflicts={notOwn(conflicts)} branch={apply.branch} projectId={projectId} sessionId={session.id} />
       )}
       {step.progress && (
         <div className="next-progress">
@@ -409,6 +411,14 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
         </div>
       )}
       {step.extra}
+      {clash && apply.prediction && (
+        <>
+          <p className="next-clash">
+            <Icon name="conflict" size={16} /> Conflicts with {clash.branch}
+          </p>
+          <Conflicts conflicts={notOwn(apply.prediction.squash.conflicts)} branch={clash.branch} projectId={projectId} sessionId={session.id} />
+        </>
+      )}
       {failure && !session.archived && (
         <div className="alert" role="alert">
           <p>{failure.message}</p>

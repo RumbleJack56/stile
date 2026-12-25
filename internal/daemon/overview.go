@@ -3,6 +3,7 @@ package daemon
 import (
 	"net/http"
 	"slices"
+	"sync"
 
 	"stile/internal/gitdeps"
 	"stile/internal/ledger"
@@ -36,6 +37,7 @@ type sessionOverview struct {
 	Commits      []overviewCommit `json:"commits"`
 	Apply        applyStatus      `json:"apply"`
 	Siblings     []Sibling        `json:"siblings"`
+	Sync         *Sync            `json:"sync,omitempty"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
 }
@@ -80,8 +82,19 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
-	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
+	var found *Sync
+	var predictions map[string]mergePrediction
+	var checking sync.WaitGroup
+	checking.Go(func() {
+		refs := refsOf(project)
+		found, predictions = s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
+	})
 	overview.Siblings = slices.DeleteFunc(s.siblings(project, session), func(sibling Sibling) bool { return len(sibling.Files) == 0 })
+	checking.Wait()
+	overview.Sync = found
+	if overview.Apply.Ready || found != nil {
+		overview.Apply.Prediction = predictions
+	}
 	if len(overview.Apply.Applied) > 0 && overview.Apply.Commits == 0 {
 		_, ignored, err := gitdeps.WorktreeChanges(session.Worktree)
 		if err != nil {

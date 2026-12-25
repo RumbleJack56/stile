@@ -31,7 +31,8 @@ export type IconName =
   | "help"
   | "pencil"
   | "stopped"
-  | "warning";
+  | "warning"
+  | "conflict";
 
 const paths: Record<IconName, ReactNode> = {
   search: (
@@ -139,6 +140,13 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <path d="M20 4v7a4 4 0 0 1-4 4H4" />
       <path d="m9 10l-5 5l5 5" />
+    </>
+  ),
+  conflict: (
+    <>
+      <circle cx="6" cy="6" r="3" />
+      <circle cx="18" cy="18" r="3" />
+      <path d="M6 9v12M21 3l-6 6m6 0l-6-6m3 8.5V15" />
     </>
   ),
 };

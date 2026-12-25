@@ -47,6 +47,12 @@ type projectStore struct {
 	predictions   sync.Map
 	overlaps      sync.Map
 	hunks         *hunkCache
+	standings     sync.Map
+	answered      sync.Map
+	announcements sync.Map
+	heads         sync.Map
+	pageStreams   int
+	stopHeads     context.CancelFunc
 }
 
 type projectSummary struct {

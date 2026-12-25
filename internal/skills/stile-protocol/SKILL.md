@@ -30,26 +30,26 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 | `stile status --json` | the start of every turn |
 | `stile handover [--json]` | `status` shows `unfinished` |
 | `stile work start [--note <text>]` / `stile work done` | the start of a turn and after each commit / the very end |
-| `stile brief "<text>"` | the session has no brief yet, or the human changed the task: one to three sentences, what and why |
+| `stile brief "<text>"` | no brief yet, or the task changed: one to three sentences, what and why |
 | `stile hunks [--json]` | right after every commit: lists its hunks and ids, and file changes, which take no why: tell the human about those |
 | `stile annotate --hunk <id> --why <text> [--order <n>]` | after `stile hunks`, once per hunk (chain with `&&`) |
-| `stile review [--json]` | `status` shows a pending review: prints the human's comments |
-| `stile base set [--json] <ref>` | the human asks to start the session from another commit |
-| `stile init` | the human asks you to set Stile up |
+| `stile review [--json]` | a review is pending: prints the comments |
+| `stile base set [--json] <ref>` | asked to start from another commit |
+| `stile init` | asked to set Stile up |
 | `stile doctor` | git may be the problem |
 | `stile help [command\|terms\|guide]` | exact usage, the words Stile uses (hunk, step, base commit), or the code rules |
 
 ## Writing and delivering code
 
-- Do what was asked and nothing more: no drive-by refactors, renames or reformatting.
+- Do only what was asked: no drive-by refactors, renames or reformatting.
 - If the request already looks done, the fix would change shared behaviour outside the ask, or `siblings` in `status` lists a file you are about to change, stop and ask the human in the chat before you edit, then run `stile work done`. Never edit around a sibling.
 - One concern per commit; keep changes small (a hunk over 40 lines is flagged oversized).
 - Commit message: the subject says what changed, the body says in a line or two what it does and why.
 - After each commit, run `stile hunks`, then `stile annotate` for every hunk: a why (the reason, not the code), an `--alt` only when a real alternative existed, and an `--order` (easiest to understand first).
-- Run the repo's own tests first. Report what you ran, failures included. Never claim a check you did not run.
+- Run the repo's own tests first; report what ran and what failed. Claim no check you did not run.
 - Never amend, squash or rebase: fix forward with a new commit.
 - Leave hunks the human accepted (`accepted` in `stile hunks`) alone unless a review comment asks you to change them.
-- Finish with nothing uncommitted and every hunk explained, then tell the human what changed, why, how you verified it, and that it is ready for review (`stile open`).
+- Finish with nothing uncommitted and every hunk explained, then tell the human what changed, why, how you verified it, and that it is ready for review (`stile open`). If `stile status` then shows `sync`, name the files; do not rebase.
 - Full rules: `stile help guide`.
 
 ## Setting up

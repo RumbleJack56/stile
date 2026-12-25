@@ -20,6 +20,7 @@ output, text:
   warning:  another agent is live ...            (only when there is one)
   unfinished: work was left here (run stile handover)      (only when it was)
   reviews:  pending: 1, 2 (run stile review)     (only when a review is waiting)
+  sync:     needed: conflicts with <branch> in <files>     (only when it does)
   sibling:  <session id> (<state>) "<title>" changed <files>; so did you:
             <files>; would conflict in <files>; not committed, so not checked:
             <files>          (one line per other session with unapplied changes)
@@ -32,7 +33,8 @@ output, --json:
   "warning":"another agent is live ...","unfinished":true,
   "reviews_pending":[1,2],
   "siblings":[{"id","title","state","changed","files","conflicts",
-  "uncommitted"}]}
+  "uncommitted"}],
+  "sync":{"state":"needed","branch","files"}}
   "session" is null in the human's own checkout and an object inside a session
   worktree. That is how you tell which one you are in. "created_at" is an
   RFC 3339 UTC time and is absent for a session made before it was recorded.
@@ -45,6 +47,10 @@ output, --json:
   "reviews_pending" lists the numbers of the human's submitted reviews you have
   not closed. When it is not empty, run `stile review` and address them before
   any other work. It is always an array, empty outside a session.
+  "sync" is there when your commits that are not applied yet conflict with the
+  branch the human's checkout is on, both as one commit and one by one. "files"
+  are those that clash. It is absent when they apply, or the check fails. Do not
+  rebase: name the files to the human when you end your turn.
   "siblings" lists the project's other sessions with changes that are not
   applied yet. It is absent when there are none. "changed" is every file such a
   session changed, committed or not: before you edit one of them, ask the human

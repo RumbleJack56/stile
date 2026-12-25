@@ -37,7 +37,7 @@ func unusable(sentence string) Damage {
 	return Damage{Damaged: sentence, Remove: removeText}
 }
 
-func (s *projectStore) inspect(project Project, session Session, refs map[string]bool) Damage {
+func (s *projectStore) inspect(project Project, session Session, refs map[string]string) Damage {
 	if session.BaseCommit == "" {
 		return unusable("session.json cannot be read.")
 	}
@@ -45,7 +45,7 @@ func (s *projectStore) inspect(project Project, session Session, refs map[string
 		if found := s.inspectWorktree(project, session, refs); found != (Damage{}) {
 			return found
 		}
-	} else if refs != nil && !refs[session.ref()] {
+	} else if refs != nil && refs[session.ref()] == "" {
 		return unusable("The commits it kept when it was archived are gone.")
 	}
 	if err := s.readRecords(project.ID, session.ID); err != nil {
@@ -66,13 +66,13 @@ func (s *projectStore) inspect(project Project, session Session, refs map[string
 	return Damage{}
 }
 
-func (s *projectStore) inspectWorktree(project Project, session Session, refs map[string]bool) Damage {
+func (s *projectStore) inspectWorktree(project Project, session Session, refs map[string]string) Damage {
 	_, err := os.Stat(session.Worktree)
 	noFolder := errors.Is(err, fs.ErrNotExist)
 	if _, err := os.Stat(filepath.Join(session.Worktree, ".git")); !noFolder && errors.Is(err, fs.ErrNotExist) {
 		return unusable("Its worktree folder has no .git file, so git does not see it.")
 	}
-	noBranch := refs != nil && !refs[session.ref()]
+	noBranch := refs != nil && refs[session.ref()] == ""
 	if noFolder || noBranch {
 		sentence := "Its worktree folder is missing."
 		switch {

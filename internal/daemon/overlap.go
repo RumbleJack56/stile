@@ -50,7 +50,7 @@ func (s *projectStore) workOf(project Project, session Session) (sessionWork, er
 	if err != nil {
 		return sessionWork{}, err
 	}
-	fork, err := gitdeps.MergeBase(project.Path, applied.state(project.Path, session, tip).from, tip)
+	fork, err := gitdeps.MergeBase(project.Path, applied.state(project.Path, session, tip, "HEAD").from, tip)
 	if err != nil {
 		return sessionWork{}, err
 	}
@@ -126,7 +126,7 @@ func (p branchPair) conflictingNames(changes []gitdeps.CommitChanges) ([]string,
 	return conflicting, nil
 }
 
-func (s *projectStore) sibling(project Project, own sessionWork, other Session, refs map[string]bool) (*Sibling, error) {
+func (s *projectStore) sibling(project Project, own sessionWork, other Session, refs map[string]string) (*Sibling, error) {
 	if err := s.inspect(project, other, refs).Refusal(); err != nil {
 		return nil, err
 	}

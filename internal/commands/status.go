@@ -1,11 +1,13 @@
 package commands
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"stile/internal/daemon"
@@ -22,6 +24,7 @@ type statusReport struct {
 	Unfinished     bool             `json:"unfinished,omitempty"`
 	ReviewsPending []int            `json:"reviews_pending"`
 	Siblings       []daemon.Sibling `json:"siblings,omitempty"`
+	Sync           *daemon.Sync     `json:"sync,omitempty"`
 }
 
 func Status(args []string) int {
@@ -60,7 +63,12 @@ func Status(args []string) int {
 			return failure("status", err)
 		}
 		report.ReviewsPending = pendingNumbers(reviews)
-		if report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID); err != nil {
+		var checking sync.WaitGroup
+		var syncErr error
+		checking.Go(func() { report.Sync, syncErr = ws.info.Standing(ws.project.ID, session.ID) })
+		report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID)
+		checking.Wait()
+		if err := cmp.Or(err, syncErr); err != nil {
 			return failure("status", err)
 		}
 	}
@@ -97,6 +105,9 @@ func Status(args []string) int {
 	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
+	}
+	if report.Sync != nil {
+		fmt.Printf("sync:     %s: conflicts with %s in %s\n", report.Sync.State, report.Sync.Branch, strings.Join(report.Sync.Files, ", "))
 	}
 	for _, sibling := range report.Siblings {
 		printSibling(sibling)

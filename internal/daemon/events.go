@@ -96,6 +96,7 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 	}
 	events, cancel := s.events.subscribe(watch)
 	defer cancel()
+	defer s.watchHeads()()
 	fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
 	keepAlive := time.NewTicker(keepAliveInterval)
