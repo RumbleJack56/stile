@@ -1,6 +1,7 @@
 import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Switch } from "./Segmented";
+import { ActivityStatus } from "./Activity";
 import { Reviewable, SessionDetail, UNCOMMITTED, setAccepted } from "./api";
 import { announce, toast } from "./Announcer";
 import { isOpen, placeComments, SubmitDialog, useCommentActions, useComposer } from "./Comments";
@@ -8,14 +9,16 @@ import { showsUncommitted, useCommitMoves } from "./Commits";
 import { anchorOf, fileName, groupByFile, plural, rangeLabel, recommendedCommitLines } from "./diffLines";
 import { FileChanges } from "./FileChanges";
 import { HunkFocus, HunkView } from "./HunkView";
+import { Icon } from "./Icons";
 import { useShortcuts } from "./keys";
 import { KeyHint } from "./KeyHint";
 import { useBindings } from "./keymap";
-import { focusOverview } from "./Page";
+import { focusOverview, PageHeading } from "./Page";
 import { HunkRow, Navigator } from "./Navigator";
 import { Fraction } from "./Fraction";
 import { Prose } from "./Prose";
 import { usePaletteItems } from "./palette";
+import { TopSlot } from "./Shell";
 import { ReviewMode, commitIn, deriveSteps, useWalk } from "./steps";
 import { subtaskNumber } from "./subtasks";
 import { useRefresh } from "./useRefresh";
@@ -197,6 +200,7 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
   const large = isUncommitted ? session.uncommitted.large : (summary?.large ?? false);
   const explained = hunks.filter((hunk) => hunk.why).length;
   const number = commit ? subtaskNumber(session.commits, commit.id) : null;
+  const unsent = session.draft.comments.length > 0 || Boolean(session.draft.overall);
   const rows: HunkRow[] = hunks.map((hunk, index) => ({
     hunk,
     index,
@@ -254,36 +258,34 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
 
   return (
     <>
+      <TopSlot>
+        <PageHeading>
+          <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }} activeOptions={{ exact: true }} title={`${session.title} · Session overview (${binding("go-overview")})`}>
+            <Icon name="left" size={16} />
+            {session.title}
+          </Link>
+        </PageHeading>
+        <ActivityStatus projectId={projectId} session={session} />
+        {(hasChanges || unsent) && (
+          <button type="button" className={unsent && !composing && !submitOpen ? "submit-button" : "submit-button secondary"} onClick={() => setSubmitOpen(true)}>
+            <span>
+              Submit<span className="submit-rest"> for revision</span>
+              {session.draft.comments.length > 0 && ` (${session.draft.comments.length})`}
+            </span>
+          </button>
+        )}
+      </TopSlot>
       <Navigator projectId={projectId} session={session} rows={rows} currentHunk={current?.hunk ?? null} commitsNav={commitsNav} onJump={jumpToHunk} />
 
       <section className="review" id="diff" tabIndex={-1} ref={section} aria-labelledby="review-title">
         <header className="subtask-head">
-          <div className="subtask-line">
-            <h2 id="review-title" tabIndex={-1}>
-              {number && (
-                <Fraction value={number.number} total={number.total} spoken={`Subtask ${number.number} of ${number.total}:`} title={commit?.id} />
-              )}
-              <span>{isUncommitted ? "Uncommitted changes" : (commit?.subject ?? "Nothing to review")}</span>
-            </h2>
-            {(hasChanges || session.draft.comments.length > 0 || session.draft.overall) && (
-              <div className="review-actions">
-                {hunks.length > 0 && <ModeSwitch mode={mode} onChange={switchMode} />}
-                <button type="button" className={composing ? "secondary" : undefined} onClick={() => setSubmitOpen(true)}>
-                  Submit for revision{session.draft.comments.length > 0 && ` (${session.draft.comments.length})`}
-                </button>
-              </div>
-            )}
-          </div>
-          {commit?.body ? (
-            <Prose text={commit.body} className="subtask-goal" />
-          ) : (
-            !isUncommitted && <p className="muted subtask-goal">The agent wrote no description for this commit.</p>
-          )}
-          {isUncommitted && (
-            <p className="muted subtask-goal">
-              Work in the worktree that is not committed yet.{notShown && ` Not shown: ${notShown}, too big or too many to read here.`}
-            </p>
-          )}
+          <h2 id="review-title" tabIndex={-1}>
+            {number && <Fraction value={number.number} total={number.total} spoken={`Subtask ${number.number} of ${number.total}:`} title={commit?.id} />}
+            <span>{isUncommitted ? "Uncommitted changes" : (commit?.subject ?? "Nothing to review")}</span>
+          </h2>
+          {commit?.body && <Prose text={commit.body} className="subtask-goal" />}
+          {notShown && <p className="muted subtask-goal">Not shown: {notShown}, too big or too many to read here.</p>}
+          {!isUncommitted && hunks.length > 0 && explained === 0 && <p className="hunk-why missing">The agent explained none of these hunks.</p>}
           {summary?.merge && <p className="muted">A merge commit. It shows what the merge brought into this branch, compared with the branch before the merge.</p>}
           {large && (
             <p className="note">
@@ -310,7 +312,8 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
                 focus={focusOf(index)}
                 stepping={stepping && index === centre ? current?.step : undefined}
                 stepCount={counts[index]}
-                missingWhy={isUncommitted || hunk.why ? null : explained > 0 ? "warn" : "quiet"}
+                missingWhy={rows[index].missingWhy}
+                modeSwitch={index === centre ? <ModeSwitch mode={mode} onChange={switchMode} /> : undefined}
                 placed={placedByHunk.get(hunk.id) ?? []}
                 composing={composing?.hunk === hunk.id ? composing : null}
                 onCompose={(line, side) => startComment({ hunk: hunk.id, line, side })}
@@ -331,9 +334,8 @@ export function Review({ session, projectId, replaced }: { session: SessionDetai
         {(hidden > 0 || (showAll && hunks.length > 1)) && (
           <p className="stack-more">
             <button type="button" className="text-button" onClick={toggleShowAll}>
-              {showAll ? "Focus on the current hunk" : `Show all ${hunks.length} hunks`} <KeyHint action="show-all" />
+              {showAll ? "Focus on the current hunk" : `Show ${plural(hidden, "hidden hunk")}`} <KeyHint action="show-all" />
             </button>
-            {!showAll && <span className="muted">{plural(hidden, "hunk")} hidden</span>}
           </p>
         )}
 

@@ -26,7 +26,7 @@ export function DamageCard({ projectId, session }: { projectId: string; session:
       await repairSession(projectId, session.id);
       await router.invalidate();
       toast("Session repaired");
-      document.querySelector<HTMLElement>("main h1")?.focus();
+      document.querySelector<HTMLElement>("h1")?.focus();
     });
 
   const remove = () =>

@@ -199,7 +199,9 @@ export function useWalk(projectId: string, sessionId: string, hunks: Hunk[], sel
     if (next === mode) return;
     setMode(next);
     const at = clampWalk(walkRef.current, counts);
-    if (at) goTo({ hunk: at.hunk, step: 1 }, next);
+    const fromSwitch = document.activeElement?.closest(".mode-switch");
+    if (at && fromSwitch) place({ hunk: at.hunk, step: 1 }, next);
+    else if (at) goTo({ hunk: at.hunk, step: 1 }, next);
     announce(next === "steps" ? "Step mode: j and k walk each change inside a hunk" : "Hunk mode: j and k move a hunk at a time");
   }
 

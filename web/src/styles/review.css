@@ -42,17 +42,8 @@
   margin-block-end: 1.5rem;
 }
 
-.subtask-line {
+.subtask-head h2 {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem 1rem;
-}
-
-.subtask-line h2 {
-  display: flex;
-  flex: 1 1 24rem;
   align-items: baseline;
   gap: 0.6rem;
   min-inline-size: 0;
@@ -62,7 +53,7 @@
   overflow-wrap: anywhere;
 }
 
-.subtask-line h2 .fraction {
+.subtask-head h2 .fraction {
   position: relative;
   inset-block-start: -0.15rem;
 }
@@ -79,30 +70,23 @@
   margin: 0 0 0.5em;
 }
 
-.review-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem;
-}
-
 .mode-switch {
   display: inline-flex;
-  padding: 0.15rem;
+  padding: 0.1rem;
   background: var(--sunken);
   border: 1px solid var(--line);
   border-radius: var(--r-md);
 }
 
 .mode-switch button {
-  min-block-size: 2rem;
-  padding: 0.2rem 0.8rem;
+  min-block-size: 1.5rem;
+  padding: 0 0.55rem;
   color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: var(--weight-strong);
   background: transparent;
   border: 0;
-  border-radius: calc(var(--r-md) - 0.15rem);
+  border-radius: calc(var(--r-md) - 0.1rem);
 }
 
 .mode-switch button:hover:not([aria-pressed="true"]) {
@@ -262,6 +246,14 @@ button.hunk-open:hover .hunk-range {
   font-variant-numeric: tabular-nums;
 }
 
+.hunk-tools {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.3rem 0.5rem;
+  margin-inline-start: auto;
+}
+
 .hunk-size {
   margin-inline-start: auto;
   font-size: var(--text-sm);
@@ -309,10 +301,6 @@ button.hunk-open:hover .hunk-range {
 }
 
 .stack-more {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
   margin: 1rem 0 0;
 }
 
@@ -419,24 +407,10 @@ button.hunk-open:hover .hunk-range {
 }
 
 .diff .num.commentable {
-  position: relative;
   cursor: pointer;
   transition:
     background-color var(--m-out) var(--m-ease),
     color var(--m-out) var(--m-ease);
-}
-
-.diff .num.commentable::before {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0.3rem;
-  display: grid;
-  place-items: center;
-  color: var(--accent);
-  font-weight: var(--weight-heading);
-  content: "+";
-  opacity: 0;
-  transition: opacity var(--m-out) var(--m-ease);
 }
 
 .diff .num.commentable:hover {
@@ -444,8 +418,28 @@ button.hunk-open:hover .hunk-range {
   background: var(--accent-soft);
 }
 
-.diff .num.commentable:hover::before {
-  opacity: 1;
+.diff .mark {
+  position: relative;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .diff tr:hover .mark::after {
+    position: absolute;
+    inset-block-start: 0.05rem;
+    inset-inline-start: -0.75rem;
+    display: grid;
+    place-items: center;
+    inline-size: 1.15rem;
+    block-size: 1.15rem;
+    color: var(--on-accent);
+    font-family: var(--sans);
+    font-size: var(--text-base);
+    font-weight: var(--weight-heading);
+    content: "+" / "";
+    background: var(--accent);
+    border-radius: var(--r-sm);
+  }
 }
 
 .file-changes {
@@ -462,6 +456,7 @@ button.hunk-open:hover .hunk-range {
 }
 
 .hunk-accept {
+  min-inline-size: 6.75rem;
   min-block-size: 1.85rem;
   padding: 0.1rem 0.65rem;
   font-size: var(--text-xs);

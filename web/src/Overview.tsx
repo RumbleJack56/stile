@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { changesOf, heldNote, toAccept, useAcceptChanges } from "./accept";
 import { OverviewCommit, OverviewHunk, Reviewable, SessionDetail, SessionOverview, UNCOMMITTED } from "./api";
-import { placeComments } from "./Comments";
+import { isOpen, Placed, placeComments } from "./Comments";
 import { copyToClipboard } from "./CopyButton";
 import { capitalize, fileName, plural, rangeLabel } from "./diffLines";
 import { Fraction } from "./Fraction";
 import { FilePath } from "./HunkView";
 import { Icon } from "./Icons";
-import { AcceptedMark } from "./Commits";
+import { AcceptedMark, SizeCounts } from "./Commits";
 import { NextStep } from "./NextStep";
 import { usePaletteItems } from "./palette";
 import { Prose } from "./Prose";
@@ -18,138 +18,112 @@ function fileCount(changes: Reviewable[]): number {
   return new Set(changes.map((change) => change.file)).size;
 }
 
-function Size({ added, removed }: { added: number; removed: number }) {
-  return (
-    <span className="size num">
-      <span className="add-text">+{added}</span> <span className="remove-text">−{removed}</span>
-    </span>
-  );
-}
+type Status = { text: string; tone: "warn" | "plain" };
 
-type Status = { text: string; tone: "done" | "warn" | "plain" };
-
-function statusOf(commit: OverviewCommit, session: SessionDetail): Status[] {
+function statusOf(commit: OverviewCommit, comments: Placed[]): Status[] {
   const statuses: Status[] = [];
-  const explained = commit.hunks.filter((hunk) => hunk.why).length;
-  if (commit.hunks.length > 0) {
-    if (explained === commit.hunks.length) statuses.push({ text: "every hunk explained", tone: "done" });
-    else if (explained === 0) statuses.push({ text: "no hunk explained", tone: "warn" });
-    else statuses.push({ text: `${plural(commit.hunks.length - explained, "hunk")} without a why`, tone: "warn" });
+  const unexplained = commit.hunks.filter((hunk) => !hunk.why).length;
+  if (unexplained > 0) {
+    statuses.push({ text: unexplained === commit.hunks.length ? "The agent explained none of these hunks." : `${plural(unexplained, "hunk")} without a why`, tone: "warn" });
   }
   const changes = changesOf(commit);
-  if (changes.length > 0) {
-    const accepted = changes.filter((change) => change.accepted).length;
-    statuses.push(accepted === changes.length ? { text: "everything accepted", tone: "done" } : { text: `${accepted} of ${changes.length} accepted`, tone: "plain" });
-  }
-  const placed = placeComments(session, commit.id);
-  const comments = commit.hunks.flatMap((hunk) => placed.get(hunk.id) ?? []);
+  const accepted = changes.filter((change) => change.accepted).length;
+  if (accepted < changes.length) statuses.push({ text: `${accepted} of ${changes.length} accepted`, tone: "plain" });
   const drafted = comments.filter(({ round }) => round === null).length;
   if (drafted > 0) statuses.push({ text: `${plural(drafted, "draft comment")}, not sent`, tone: "plain" });
+  const unanswered = comments.filter((item) => item.round !== null && isOpen(item)).length;
+  if (unanswered > 0) statuses.push({ text: plural(unanswered, "open comment"), tone: "plain" });
+  if (commit.large) statuses.push({ text: "large commit", tone: "warn" });
   return statuses;
 }
 
 function ProcessMap({ hunks, projectId, sessionId, commitId }: { hunks: OverviewHunk[]; projectId: string; sessionId: string; commitId: string }) {
+  const explained = hunks.some((hunk) => hunk.why);
   return (
-    <table className="process">
-      <thead>
-        <tr>
-          <th scope="col" className="num">
-            #
-          </th>
-          <th scope="col">Where</th>
-          <th scope="col" className="num">
-            Change
-          </th>
-          <th scope="col">What and why</th>
-        </tr>
-      </thead>
-      <tbody>
-        {hunks.map((hunk, index) => {
-          return (
-            <tr key={hunk.id}>
-              <td className="num muted">
-                {hunk.accepted ? (
-                  <>
-                    <span className="sr-only">{index + 1}, </span>
-                    <AcceptedMark />
-                  </>
-                ) : (
-                  index + 1
-                )}
-              </td>
-              <td className="process-where">
-                <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId }} search={{ commit: commitId, hunk: index + 1 }} className="process-link" title={`Open ${hunk.file}, ${rangeLabel(hunk)}`}>
-                  <code>{fileName(hunk.file)}</code>{" "}
-                  <span className="muted">{capitalize(rangeLabel(hunk))}</span>
-                </Link>
-              </td>
-              <td className="num">
-                <Size added={hunk.added} removed={hunk.removed} />
-              </td>
-              <td className={hunk.why ? "process-why" : "process-why missing"}>{hunk.why || "No reason given"}</td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
+    <ol className="process" aria-label="Hunks">
+      {hunks.map((hunk, index) => (
+        <li key={hunk.id}>
+          <span className="process-number muted">{hunk.accepted ? <AcceptedMark /> : index + 1}</span>
+          <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId }} search={{ commit: commitId, hunk: index + 1 }} className="process-link" title={`Open ${hunk.file}, ${rangeLabel(hunk)}`}>
+            <code>{fileName(hunk.file)}</code> <span className="muted">{capitalize(rangeLabel(hunk))}</span>
+          </Link>
+          <SizeCounts added={hunk.added} removed={hunk.removed} />
+          {hunk.why ? <span className="process-why">{hunk.why}</span> : explained && <span className="status-warn">No reason given</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
 function SubtaskCard({ commit, number, total, session, projectId }: { commit: OverviewCommit; number: number; total: number; session: SessionDetail; projectId: string }) {
-  const statuses = statusOf(commit, session);
   const accept = useAcceptChanges(projectId, session.id);
   const card = useRef<HTMLLIElement>(null);
+  const [opened, setOpened] = useState(false);
   const changes = changesOf(commit);
+  const placed = placeComments(session, commit.id);
+  const comments = changes.flatMap((change) => placed.get(change.id) ?? []);
+  const complete = changes.length > 0 && changes.every((change) => change.accepted);
+  const foldable = complete && !comments.some(isOpen);
+  const folded = foldable && !opened;
+  const statuses = statusOf(commit, comments);
   const { free, held } = toAccept(commit, session);
 
+  function acceptRest() {
+    setOpened(false);
+    accept({ [commit.id]: free }, `Accepted ${plural(free.length, "change")} of subtask ${number}${heldNote(held)}`, () => card.current?.querySelector("h3 a") ?? null);
+  }
+
   return (
-    <li className="subtask-card" ref={card}>
+    <li className={folded ? "subtask-card folded" : "subtask-card"} ref={card}>
       <div className="subtask-card-head">
         <Fraction value={number} total={total} spoken={`Subtask ${number} of ${total}:`} />
+        {complete && <AcceptedMark />}
         <h3>
           <Link to="/p/$projectId/s/$sessionId" params={{ projectId, sessionId: session.id }} search={{ commit: commit.id }} title={commit.id.slice(0, 7)}>
             {commit.subject}
           </Link>
         </h3>
-        <span className="subtask-figures num">
-          <Size added={commit.added} removed={commit.removed} />
-          <span className="muted">
-            {plural(changes.length, "change")} · {plural(fileCount(changes), "file")}
-          </span>
-        </span>
-      </div>
-      {commit.body ? <Prose text={commit.body} className="subtask-card-goal" /> : <p className="subtask-card-goal muted">No description.</p>}
-      {statuses.length > 0 && (
-        <p className="subtask-status">
-          {statuses.map((status) => (
-            <span key={status.text} className={`status-${status.tone}`}>
-              {status.tone === "done" && <Icon name="check" size={13} />}
-              {status.text}
-            </span>
-          ))}
-          {commit.large && <span className="status-warn">large commit</span>}
-          {free.length > 0 && (
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => accept({ [commit.id]: free }, `Accepted ${plural(free.length, "change")} of subtask ${number}${heldNote(held)}`, () => card.current?.querySelector("h3 a") ?? null)}
-            >
-              Accept all {plural(free.length, "change")}
+        <span className="subtask-figures">
+          {folded && <span className="muted">{plural(changes.length, "change")}</span>}
+          <SizeCounts added={commit.added} removed={commit.removed} />
+          {foldable && (
+            <button type="button" className="icon-button fold-toggle" aria-expanded={!folded} onClick={() => setOpened(folded)} title={folded ? "Show the changes" : "Fold"}>
+              <Icon name="down" size={16} />
+              <span className="sr-only">Changes of subtask {number}</span>
             </button>
           )}
-        </p>
-      )}
-      {commit.hunks.length > 0 && <ProcessMap hunks={commit.hunks} projectId={projectId} sessionId={session.id} commitId={commit.id} />}
-      {commit.file_changes.length > 0 && (
-        <ul className="subtask-files" aria-label="File changes">
-          {commit.file_changes.map((change) => (
-            <li key={change.id}>
-              <FilePath file={change.file} />
-              <span>{change.reason}</span>
-              <span className={change.accepted ? "status-done" : "muted"}>{change.accepted ? "accepted" : "not accepted"}</span>
-            </li>
-          ))}
-        </ul>
+        </span>
+      </div>
+      {!folded && (
+        <>
+          {commit.body && <Prose text={commit.body} className="subtask-card-goal" />}
+          {statuses.length > 0 && (
+            <p className="subtask-status">
+              {statuses.map((status) => (
+                <span key={status.text} className={`status-${status.tone}`}>
+                  {status.text}
+                </span>
+              ))}
+              {free.length > 0 && (
+                <button type="button" className="text-button" onClick={acceptRest}>
+                  Accept all {plural(free.length, "change")}
+                </button>
+              )}
+            </p>
+          )}
+          {commit.hunks.length > 0 && <ProcessMap hunks={commit.hunks} projectId={projectId} sessionId={session.id} commitId={commit.id} />}
+          {commit.file_changes.length > 0 && (
+            <ul className="subtask-files" aria-label="File changes">
+              {commit.file_changes.map((change) => (
+                <li key={change.id}>
+                  <FilePath file={change.file} />
+                  <span>{change.reason}</span>
+                  <span className={change.accepted ? "status-done" : "muted"}>{change.accepted ? "accepted" : "not accepted"}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </li>
   );
@@ -202,7 +176,7 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
             Uncommitted changes
           </Link>{" "}
           <span className="muted num">
-            {plural(session.uncommitted.files, "file")} · <Size added={session.uncommitted.added} removed={session.uncommitted.removed} />, not committed yet
+            {plural(session.uncommitted.files, "file")}, not committed yet <SizeCounts added={session.uncommitted.added} removed={session.uncommitted.removed} />
           </span>
         </p>
       )}

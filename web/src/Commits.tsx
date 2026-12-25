@@ -2,6 +2,7 @@ import { Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { Fragment, RefObject } from "react";
 import { SessionDetail, UNCOMMITTED } from "./api";
 import { announce } from "./Announcer";
+import { plural } from "./diffLines";
 import { Icon } from "./Icons";
 import { useShortcuts } from "./keys";
 import { useBindings } from "./keymap";
@@ -10,9 +11,20 @@ import { commitIn } from "./steps";
 import { commitsSince } from "./subtasks";
 
 export function SizeCounts({ added, removed }: { added: number; removed: number }) {
+  if (added === 0 && removed === 0) return null;
   return (
     <span className="size">
-      <span className="add-text">+{added}</span> <span className="remove-text">−{removed}</span>
+      {added > 0 && <span className="add-text">+{added}</span>} {removed > 0 && <span className="remove-text">−{removed}</span>}
+    </span>
+  );
+}
+
+export function CommentCount({ count }: { count: number }) {
+  return (
+    <span className="comment-count" title={plural(count, "comment")}>
+      <Icon name="message" size={13} />
+      <span aria-hidden="true">{count}</span>
+      <span className="sr-only">{plural(count, "comment")}</span>
     </span>
   );
 }
@@ -83,7 +95,7 @@ export function useCommitMoves(projectId: string, session: SessionDetail, nav: R
             id: "commit-uncommitted",
             group: "Commits" as const,
             label: "Uncommitted changes",
-            detail: uncommitted.files === 0 ? "nothing yet" : `${uncommitted.files} ${uncommitted.files === 1 ? "file" : "files"}`,
+            detail: uncommitted.files === 0 ? "nothing yet" : plural(uncommitted.files, "file"),
             keys: binding("go-uncommitted"),
             icon: "commit" as const,
             run: () => selectCommit(UNCOMMITTED),
@@ -129,12 +141,16 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
                 aria-current={selected === commit.id ? "true" : undefined}
               >
                 <span className="commit-subject">{commit.subject}</span>
-                <span className="commit-meta">
-                  <SizeCounts added={commit.added} removed={commit.removed} />
+                <span className="commit-figures">
                   {commit.accepted && <AcceptedMark />}
-                  {commit.merge && <span className="tag">merge</span>}
-                  {commit.large && <span className="tag large-tag">large</span>}
+                  <SizeCounts added={commit.added} removed={commit.removed} />
                 </span>
+                {(commit.merge || commit.large) && (
+                  <span className="commit-meta">
+                    {commit.merge && <span className="tag">merge</span>}
+                    {commit.large && <span className="tag large-tag">large</span>}
+                  </span>
+                )}
               </Link>
             </li>
           </Fragment>
@@ -157,19 +173,15 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
                 aria-current={selected === UNCOMMITTED ? "true" : undefined}
               >
                 <span className="commit-subject">Uncommitted changes</span>
-                <span className="commit-meta">
-                  {uncommitted.files === 0 ? (
-                    <span>nothing yet</span>
-                  ) : (
-                    <>
-                      <SizeCounts added={uncommitted.added} removed={uncommitted.removed} />
-                      <span>
-                        {uncommitted.files} {uncommitted.files === 1 ? "file" : "files"}
-                      </span>
-                    </>
-                  )}
-                  {uncommitted.large && <span className="tag large-tag">large</span>}
+                <span className="commit-figures">
+                  {uncommitted.files === 0 ? "nothing yet" : plural(uncommitted.files, "file")}
+                  <SizeCounts added={uncommitted.added} removed={uncommitted.removed} />
                 </span>
+                {uncommitted.large && (
+                  <span className="commit-meta">
+                    <span className="tag large-tag">large</span>
+                  </span>
+                )}
               </Link>
             )}
           </li>

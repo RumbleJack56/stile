@@ -136,17 +136,6 @@
   line-height: 1.55;
 }
 
-.brief-folded {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow: hidden;
-}
-
-.brief-folded p {
-  margin: 0;
-}
-
 .brief-view {
   display: flex;
   align-items: flex-start;
@@ -238,7 +227,7 @@
 }
 
 .session-title .activity {
-  flex: none;
+  flex: 0 1 auto;
   margin-inline-start: auto;
   padding-inline-start: 1rem;
 }

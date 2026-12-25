@@ -39,7 +39,7 @@ A group label that only sorts things, such as a folder name above its tiles, bel
 - Two text colours: `--text` and `--muted`. Nothing else for text, except a semantic colour that means a state.
 - One accent (wood), used for the one filled button per view, focus rings, links, and the resize handle.
 - Green (`--leaf`) means **alive or done**, and only that: the agent working, a comment addressed.
-- Amber (`--warn-text`) only for a real warning: folder missing, oversized hunk, a hunk with no why.
+- Amber (`--warn-text`) only for a real warning: folder missing, a large commit, a hunk with no why.
 - Red only for removed lines and errors.
 - Status uses a small dot only for live agent state. Everything else is muted text. Do not write "Status:" before a dot.
 
@@ -115,10 +115,10 @@ From the read-only architecture audit:
 ### 3.3 Round 2 (owner review of the session page)
 
 Done:
-- **Session overview** (`/s/<session>` without a commit): one Start review button (Enter), five tabular figures (subtasks, hunks in files, diff, explained, accepted), Copy as Markdown, then one card per subtask (oldest first, X/Y) with its description, status (explained, draft comments, review rounds) and a process map table of its hunks in the agent's order with their reasons.
+- **Session overview** (`/s/<session>` without a commit): one Start review button (Enter), five tabular figures (subtasks, hunks in files, diff, explained, accepted), Copy as Markdown, then one card per subtask (oldest first, X/Y) with its description, what still needs attention (hunks without a why, draft comments) and a table of its hunks in the agent's order with their reasons; an accepted subtask with no open comment folds to one line.
 - **Review step** follows the "spotlight" pattern: the subtask title with X/Y and its description, then the current hunk in full with the accent, two neighbours either side muted to their why and header, the rest behind Show all. Hunks and Steps are one switch (`s`). The summary line ("2 hunks in 2 files · …") is gone; those figures live on the overview.
-- **Hunk card:** the why sits above the card. The header is one row: X/Y, path, lines, then size, Accept and Comment on the right. The hunk id is in the size tooltip.
-- **Agent status** sits at the right of the title row.
+- **Hunk card:** the why sits above the card. The header is one row: X/Y, path, lines, then size, Accept and Comment on the right, with the Hunks/Steps switch before them on the current hunk. The hunk id is in the size tooltip.
+- **Agent status** sits at the right of the title row. On the review page the title, the status and Submit are in the top bar.
 - **Keys:** Ctrl+K search, Ctrl+/ shortcuts, Ctrl+. settings (fixed chords); `/` and `?` are gone.
 - **Home:** the logo with a random welcome line (one tells the time). **Rail:** Projects (5 most recent, More) above Sessions.
 
