@@ -23,15 +23,20 @@ type Sibling struct {
 }
 
 type sessionWork struct {
-	tip         string
+	branchPart
 	files       []string
 	uncommitted []string
 }
 
-type tipPair struct {
+type branchPart struct {
+	fork string
+	tip  string
+}
+
+type branchPair struct {
 	repo  string
-	one   string
-	other string
+	one   branchPart
+	other branchPart
 }
 
 func workOf(project Project, session Session) (sessionWork, error) {
@@ -39,11 +44,11 @@ func workOf(project Project, session Session) (sessionWork, error) {
 	if err != nil {
 		return sessionWork{}, err
 	}
-	base, err := gitdeps.MergeBase(project.Path, session.BaseCommit, tip)
+	fork, err := gitdeps.MergeBase(project.Path, session.BaseCommit, tip)
 	if err != nil {
 		return sessionWork{}, err
 	}
-	committed, err := gitdeps.ChangedFiles(project.Path, base, tip)
+	committed, err := gitdeps.ChangedFiles(project.Path, fork, tip)
 	if err != nil {
 		return sessionWork{}, err
 	}
@@ -54,7 +59,7 @@ func workOf(project Project, session Session) (sessionWork, error) {
 	slices.Sort(uncommitted)
 	files := slices.Concat(committed, uncommitted)
 	slices.Sort(files)
-	return sessionWork{tip: tip, files: slices.Compact(files), uncommitted: uncommitted}, nil
+	return sessionWork{branchPart: branchPart{fork, tip}, files: slices.Compact(files), uncommitted: uncommitted}, nil
 }
 
 func within(files []string, sortedSets ...[]string) []string {
@@ -70,39 +75,46 @@ func within(files []string, sortedSets ...[]string) []string {
 	return kept
 }
 
-func (p tipPair) conflictingNames() ([]string, error) {
-	base, err := gitdeps.MergeBase(p.repo, p.one, p.other)
-	if err != nil {
-		return nil, err
-	}
+func (p branchPair) conflictingNames() ([]string, error) {
 	merger, err := gitdeps.NewScratchMerger(p.repo)
 	if err != nil {
 		return nil, err
 	}
 	defer merger.Close()
 
-	merged, err := merger.Merge(base, p.one, p.other)
-	if err != nil || len(merged.Files) == 0 {
+	merged, err := merger.Merge(p.one.fork, p.one.tip, p.other.tip)
+	if err != nil {
 		return nil, err
 	}
+	conflicting := merged.Files
+	if len(conflicting) > 0 && p.one.fork != p.other.fork {
+		merged, err := merger.Merge(p.other.fork, p.one.tip, p.other.tip)
+		if err != nil {
+			return nil, err
+		}
+		conflicting = within(conflicting, merged.Files)
+	}
+	if len(conflicting) == 0 {
+		return nil, nil
+	}
 	var changes []gitdeps.CommitChanges
-	for _, tip := range []string{p.one, p.other} {
-		commits, err := gitdeps.ListChanges(p.repo, base, tip)
+	for _, part := range []branchPart{p.one, p.other} {
+		commits, err := gitdeps.ListChanges(p.repo, part.fork, part.tip)
 		if err != nil {
 			return nil, err
 		}
 		changes = append(changes, commits...)
 	}
 	var names []string
-	for _, file := range merged.Files {
+	for _, file := range conflicting {
 		names = append(names, gitdeps.NamesOf(file, changes)...)
 	}
 	slices.Sort(names)
 	return names, nil
 }
 
-func (s *projectStore) sibling(project Project, own sessionWork, other Session, branches map[string]bool) (*Sibling, error) {
-	if err := s.inspect(project, other, branches).Refusal(); err != nil {
+func (s *projectStore) sibling(project Project, own sessionWork, other Session, refs map[string]bool) (*Sibling, error) {
+	if err := s.inspect(project, other, refs).Refusal(); err != nil {
 		return nil, err
 	}
 	applied, err := s.settleApplied(project, other.ID)
@@ -124,7 +136,10 @@ func (s *projectStore) sibling(project Project, own sessionWork, other Session, 
 		return nil, nil
 	}
 
-	pair := tipPair{repo: project.Path, one: min(own.tip, theirs.tip), other: max(own.tip, theirs.tip)}
+	pair := branchPair{project.Path, own.branchPart, theirs.branchPart}
+	if pair.one.tip > pair.other.tip {
+		pair.one, pair.other = pair.other, pair.one
+	}
 	once, _ := s.overlaps.LoadOrStore(pair, sync.OnceValues(pair.conflictingNames))
 	conflicting, err := once.(func() ([]string, error))()
 	if err != nil {
@@ -149,7 +164,7 @@ func (s *projectStore) siblings(project Project, session Session) []Sibling {
 		log.Printf("finding the siblings of session %q: %v", session.ID, err)
 		return siblings
 	}
-	branches, _ := gitdeps.Branches(project.Path)
+	refs, _ := gitdeps.SessionRefs(project.Path)
 
 	found := make([]*Sibling, len(sessions))
 	slots := make(chan struct{}, siblingsAtOnce)
@@ -162,7 +177,7 @@ func (s *projectStore) siblings(project Project, session Session) []Sibling {
 		gathering.Go(func() {
 			defer func() { <-slots }()
 			var err error
-			if found[index], err = s.sibling(project, own, other, branches); err != nil {
+			if found[index], err = s.sibling(project, own, other, refs); err != nil {
 				log.Printf("leaving session %q out of the siblings of %q: %v", other.ID, session.ID, err)
 			}
 		})
