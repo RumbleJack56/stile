@@ -21,6 +21,7 @@ It has to work with Claude Code. Other agents get the skill where they look for 
 - Commits and uncommitted changes as hunks, with the agent's why, rejected alternative and order. Step mode.
 - Comments, Submit for revision, agent replies, pinned review rounds.
 - Accepting hunks, and Apply by cherry-pick.
+- Archive after Apply: the worktree and branch go, the review stays.
 - Live updates, the agent's working state, the brief, the session overview.
 - Keyboard layer with rebinding, palette, themes, settings.
 - The CLI, the manual in the binary and the `stile-protocol` skill.

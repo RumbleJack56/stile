@@ -88,7 +88,7 @@ The agent reads the same words in `stile help terms`.
 | Working, idle, quiet, stopped | The state of the agent. Quiet means working but silent for 15 minutes. Stopped means its process ended before it said it was done. |
 | Handover | **v1 (D3).** What a new agent needs to continue a session whose agent has died. |
 | Needs sync, bring up to date | **v1 (H2 to H4).** A session that would conflict with the moved `main`, and the rebase that fixes it, done by Stile at the human's click. |
-| Archive | **v1 (G2).** Removing a session's worktree and branch after Apply. The review history and pins stay. |
+| Archive | **v1 (G2).** Removing a session's worktree and branch after Apply, at the human's click. The review history and pins stay. |
 | Check | **After v1.** A command from `stile.toml` that Stile runs in the worktree after each commit. |
 | Event, tag, category | **After v1.** One record of the append-only log, and the human's labels on it. Tags: `mistake`, `preference`, `nit`. |
 | Rule, evidence gate | **After v1.** An instruction file of the harness that Stile audits, and the check that a rule change cites enough tagged mistakes. |
@@ -134,7 +134,7 @@ One daemon per machine serves all projects and sessions.
 
 - R2.1 A session is created by typing a title on the page. It gets the id `<title-slug>-<6 hex>`, a shadow branch from HEAD of the main checkout, and a worktree under `~/.local/share/stile/projects/<project>/worktrees/<session>/`. `stile base set <ref>` moves the base, and refuses once the branch has commits of its own, when the worktree has uncommitted changes, or when it is not on the shadow branch.
 - R2.2 Nothing locks a worktree. A second agent in a session is warned, told to ask the human, and then allowed.
-- R2.3 **v1 (G2).** After Apply, Stile offers to archive the session. Never automatic.
+- R2.3 **v1 (G2).** After Apply, Stile offers to archive the session: its worktree folder and branch go, the review stays readable. Never automatic. It refuses while anything in the folder or on the branch is not on the real branch, or an agent, draft or review is still open, and it names the git-ignored files that go too.
 - R2.4 Several sessions can be open in several tabs. **v1 (C2):** a hidden tab closes its live stream, because browsers limit open connections.
 - R2.5 **v1 (G1).** A session with a missing worktree, a missing branch or an unreadable file stays visible and says what is wrong.
 - R2.6 **v1 (H1 to H4).** Sessions show which others touch the same files. When `main` moves, each says whether it still applies cleanly. The human brings one up to date with a click, only when its agent is done working.
