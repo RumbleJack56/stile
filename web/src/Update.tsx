@@ -8,7 +8,7 @@ import { plural } from "./diffLines";
 import { Icon } from "./Icons";
 import { focusOverview } from "./Page";
 
-const request = "Your branch was updated. Run `stile status` and do what it says.";
+const request = "Your branch was updated. Run stile status and do what it says.";
 
 export function Update({ session, overview, projectId }: { session: SessionDetail; overview: SessionOverview; projectId: string }) {
   const router = useRouter();
