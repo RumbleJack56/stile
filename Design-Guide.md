@@ -51,7 +51,7 @@ A group label that only sorts things belongs on level 4, not level 1.
 
 ### 1.6 Components
 
-- **Home** is one screen without scrolling. The latest session leads with its note or brief and the one filled button; two more sessions are rows under it. Everything else is behind Start new session and Open project.
+- **Home** is one screen without scrolling. The latest session leads with its note or brief and the one filled button; two more sessions are rows under it. Everything else is behind Open project: a modal over a darkened page that lists every project, each with a quiet New session.
 - **Tile** (`.tile`) is the only session card, on the Sessions page. It holds a title (600, two lines at most), an optional muted brief (13 px, two lines at most) and a muted footer (time, plus the working mark). It has no chevrons, branch chips or ids. Hover changes the border only.
 - **Popover** (`Popover.tsx`) uses the native `popover` attribute and is anchored with `position-area` behind `@supports` (Chrome and Safari; Firefox centres it). Use it for secondary detail that is optional and may hold a Copy button. Do not put essential information in it (Primer and NN/g guidance).
 - **Tags and chips** only flag a state: folder not found, no why, large. An id in running text is plain `code`, not a chip, except the commit sha next to its subject.

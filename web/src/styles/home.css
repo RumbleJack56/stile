@@ -227,60 +227,6 @@
   font-size: var(--text-sm);
 }
 
-.pop.project-picker {
-  max-block-size: min(22rem, 60dvh);
-  padding: 0.375rem;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-@supports (position-area: block-end) {
-  .pop.project-picker:has(li:nth-child(4)) {
-    min-block-size: 12rem;
-    max-block-size: min(22rem, 100% - 0.75rem);
-  }
-
-  @media (max-width: 40rem) {
-    .pop.project-picker {
-      position-area: block-end span-all;
-      margin-inline: 1rem;
-    }
-  }
-}
-
-.project-picker ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.project-picker a {
-  display: grid;
-  padding: 0.5rem 0.625rem;
-  color: var(--text);
-  text-decoration: none;
-  border-radius: var(--r-sm);
-  outline-offset: -2px;
-}
-
-.project-picker a:hover {
-  background: var(--hover);
-}
-
-.picker-name {
-  font-size: var(--text-md);
-  font-weight: var(--weight-strong);
-  overflow-wrap: anywhere;
-}
-
-.picker-path {
-  overflow: hidden;
-  color: var(--muted);
-  font-size: var(--text-xs);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 @media (max-width: 40rem) {
   .latest {
     flex-wrap: wrap;

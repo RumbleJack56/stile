@@ -10,7 +10,7 @@ A mock test the day before had shown why it is needed: code and reasons are show
 - In hunk view `j` and `k` always move to the next or previous hunk (C4).
 - A subtask with everything accepted folds to one line on the overview. It never folds with an open comment or an unaccepted change in it.
 - The start command is offered for `claude` only until the other agents are tested, after v1.
-- The home page is one screen without scrolling (U5): a greeting, the three latest sessions with Continue on the first, Start new session, Open project, and help for a project that is not listed.
+- The home page is one screen without scrolling (U5): a greeting, the three latest sessions with Continue on the first, Open project (a modal; each project in it offers New session), and help for a project that is not listed.
 
 Still to ask, when U1 starts: "Accept all" for the whole session (proposed: keep it at the side and say what it skips).
 

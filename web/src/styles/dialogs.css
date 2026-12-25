@@ -55,6 +55,7 @@ dialog:modal {
 }
 
 dialog.shortcuts,
+dialog.project-picker,
 dialog.submit {
   inline-size: min(34rem, calc(100vw - 2rem));
   max-block-size: calc(100dvh - 2rem);
@@ -112,6 +113,54 @@ dialog.submit .composer-actions {
   padding-inline-start: 1.1rem;
   font-size: var(--text-base);
   overflow-wrap: anywhere;
+}
+
+.project-picker ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.project-picker li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-block-start: 1px solid var(--line);
+}
+
+.picker-project {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  padding: 0.75rem 0.25rem;
+  color: var(--text);
+  text-decoration: none;
+  border-radius: var(--r-sm);
+}
+
+.picker-project:hover .picker-name {
+  text-decoration: underline;
+}
+
+.picker-name {
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.picker-path {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.picker-path.status-warn {
+  color: var(--warn-text);
+}
+
+.project-picker .button {
+  flex: none;
 }
 
 dialog.palette {

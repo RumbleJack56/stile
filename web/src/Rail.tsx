@@ -81,7 +81,7 @@ function ProjectsSection({ project, projects }: { project: Project; projects: Pr
         })}
       </ul>
       {projects.length > shown.length && (
-        <ProjectPicker projects={projects} to="/p/$projectId/sessions" label="All projects" trigger="rail-more" />
+        <ProjectPicker projects={projects} label="All projects" trigger="rail-more" />
       )}
     </RailSection>
   );

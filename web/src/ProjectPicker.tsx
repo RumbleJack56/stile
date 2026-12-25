@@ -1,21 +1,47 @@
 import { Link } from "@tanstack/react-router";
+import { useId, useRef } from "react";
 import { ProjectSummary } from "./api";
-import { IconName } from "./Icons";
-import { Popover } from "./Popover";
+import { Icon, IconName } from "./Icons";
 
-export function ProjectPicker({ projects, to, icon, label, trigger }: { projects: ProjectSummary[]; to: "/p/$projectId" | "/p/$projectId/sessions"; icon?: IconName; label: string; trigger?: string }) {
+export function ProjectPicker({ projects, icon, label, trigger }: { projects: ProjectSummary[]; icon?: IconName; label: string; trigger: string }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const close = () => dialog.current?.close();
+
+  function open() {
+    dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLElement>(".picker-project")?.focus();
+  }
+
   return (
-    <Popover icon={icon} label={label} showLabel trigger={trigger} className="project-picker">
-      <ul>
-        {projects.map((project) => (
-          <li key={project.id}>
-            <Link to={to} params={{ projectId: project.id }} onClick={(event) => event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover()}>
-              <span className="picker-name">{project.name}</span>
-              <span className={project.missing ? "picker-path status-warn" : "picker-path"}>{project.missing ? "Folder not found" : project.path}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </Popover>
+    <>
+      <button type="button" className={trigger} aria-haspopup="dialog" onClick={open}>
+        {icon && <Icon name={icon} size={15} />}
+        {label}
+      </button>
+      <dialog ref={dialog} className="project-picker" aria-labelledby={titleId} {...({ closedby: "any" } as object)}>
+        <form method="dialog" className="dialog-head">
+          <h1 id={titleId}>Open project</h1>
+          <button type="submit" className="secondary">
+            Close
+          </button>
+        </form>
+        <ul>
+          {projects.map((project) => (
+            <li key={project.id}>
+              <Link className="picker-project" to="/p/$projectId/sessions" params={{ projectId: project.id }} onClick={close}>
+                <span className="picker-name">{project.name}</span>
+                <span className={project.missing ? "picker-path status-warn" : "picker-path"}>{project.missing ? "Folder not found" : project.path}</span>
+              </Link>
+              {!project.missing && (
+                <Link className="button secondary small" to="/p/$projectId" params={{ projectId: project.id }} aria-label={`New session in ${project.name}`} onClick={close}>
+                  New session
+                </Link>
+              )}
+            </li>
+          ))}
+        </ul>
+      </dialog>
+    </>
   );
 }

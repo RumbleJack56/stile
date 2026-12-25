@@ -76,7 +76,6 @@ export function Home({ projects }: { projects: ProjectSummary[] }) {
   const [message] = useState(() => welcomes[Math.floor(Math.random() * welcomes.length)]());
   const navigate = useNavigate();
   const recents = latestSessions(projects);
-  const present = projects.filter((project) => !project.missing);
   useDocumentTitle("Stile");
   useShortcuts(recents.length > 0 ? [{ id: "next-step", run: () => navigate(sessionLink(recents[0])) }] : []);
   usePaletteItems(
@@ -97,7 +96,6 @@ export function Home({ projects }: { projects: ProjectSummary[] }) {
     );
   }
 
-  const startTrigger = recents.length > 0 ? "secondary" : "button";
   return (
     <Page>
       <div className="home">
@@ -113,8 +111,7 @@ export function Home({ projects }: { projects: ProjectSummary[] }) {
           </ul>
         )}
         <div className="home-actions">
-          {present.length > 0 && <ProjectPicker projects={present} to="/p/$projectId" icon="plus" label="Start new session" trigger={startTrigger} />}
-          <ProjectPicker projects={projects} to="/p/$projectId/sessions" icon="folder" label="Open project" />
+          <ProjectPicker projects={projects} icon="folder" label="Open project" trigger={recents.length > 0 ? "secondary" : "button"} />
           <Popover icon="help" label="Don't see your project?" className="help-pop">
             <p className="pop-title">Don't see your project?</p>
             <p className="muted">Run this in its git repo.</p>
