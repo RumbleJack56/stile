@@ -65,6 +65,7 @@ example:
 It saves nothing, exits 1 and prints one line on stderr when:
   - a hunk id is not in the commit (the message lists the ids) or is listed twice
   - a why is empty or too long, or an order is negative
+  - the call is over 32 MB
   - the commit is not a commit of this session's branch (commit with git first)
   - this directory is not a session worktree
 Tell the human what it said. It also fails with the errors listed under

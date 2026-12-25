@@ -44,7 +44,7 @@ func pinCrashState(project Project, session Session, lastSeen time.Time) (string
 	if pinned, err := gitdeps.CommitTime(project.Path, ref); err == nil && pinned.After(lastSeen) {
 		return ref, nil
 	}
-	tree, err := gitdeps.SnapshotWorktree(session.Worktree)
+	tree, _, err := gitdeps.SnapshotWorktree(session.Worktree)
 	if err != nil {
 		return "", err
 	}

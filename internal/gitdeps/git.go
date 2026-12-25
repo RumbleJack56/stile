@@ -19,6 +19,8 @@ import (
 const (
 	projectIDConfigKey = "stile.projectId"
 	projectIDBytes     = 8
+	maxUntrackedFiles  = 2000
+	maxUntrackedBytes  = 64 << 20
 )
 
 var versionPattern = regexp.MustCompile(`(\d+)\.(\d+)`)
@@ -430,17 +432,43 @@ func DiffPatch(repoRoot, from, to string, contextLines int, headingPattern strin
 		"--src-prefix=a/", "--dst-prefix=b/", "--inter-hunk-context=0", "--unified="+strconv.Itoa(contextLines), from, to, "--")
 }
 
-func SnapshotWorktree(worktree string) (string, error) {
+func untrackedWithinCaps(git gitCommand, worktree string) (kept, leftOut []string, err error) {
+	listing, err := git.run(worktree, "ls-files", "--others", "--exclude-standard", "-z")
+	if err != nil {
+		return nil, nil, fmt.Errorf("listing the new files of %s: %w", worktree, err)
+	}
+	size := int64(0)
+	for _, path := range splitNUL(listing) {
+		path = strings.TrimSuffix(path, "/")
+		length := int64(0)
+		if info, err := os.Lstat(filepath.Join(worktree, path)); err == nil && !info.IsDir() {
+			length = info.Size()
+		}
+		if len(kept) == maxUntrackedFiles || size+length > maxUntrackedBytes {
+			leftOut = append(leftOut, path)
+			continue
+		}
+		kept, size = append(kept, path), size+length
+	}
+	return kept, leftOut, nil
+}
+
+func LeftOutFiles(worktree string) ([]string, error) {
+	_, leftOut, err := untrackedWithinCaps(readOnly, worktree)
+	return leftOut, err
+}
+
+func SnapshotWorktree(worktree string) (tree string, leftOut []string, err error) {
 	if _, err := os.Stat(worktree); err != nil {
-		return "", fmt.Errorf("the worktree folder %s cannot be read (was it deleted or moved?)", worktree)
+		return "", nil, fmt.Errorf("the worktree folder %s cannot be read (was it deleted or moved?)", worktree)
 	}
 	indexPath, err := quick.run(worktree, "rev-parse", "--path-format=absolute", "--git-path", "index")
 	if err != nil {
-		return "", fmt.Errorf("finding the index of %s: %w", worktree, err)
+		return "", nil, fmt.Errorf("finding the index of %s: %w", worktree, err)
 	}
 	scratchDir, err := os.MkdirTemp("", "stile-snapshot-*")
 	if err != nil {
-		return "", err
+		return "", nil, err
 	}
 	defer os.RemoveAll(scratchDir)
 
@@ -448,16 +476,25 @@ func SnapshotWorktree(worktree string) (string, error) {
 	onScratchIndex := gitCommand{limit: quickLimit, env: []string{"GIT_INDEX_FILE=" + scratchIndex}}
 	if realIndex, err := os.ReadFile(strings.TrimSpace(indexPath)); err == nil {
 		if err := os.WriteFile(scratchIndex, realIndex, 0o600); err != nil {
-			return "", err
+			return "", nil, err
 		}
 	} else if _, err := onScratchIndex.run(worktree, "read-tree", "HEAD"); err != nil {
-		return "", err
+		return "", nil, err
 	}
-	if _, err := onScratchIndex.run(worktree, "add", "-A", "--", "."); err != nil {
-		return "", err
+	if _, err := onScratchIndex.run(worktree, "add", "-u"); err != nil {
+		return "", nil, err
 	}
-	tree, err := onScratchIndex.run(worktree, "write-tree")
-	return strings.TrimSpace(tree), err
+	kept, leftOut, err := untrackedWithinCaps(onScratchIndex, worktree)
+	if err != nil {
+		return "", nil, err
+	}
+	addingKept := onScratchIndex
+	addingKept.input = strings.Join(kept, "\x00")
+	if _, err := addingKept.run(worktree, "update-index", "--add", "--remove", "-z", "--stdin"); err != nil {
+		return "", nil, fmt.Errorf("reading the new files (a new git repository inside the worktree needs a commit or a .gitignore entry): %w", err)
+	}
+	tree, err = onScratchIndex.run(worktree, "write-tree")
+	return strings.TrimSpace(tree), leftOut, err
 }
 
 func WorktreeFingerprint(worktree string) (string, error) {

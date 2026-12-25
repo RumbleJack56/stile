@@ -70,6 +70,7 @@
 .subtask-goal {
   max-inline-size: 70ch;
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: var(--text-base);
   line-height: 1.55;
 }

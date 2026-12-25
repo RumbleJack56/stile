@@ -29,6 +29,7 @@ type Handover struct {
 	IndexLock   string           `json:"index_lock,omitempty"`
 	Operation   string           `json:"operation,omitempty"`
 	DoFirst     []string         `json:"do_first,omitempty"`
+	LeftOut
 }
 
 func (s *projectStore) handover(project Project, session Session) (Handover, error) {
@@ -79,6 +80,13 @@ func (s *projectStore) handover(project Project, session Session) (Handover, err
 	}
 	if report.Activity.State == StateStopped {
 		report.Snapshot = s.pinUncommitted(project, session, report.Activity.LastSeen)
+	}
+	if report.Snapshot != "" {
+		leftOut, err := gitdeps.LeftOutFiles(session.Worktree)
+		if err != nil {
+			return Handover{}, err
+		}
+		report.LeftOut = firstLeftOut(leftOut)
 	}
 	if _, report.Calls, err = s.readCalls(project.ID, session.ID); err != nil {
 		return Handover{}, err

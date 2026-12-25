@@ -356,7 +356,7 @@ func (s *projectStore) submitReview(project Project, session Session) (Review, e
 	if err != nil {
 		return Review{}, err
 	}
-	snapshot, err := gitdeps.SnapshotWorktree(session.Worktree)
+	snapshot, _, err := gitdeps.SnapshotWorktree(session.Worktree)
 	if err != nil {
 		return Review{}, &requestError{http.StatusConflict, "cannot save the code you reviewed: " + err.Error()}
 	}

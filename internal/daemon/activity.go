@@ -18,6 +18,7 @@ const (
 	callsFileName     = "calls.json"
 	keptCalls         = 5
 	maxActivityNote   = 500
+	maxChatID         = 200
 	quietAfter        = 15 * time.Minute
 	StateIdle         = "idle"
 	StateStopped      = "stopped"
@@ -135,6 +136,9 @@ func (s *projectStore) setActivity(project Project, session Session, state, note
 	note = strings.TrimSpace(note)
 	if utf8.RuneCountInString(note) > maxActivityNote {
 		return Activity{}, &requestError{http.StatusBadRequest, fmt.Sprintf("invalid note: at most %d characters", maxActivityNote)}
+	}
+	if utf8.RuneCountInString(agent.Chat) > maxChatID {
+		return Activity{}, &requestError{http.StatusBadRequest, fmt.Sprintf("invalid agent: the chat id is at most %d characters", maxChatID)}
 	}
 	if state == StateIdle {
 		note = ""

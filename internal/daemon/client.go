@@ -26,7 +26,6 @@ const (
 	requestTimeout  = time.Second
 	replaceAttempts = 10
 	replyTimeout    = gitdeps.SlowLimit + 30*time.Second
-	maxReplyBody    = 4 << 20
 )
 
 var (
@@ -155,6 +154,9 @@ func (i Info) call(method, path string, request, response any, agent bool) error
 		if err != nil {
 			return err
 		}
+		if len(data) > maxJSONBody {
+			return errTooLarge
+		}
 		body = bytes.NewReader(data)
 	}
 	httpRequest, err := http.NewRequest(method, "http://"+i.Addr()+path, body)
@@ -174,7 +176,7 @@ func (i Info) call(method, path string, request, response any, agent bool) error
 	}
 	defer resp.Body.Close()
 
-	reply, err := io.ReadAll(io.LimitReader(resp.Body, maxReplyBody))
+	reply, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return err
 	}

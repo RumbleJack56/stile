@@ -222,7 +222,7 @@ func (p *parser) parseFile(file string, generated map[string]bool, result *Resul
 	file = header.file
 	hasHunks := false
 	added, removed := 0, 0
-	var earlier []Line
+	above := linesAbove{kept: map[string]bool{}}
 	for p.pos < len(p.lines) && strings.HasPrefix(p.lines[p.pos], "@@ ") {
 		heading, group, err := p.parseGitHunk()
 		if err != nil {
@@ -240,10 +240,10 @@ func (p *parser) parseFile(file string, generated map[string]bool, result *Resul
 			}
 			continue
 		}
-		if !stillAbove(heading, earlier) {
+		if !above.stillHas(heading) {
 			heading = ""
 		}
-		earlier = append(earlier, group...)
+		above.add(group)
 		result.Hunks = append(result.Hunks, split(file, heading, group)...)
 	}
 

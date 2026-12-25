@@ -49,7 +49,7 @@ export function NewSession({ project }: { project: Project }) {
             Session title
           </label>
           <div className="pill-field">
-            <input id={fieldId} type="text" value={title} onChange={(event) => setTitle(event.target.value)} autoFocus autoComplete="off" disabled={creating} />
+            <input id={fieldId} type="text" value={title} onChange={(event) => setTitle(event.target.value)} autoFocus autoComplete="off" maxLength={200} disabled={creating} />
             {title === "" && (
               <span className="pill-example" aria-hidden="true" key={exampleIndex}>
                 {example}

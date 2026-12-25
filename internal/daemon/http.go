@@ -3,6 +3,7 @@ package daemon
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"mime"
 	"net/http"
@@ -11,7 +12,7 @@ import (
 	"stile/internal/gitdeps"
 )
 
-const maxJSONBody = 64 << 10
+const maxJSONBody = 32 << 20
 
 type requestError struct {
 	status  int
@@ -21,6 +22,8 @@ type requestError struct {
 func (e *requestError) Error() string {
 	return e.message
 }
+
+var errTooLarge = &requestError{http.StatusRequestEntityTooLarge, fmt.Sprintf("this is over the %d MB limit for one request: send less at a time", maxJSONBody>>20)}
 
 func refuseOtherSites(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -46,6 +49,11 @@ func readJSON(w http.ResponseWriter, req *http.Request, into any) bool {
 	}
 	body := http.MaxBytesReader(w, req.Body, maxJSONBody)
 	if err := json.NewDecoder(body).Decode(into); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeFailure(w, errTooLarge, "read the request")
+			return false
+		}
 		http.Error(w, "invalid JSON: "+err.Error(), http.StatusBadRequest)
 		return false
 	}

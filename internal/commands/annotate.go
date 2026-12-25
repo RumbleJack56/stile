@@ -1,35 +1,23 @@
 package commands
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"strings"
 
 	"stile/internal/daemon"
 )
 
-const (
-	AnnotateUsage = "annotate (--hunk <id> --why <text> | --stdin)"
-	maxStdinBytes = 64 << 10
-)
+const AnnotateUsage = "annotate (--hunk <id> --why <text> | --stdin)"
 
 func readAnnotationsFromStdin() ([]daemon.AnnotationInput, error) {
 	info, err := os.Stdin.Stat()
 	if err != nil || info.Mode()&os.ModeCharDevice != 0 {
 		return nil, errors.New("--stdin needs the JSON piped in, for example with a heredoc: stdin is a terminal or empty")
 	}
-	data, err := io.ReadAll(io.LimitReader(os.Stdin, maxStdinBytes+1))
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > maxStdinBytes {
-		return nil, fmt.Errorf("stdin is longer than %d KB: send fewer hunks per call", maxStdinBytes>>10)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder := json.NewDecoder(os.Stdin)
 	decoder.DisallowUnknownFields()
 	var annotations []daemon.AnnotationInput
 	if err := decoder.Decode(&annotations); err != nil {
