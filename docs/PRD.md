@@ -124,7 +124,7 @@ Missing numbers belong to requirements that were dropped.
 
 One daemon per machine serves all projects and sessions.
 
-- R1.1 `stile open`, run inside a repo, registers it, starts the daemon if needed and opens `/p/<project>`. Outside a repo it opens the Projects page. Bare `stile` does the same as `stile open`. `stile init` registers and starts too, opens no browser, and writes `stile.toml` and the skill.
+- R1.1 `stile open`, run inside a repo, registers it, starts the daemon if needed and opens `/p/<project>`. Outside a repo it opens the home page. Bare `stile` does the same as `stile open`. `stile init` registers and starts too, opens no browser, and writes `stile.toml` and the skill.
 - R1.2 The project id is 16 random hex characters, created on first use and stored in the repo's local git config. A moved repo keeps its id, and its path is updated on the next `stile open`.
 - R1.3 The daemon binds `127.0.0.1` only, with no authentication (10.5 item 7). It uses `$STILE_PORT`, else 4747, else a free port, and writes its pid and port to `~/.local/state/stile/daemon.json`.
 - R1.4 The daemon reports its version, a hash of its executable, in the `Stile-Version` header of `GET /health`. `stile open` and `stile init` replace a daemon of another build. Agent commands start one when none is running, and never replace another build's: they fail with a message that says to run `stile open`.

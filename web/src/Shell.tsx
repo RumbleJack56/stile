@@ -165,7 +165,7 @@ export function Shell() {
   ]);
 
   usePaletteItems([
-    { id: "go-projects", group: "Go to", label: "All projects", keys: binding("go-projects"), icon: "folder", run: goProjects },
+    { id: "go-projects", group: "Go to", label: "Home", keys: binding("go-projects"), icon: "folder", run: goProjects },
     ...(project
       ? [
           { id: "go-new", group: "Go to" as const, label: "New session", keys: binding("go-new"), icon: "plus" as const, run: goNew },

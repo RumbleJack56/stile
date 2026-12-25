@@ -28,6 +28,7 @@ export type IconName =
   | "folder"
   | "terminal"
   | "info"
+  | "help"
   | "pencil"
   | "stopped"
   | "warning";
@@ -108,6 +109,12 @@ const paths: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="10" />
       <path d="M12 16v-4m0-4h.01" />
+    </>
+  ),
+  help: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3m.08 4h.01" />
     </>
   ),
   pencil: (

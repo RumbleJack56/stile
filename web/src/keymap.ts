@@ -8,7 +8,7 @@ type Group = (typeof groups)[number];
 type Action = { group: Group; label: string; keys: string; fixed?: boolean };
 
 export const actions = {
-  "go-projects": { group: "Go to", label: "All projects", keys: "g p" },
+  "go-projects": { group: "Go to", label: "Home", keys: "g p" },
   "go-new": { group: "Go to", label: "New session", keys: "g n" },
   "go-sessions": { group: "Go to", label: "All sessions", keys: "g s" },
   "go-settings": { group: "Go to", label: "Settings", keys: "Mod+.", fixed: true },
@@ -28,7 +28,7 @@ export const actions = {
   "step-leave": { group: "Steps", label: "Back to hunk mode", keys: "Escape", fixed: true },
   comment: { group: "Comments", label: "Comment on the current step, or on the current hunk", keys: "c" },
   "submit-review": { group: "Comments", label: "Submit your comments for revision", keys: "S" },
-  "next-step": { group: "Session", label: "Take the next step on the session overview", keys: "Enter", fixed: true },
+  "next-step": { group: "Session", label: "Take the next step, or continue the latest session on the home page", keys: "Enter", fixed: true },
   refresh: { group: "Session", label: "Refresh the changes", keys: "r" },
   "copy-start": { group: "Session", label: "Copy the get-started command", keys: "y" },
   "toggle-rail": { group: "Layout", label: "Show or hide the sidebar", keys: "b" },

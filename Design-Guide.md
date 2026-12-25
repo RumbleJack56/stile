@@ -25,7 +25,7 @@ Give each screen at most four visual levels, and keep one element per level wher
 | 3 | Section or step (commit subject, file name) | 20 px or 16 px / 600 |
 | 4 | Metadata and controls | 13 px / 400–600, muted |
 
-A group label that only sorts things, such as a folder name above its tiles, belongs on level 4, not level 1. The things inside the group carry the weight (Linear and the GitHub dashboard work this way).
+A group label that only sorts things belongs on level 4, not level 1.
 
 ### 1.3 Type
 
@@ -47,11 +47,12 @@ A group label that only sorts things, such as a folder name above its tiles, bel
 
 - Use a 4 px grid. The rem values in use are mostly 0.25, 0.5, 0.75, 1, 1.25, 2 and 2.25; add `--space-*` tokens when the type tokens land.
 - Separate groups with space first. Use a hairline only where space alone fails, such as panel sections and the panel's key-hint footer.
-- Keep 2 rem between the session header and the first commit, and about 2.25 rem between project groups on the home page.
+- Keep 2 rem between the session header and the first commit.
 
 ### 1.6 Components
 
-- **Tile** (`.tile`) is the only card. It holds a title (600, two lines at most), an optional muted brief (13 px, two lines at most) and a muted footer (time, plus the working mark). It has no chevrons, branch chips or ids. Hover changes the border only.
+- **Home** is one screen without scrolling. The latest session leads with its note or brief and the one filled button; two more sessions are rows under it. Everything else is behind Open project: a modal over a darkened page that lists every project, each with a quiet New session.
+- **Tile** (`.tile`) is the only session card, on the Sessions page. It holds a title (600, two lines at most), an optional muted brief (13 px, two lines at most) and a muted footer (time, plus the working mark). It has no chevrons, branch chips or ids. Hover changes the border only.
 - **Popover** (`Popover.tsx`) uses the native `popover` attribute and is anchored with `position-area` behind `@supports` (Chrome and Safari; Firefox centres it). Use it for secondary detail that is optional and may hold a Copy button. Do not put essential information in it (Primer and NN/g guidance).
 - **Tags and chips** only flag a state: folder not found, no why, large. An id in running text is plain `code`, not a chip, except the commit sha next to its subject.
 - **Buttons:** one filled button per view (Submit for revision, New session); everything else is `secondary` or an icon button with a `title` that names its key.

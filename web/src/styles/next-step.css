@@ -30,7 +30,7 @@
   vertical-align: middle;
 }
 
-.next-action kbd {
+:is(.next-action, .latest .button) kbd {
   color: var(--on-accent);
   background: transparent;
   border-color: color-mix(in srgb, var(--on-accent) 50%, transparent);
