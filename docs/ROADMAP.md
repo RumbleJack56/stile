@@ -22,6 +22,7 @@ It has to work with Claude Code. Other agents get the skill where they look for 
 - Comments, Submit for revision, agent replies, pinned review rounds.
 - Accepting hunks, and Apply by cherry-pick.
 - Archive after Apply: the worktree and branch go, the review stays.
+- Sessions that share files, with the predicted conflicts, on the overview and in `stile status`.
 - Live updates, the agent's working state, the brief, the session overview.
 - Keyboard layer with rebinding, palette, themes, settings.
 - The CLI, the manual in the binary and the `stile-protocol` skill.

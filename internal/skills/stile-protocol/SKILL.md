@@ -18,10 +18,10 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 - Edit and commit only inside `session.worktree`, on `session.branch`, with plain git.
 - Never switch, reset, rebase or delete the shadow branch. Never `git push`. Never touch the human's branch.
 - A `stile` command that exits 1: tell the human exactly what stderr said, then stop. Do not work around it.
-- Exit 2 means you called it wrongly: read `stile help <command>` and call it again correctly.
+- Exit 2 is a wrong call: read `stile help <command>` and retry.
 - Never run `stile open` or bare `stile`: they launch the human's browser.
 - Never invent a command or flag. Only the ones in `stile help` exist.
-- Never say anything is approved, applied or merged: only the human can do that.
+- Never say anything is approved, applied or merged: only the human can.
 
 ## Commands
 
@@ -42,7 +42,7 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 ## Writing and delivering code
 
 - Do what was asked and nothing more: no drive-by refactors, renames or reformatting.
-- If the request already looks done, or the fix would change behaviour other code depends on, stop and ask the human in the chat before you edit, then run `stile work done`.
+- If the request already looks done, the fix would change shared behaviour outside the ask, or `siblings` in `status` lists a file you are about to change, stop and ask the human in the chat before you edit, then run `stile work done`. Never edit around a sibling.
 - One concern per commit, and keep each change small (a hunk over 40 lines is flagged oversized).
 - Commit message: the subject says what changed, the body says in a line or two what it does and why.
 - After each commit, run `stile hunks`, then `stile annotate` for every hunk: a why (the reason, not the code), an `--alt` only when a real alternative existed, and an `--order` (easiest to understand first).
@@ -57,5 +57,3 @@ Stile is a local review gate. You work in a git worktree on a shadow branch, the
 - Asked to set Stile up: run `stile init`, show its output, and stop on any error.
 - If `init` prints a `commit:` notice, offer the git command it printed and run it only after the human says yes, exactly as printed.
 - No `stile.toml` at the repo root means Stile is not set up here: say so and offer `stile init`.
-
-If the user is not invoking Stile, ignore this skill.

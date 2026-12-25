@@ -118,7 +118,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
 - "Bring up to date" works only when the agent is done: no turn running, nothing uncommitted. Otherwise the button is off and says why. Nothing is queued.
 - Drafts and an open review also block it, because they point at commits that are about to change.
 
-- [ ] **H1 (M). Siblings.** Which other sessions touch the same files, and which would conflict, on the overview and in `stile status`. The skill has the agent ask before editing a shared file. The page says that two changes can merge cleanly and still be wrong together.
+- [x] **H1 (M). Siblings.** Which other sessions touch the same files, and which would conflict, on the overview and in `stile status`. The skill has the agent ask before editing a shared file. The page says that two changes can merge cleanly and still be wrong together.
 - [ ] **H2 (M). Sessions say when they need a sync.** When `main` moves, by an Apply or by hand, every session is checked again and says where it stands, without a refresh.
   - *Needs sync:* it would conflict. Shown as a marker with words, not colour alone, on the rail, the home and Sessions tiles, the overview and while reviewing. It names the clashing files and links to "Bring up to date".
   - *Behind, applies cleanly:* a quiet line on the overview only. It is not an issue, so it gets no marker.
