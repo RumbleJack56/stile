@@ -14,8 +14,9 @@ import (
 const sessionPollInterval = 2 * time.Second
 
 type sessionPoller struct {
-	viewers int
-	stop    context.CancelFunc
+	viewers  int
+	stop     context.CancelFunc
+	baseline chan struct{}
 }
 
 type statusRecorder struct {
@@ -38,7 +39,7 @@ func (s *projectStore) announcing(handler http.HandlerFunc) http.HandlerFunc {
 	}
 }
 
-func (s *projectStore) watchSession(projectID, sessionID string) func() {
+func (s *projectStore) watchSession(projectID, sessionID string) (baseline <-chan struct{}, release func()) {
 	key := sessionKey(projectID, sessionID)
 	s.pollersMu.Lock()
 	defer s.pollersMu.Unlock()
@@ -48,12 +49,12 @@ func (s *projectStore) watchSession(projectID, sessionID string) func() {
 	poller := s.pollers[key]
 	if poller == nil {
 		ctx, stop := context.WithCancel(context.Background())
-		poller = &sessionPoller{stop: stop}
+		poller = &sessionPoller{stop: stop, baseline: make(chan struct{})}
 		s.pollers[key] = poller
-		go s.pollSession(ctx, projectID, sessionID)
+		go s.pollSession(ctx, projectID, sessionID, poller.baseline)
 	}
 	poller.viewers++
-	return func() {
+	return poller.baseline, func() {
 		s.pollersMu.Lock()
 		defer s.pollersMu.Unlock()
 		poller.viewers--
@@ -64,10 +65,11 @@ func (s *projectStore) watchSession(projectID, sessionID string) func() {
 	}
 }
 
-func (s *projectStore) pollSession(ctx context.Context, projectID, sessionID string) {
+func (s *projectStore) pollSession(ctx context.Context, projectID, sessionID string, baseline chan<- struct{}) {
+	last := s.sessionFingerprint(projectID, sessionID)
+	close(baseline)
 	ticker := time.NewTicker(sessionPollInterval)
 	defer ticker.Stop()
-	last := s.sessionFingerprint(projectID, sessionID)
 	for {
 		select {
 		case <-ctx.Done():

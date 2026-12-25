@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"syscall"
@@ -87,7 +88,7 @@ func Serve() error {
 		w.Header().Set(versionHeader, version)
 		fmt.Fprint(w, healthBody)
 	})
-	projects := &projectStore{serving: ctx, dir: dir, events: newEventHub()}
+	projects := &projectStore{serving: ctx, dir: dir, events: newEventHub(), hunks: openHunkCache(filepath.Join(s.dir, "hunks"), version)}
 	mux.HandleFunc("GET /api/events", projects.handleEvents)
 	mux.HandleFunc("GET /api/projects", projects.handleListProjects)
 	mux.HandleFunc("POST /api/projects", projects.handleRegister)

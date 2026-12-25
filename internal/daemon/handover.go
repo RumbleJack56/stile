@@ -40,16 +40,12 @@ func (s *projectStore) handover(project Project, session Session) (Handover, err
 		return Handover{}, err
 	}
 	for _, branchCommit := range slices.Backward(commits) {
-		commit, err := gitdeps.ReadCommit(project.Path, branchCommit.ID)
-		if err != nil {
-			return Handover{}, err
-		}
 		hunks, err := s.hunkReport(project, session, branchCommit, generated, nil)
 		if err != nil {
 			return Handover{}, err
 		}
 		unexplained := slices.DeleteFunc(hunks.Hunks, func(hunk HunkInfo) bool { return hunk.Why != "" })
-		report.Commits = append(report.Commits, HandoverCommit{Commit: commit, Unexplained: unexplained})
+		report.Commits = append(report.Commits, HandoverCommit{Commit: branchCommit.Commit(), Unexplained: unexplained})
 	}
 
 	reviews, err := s.readReviews(project.ID, session.ID)

@@ -120,16 +120,12 @@ func orderKey(order int) int {
 	return math.MaxInt
 }
 
-func (s *projectStore) commitHunks(project Project, session Session, commitID string, generated map[string]bool) ([]reviewHunk, []ledger.FileChange, error) {
-	patch, err := gitdeps.DiffPatch(project.Path, commitID+"^1", commitID, ledger.ContextLines, ledger.SectionStart.String())
+func (s *projectStore) commitHunks(project Project, session Session, commit gitdeps.BranchCommit, generated map[string]bool) ([]reviewHunk, []ledger.FileChange, error) {
+	derived, err := s.hunks.derive(project.Path, commit, generated)
 	if err != nil {
 		return nil, nil, err
 	}
-	derived, err := ledger.Derive(patch, generated)
-	if err != nil {
-		return nil, nil, fmt.Errorf("reading the diff of %s: %w", commitID, err)
-	}
-	annotations, err := s.readAnnotations(project.ID, session.ID, commitID)
+	annotations, err := s.readAnnotations(project.ID, session.ID, commit.ID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -138,13 +134,15 @@ func (s *projectStore) commitHunks(project Project, session Session, commitID st
 		return nil, nil, err
 	}
 	hunks := withAnnotations(derived.Hunks, annotations)
+	done := idSet(accepted[commit.ID])
 	for index := range hunks {
-		hunks[index].Accepted = slices.Contains(accepted[commitID], hunks[index].ID)
+		hunks[index].Accepted = done[hunks[index].ID]
 	}
-	for index := range derived.FileChanges {
-		derived.FileChanges[index].Accepted = slices.Contains(accepted[commitID], derived.FileChanges[index].ID)
+	fileChanges := slices.Clone(derived.FileChanges)
+	for index := range fileChanges {
+		fileChanges[index].Accepted = done[fileChanges[index].ID]
 	}
-	return hunks, derived.FileChanges, nil
+	return hunks, fileChanges, nil
 }
 
 func (s *projectStore) branchCommit(project Project, session Session, ref string) (gitdeps.BranchCommit, error) {
@@ -193,7 +191,7 @@ func truncateRunes(text string, limit int) string {
 }
 
 func (s *projectStore) hunkReport(project Project, session Session, commit gitdeps.BranchCommit, generated map[string]bool, updated []string) (HunkReport, error) {
-	hunks, fileChanges, err := s.commitHunks(project, session, commit.ID, generated)
+	hunks, fileChanges, err := s.commitHunks(project, session, commit, generated)
 	if err != nil {
 		return HunkReport{}, err
 	}
@@ -221,7 +219,7 @@ func (s *projectStore) annotate(project Project, session Session, request annota
 	if err != nil {
 		return HunkReport{}, err
 	}
-	hunks, _, err := s.commitHunks(project, session, commit.ID, generated)
+	hunks, _, err := s.commitHunks(project, session, commit, generated)
 	if err != nil {
 		return HunkReport{}, err
 	}

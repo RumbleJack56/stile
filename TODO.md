@@ -97,8 +97,8 @@ Details, and what must not get lost: `docs/design-page.md`.
 - [x] **F2 (M). Generated files.** `linguist-generated` in `.gitattributes`, plus a short list of known lockfiles, folds a file into one card with its size. One accept per file, no why needed. Read the attributes from the session's base commit, so an agent cannot hide its own code.
 - [x] **F3 (S). Renames.** A rename shows as a rename plus its real edits.
 - [x] **F4 (S). Limits.** A request is at most 32 MB, with a clear error past it, and replies are read whole, so `annotate`, `hunks` and Accept all work for 20,000 hunks. A snapshot of the worktree takes at most 2,000 new files and 64 MB of them; the page and `handover` name what was left out.
-- [ ] **F5 (M). Speed and disk.** Keep derived hunks per commit in memory and in a cache folder that can be deleted and rebuilt, keyed by commit id and splitter version. Viewing stops writing objects into the real repo. The live-update poller takes its baseline after the stream reports open, so on a very slow repo an edit made in between can be missed; wait for the baseline first.
-  - *Done when:* the overview of 40 commits runs a handful of git processes instead of 133, and deleting the cache changes nothing but the first load.
+- [x] **F5 (M). Speed and disk.** Derived hunks are kept per commit and per build, in memory and in a state folder that can be deleted. Viewing writes no object into the repo. A page's stream opens after the first fingerprint of its session. Every accepted subtask has a check.
+  - *Done when:* the overview of 40 commits runs a handful of git processes instead of 138, and deleting the cache changes nothing but the first load.
 
 ## G. Damaged and finished sessions
 

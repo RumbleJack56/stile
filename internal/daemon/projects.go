@@ -44,6 +44,7 @@ type projectStore struct {
 	pollersMu     sync.Mutex
 	pollers       map[string]*sessionPoller
 	predictions   sync.Map
+	hunks         *hunkCache
 }
 
 type projectSummary struct {

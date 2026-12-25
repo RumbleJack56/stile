@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -237,7 +238,12 @@ type BranchCommit struct {
 	ID      string      `json:"id"`
 	Subject string      `json:"subject"`
 	Merge   bool        `json:"merge"`
+	Body    string      `json:"-"`
 	Files   []FileLines `json:"-"`
+}
+
+func (c BranchCommit) Commit() Commit {
+	return Commit{ID: c.ID, Subject: c.Subject, Body: c.Body}
 }
 
 type FileLines struct {
@@ -248,18 +254,18 @@ type FileLines struct {
 
 func BranchCommits(repoRoot, base, ref string) ([]BranchCommit, error) {
 	output, err := quick.run(repoRoot, "log", "--first-parent", "-m", "--numstat", "-z", "-M", "--ignore-submodules=none", "--no-show-signature",
-		"--format=%x01%H%x00%P%x00%s", base+".."+ref, "--")
+		"--format=%x01%H%x00%P%x00%s%x00 %b", base+".."+ref, "--")
 	if err != nil {
 		return nil, fmt.Errorf("listing the commits of %s since %s: %w", ref, base, err)
 	}
 
 	commits := []BranchCommit{}
 	for _, record := range strings.Split("\x00"+output, "\x00\x01")[1:] {
-		fields := strings.SplitN(record, "\x00", 4)
-		if len(fields) < 3 {
+		fields := strings.SplitN(record, "\x00", 5)
+		if len(fields) < 4 {
 			return nil, fmt.Errorf("cannot read the commit record %q", record)
 		}
-		commits = append(commits, BranchCommit{ID: fields[0], Subject: fields[2], Merge: strings.Contains(fields[1], " "), Files: parseNumstat(strings.TrimPrefix(strings.Join(fields[3:], ""), "\n"))})
+		commits = append(commits, BranchCommit{ID: fields[0], Subject: fields[2], Merge: strings.Contains(fields[1], " "), Body: strings.TrimSpace(fields[3]), Files: parseNumstat(strings.TrimPrefix(strings.Join(fields[4:], ""), "\n"))})
 	}
 	return commits, nil
 }
@@ -282,14 +288,6 @@ func parseNumstat(numstat string) []FileLines {
 		files = append(files, FileLines{Path: path, Added: added, Removed: removed})
 	}
 	return files
-}
-
-func FileLinesBetween(repoRoot, from, to string) ([]FileLines, error) {
-	output, err := quick.run(repoRoot, "diff", "--numstat", "-z", "-M", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", from, to, "--")
-	if err != nil {
-		return nil, fmt.Errorf("counting the changes from %s to %s: %w", from, to, err)
-	}
-	return parseNumstat(output), nil
 }
 
 func MergeBase(repoRoot, one, other string) (string, error) {
@@ -416,19 +414,13 @@ func FastForward(repoRoot, commit string) error {
 	return err
 }
 
-func ReadCommit(repoRoot, ref string) (Commit, error) {
-	output, err := quick.run(repoRoot, "log", "-1", "--no-show-signature", "--format=%H%x00%B", ref, "--")
-	if err != nil {
-		return Commit{}, fmt.Errorf("reading commit %s: %w", ref, err)
-	}
-	id, message, _ := strings.Cut(output, "\x00")
-	subject, body, _ := strings.Cut(strings.TrimSpace(message), "\n")
-	return Commit{ID: id, Subject: subject, Body: strings.TrimSpace(body)}, nil
+func DiffPatch(repoRoot, from, to string, contextLines int, headingPattern string) (string, error) {
+	return diffPatch(quick, repoRoot, from, to, contextLines, headingPattern)
 }
 
-func DiffPatch(repoRoot, from, to string, contextLines int, headingPattern string) (string, error) {
-	plainPaths := gitCommand{limit: quickLimit, options: []string{"-c", "core.quotePath=false", "-c", "diff.default.xfuncname=" + headingPattern}}
-	return plainPaths.run(repoRoot, "diff", "--full-index", "-M", "--submodule=short", "--ignore-submodules=none", "--no-color", "--no-ext-diff", "--no-textconv",
+func diffPatch(git gitCommand, repoRoot, from, to string, contextLines int, headingPattern string) (string, error) {
+	git.options = slices.Concat(git.options, []string{"-c", "core.quotePath=false", "-c", "diff.default.xfuncname=" + headingPattern})
+	return git.run(repoRoot, "diff", "--full-index", "-M", "--submodule=short", "--ignore-submodules=none", "--no-color", "--no-ext-diff", "--no-textconv",
 		"--src-prefix=a/", "--dst-prefix=b/", "--inter-hunk-context=0", "--unified="+strconv.Itoa(contextLines), from, to, "--")
 }
 
@@ -458,43 +450,85 @@ func LeftOutFiles(worktree string) ([]string, error) {
 	return leftOut, err
 }
 
-func SnapshotWorktree(worktree string) (tree string, leftOut []string, err error) {
-	if _, err := os.Stat(worktree); err != nil {
-		return "", nil, fmt.Errorf("the worktree folder %s cannot be read (was it deleted or moved?)", worktree)
-	}
-	indexPath, err := quick.run(worktree, "rev-parse", "--path-format=absolute", "--git-path", "index")
-	if err != nil {
-		return "", nil, fmt.Errorf("finding the index of %s: %w", worktree, err)
-	}
-	scratchDir, err := os.MkdirTemp("", "stile-snapshot-*")
-	if err != nil {
-		return "", nil, err
-	}
-	defer os.RemoveAll(scratchDir)
+type Snapshot struct {
+	Tree     string
+	LeftOut  []string
+	worktree string
+	git      gitCommand
+	scratch  string
+}
 
-	scratchIndex := filepath.Join(scratchDir, "index")
+func SnapshotWorktree(worktree string) (tree string, leftOut []string, err error) {
+	snapshot, err := takeSnapshot(worktree, false)
+	snapshot.Close()
+	return snapshot.Tree, snapshot.LeftOut, err
+}
+
+func ViewWorktree(worktree string) (Snapshot, error) {
+	return takeSnapshot(worktree, true)
+}
+
+func (s Snapshot) Close() {
+	os.RemoveAll(s.scratch)
+}
+
+func (s Snapshot) FileLines() ([]FileLines, error) {
+	output, err := s.git.run(s.worktree, "diff", "--numstat", "-z", "-M", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", "HEAD", s.Tree, "--")
+	if err != nil {
+		return nil, fmt.Errorf("counting the uncommitted changes of %s: %w", s.worktree, err)
+	}
+	return parseNumstat(output), nil
+}
+
+func (s Snapshot) Patch(contextLines int, headingPattern string) (string, error) {
+	return diffPatch(s.git, s.worktree, "HEAD", s.Tree, contextLines, headingPattern)
+}
+
+func takeSnapshot(worktree string, forViewing bool) (_ Snapshot, err error) {
+	if _, err := os.Stat(worktree); err != nil {
+		return Snapshot{}, fmt.Errorf("the worktree folder %s cannot be read (was it deleted or moved?)", worktree)
+	}
+	paths, err := gitPaths(worktree, "index", "objects")
+	if err != nil {
+		return Snapshot{}, err
+	}
+	scratch, err := os.MkdirTemp("", "stile-snapshot-*")
+	if err != nil {
+		return Snapshot{}, err
+	}
+	defer func() {
+		if err != nil {
+			os.RemoveAll(scratch)
+		}
+	}()
+
+	scratchIndex := filepath.Join(scratch, "index")
 	onScratchIndex := gitCommand{limit: quickLimit, env: []string{"GIT_INDEX_FILE=" + scratchIndex}}
-	if realIndex, err := os.ReadFile(strings.TrimSpace(indexPath)); err == nil {
+	if forViewing {
+		onScratchIndex.env = append(onScratchIndex.env, borrowingObjects(paths[1], scratch)...)
+		onScratchIndex.options = []string{"-c", "core.looseCompression=0"}
+	}
+	if realIndex, err := os.ReadFile(paths[0]); err == nil {
 		if err := os.WriteFile(scratchIndex, realIndex, 0o600); err != nil {
-			return "", nil, err
+			return Snapshot{}, err
 		}
 	} else if _, err := onScratchIndex.run(worktree, "read-tree", "HEAD"); err != nil {
-		return "", nil, err
+		return Snapshot{}, err
 	}
 	if _, err := onScratchIndex.run(worktree, "add", "-u"); err != nil {
-		return "", nil, err
+		return Snapshot{}, err
 	}
 	kept, leftOut, err := untrackedWithinCaps(onScratchIndex, worktree)
 	if err != nil {
-		return "", nil, err
+		return Snapshot{}, err
 	}
 	addingKept := onScratchIndex
 	addingKept.input = strings.Join(kept, "\x00")
 	if _, err := addingKept.run(worktree, "update-index", "--add", "--remove", "-z", "--stdin"); err != nil {
-		return "", nil, fmt.Errorf("reading the new files (a new git repository inside the worktree needs a commit or a .gitignore entry): %w", err)
+		return Snapshot{}, fmt.Errorf("reading the new files (a new git repository inside the worktree needs a commit or a .gitignore entry): %w", err)
 	}
-	tree, err = onScratchIndex.run(worktree, "write-tree")
-	return strings.TrimSpace(tree), leftOut, err
+	tree, err := onScratchIndex.run(worktree, "write-tree")
+	return Snapshot{Tree: strings.TrimSpace(tree), LeftOut: leftOut, worktree: worktree, git: onScratchIndex, scratch: scratch}, err
 }
 
 func WorktreeFingerprint(worktree string) (string, error) {
@@ -572,21 +606,14 @@ func DirtyPaths(repoRoot string, paths []string) ([]string, error) {
 }
 
 func OperationInProgress(repoRoot string) (string, error) {
-	markers := []struct{ path, name string }{
-		{"MERGE_HEAD", "a merge"},
-		{"CHERRY_PICK_HEAD", "a cherry-pick"},
-		{"REVERT_HEAD", "a revert"},
-		{"rebase-merge", "a rebase"},
-		{"rebase-apply", "a rebase or git am"},
-		{"sequencer", "a cherry-pick or revert"},
+	paths, err := gitPaths(repoRoot, "MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer")
+	if err != nil {
+		return "", err
 	}
-	for _, marker := range markers {
-		path, err := ExistingGitPath(repoRoot, marker.path)
-		if err != nil {
-			return "", err
-		}
-		if path != "" {
-			return marker.name, nil
+	names := []string{"a merge", "a cherry-pick", "a revert", "a rebase", "a rebase or git am", "a cherry-pick or revert"}
+	for index, path := range paths {
+		if _, err := os.Stat(path); err == nil {
+			return names[index], nil
 		}
 	}
 	return "", nil
@@ -604,15 +631,26 @@ func OperationOrBisect(worktree string) (string, error) {
 }
 
 func ExistingGitPath(worktree, name string) (string, error) {
-	output, err := quick.run(worktree, "rev-parse", "--path-format=absolute", "--git-path", name)
+	paths, err := gitPaths(worktree, name)
 	if err != nil {
-		return "", fmt.Errorf("finding the git directory of %s: %w", worktree, err)
+		return "", err
 	}
-	path := strings.TrimSpace(output)
-	if _, err := os.Stat(path); err != nil {
+	if _, err := os.Stat(paths[0]); err != nil {
 		return "", nil
 	}
-	return path, nil
+	return paths[0], nil
+}
+
+func gitPaths(worktree string, names ...string) ([]string, error) {
+	args := []string{"--path-format=absolute"}
+	for _, name := range names {
+		args = append(args, "--git-path", name)
+	}
+	output, err := quick.run(worktree, "rev-parse", args...)
+	if err != nil {
+		return nil, fmt.Errorf("finding the git directory of %s: %w", worktree, err)
+	}
+	return strings.Split(strings.TrimSuffix(output, "\n"), "\n"), nil
 }
 
 func HasStagedChanges(repoRoot string) (bool, error) {

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"stile/internal/gitdeps"
+	"stile/internal/ledger"
 )
 
 const acceptedFileName = "accepted.json"
@@ -32,6 +33,21 @@ func (s *projectStore) readAccepted(projectID, sessionID string) (accepted map[s
 		return map[string][]string{}, path, nil
 	}
 	return accepted, "", nil
+}
+
+func idSet(ids []string) map[string]bool {
+	set := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		set[id] = true
+	}
+	return set
+}
+
+func allAccepted(derived ledger.Result, ids []string) bool {
+	accepted := idSet(ids)
+	return len(derived.Hunks)+len(derived.FileChanges) > 0 &&
+		!slices.ContainsFunc(derived.Hunks, func(hunk ledger.Hunk) bool { return !accepted[hunk.ID] }) &&
+		!slices.ContainsFunc(derived.FileChanges, func(change ledger.FileChange) bool { return !accepted[change.ID] })
 }
 
 func (s *projectStore) setAccepted(project Project, session Session, request acceptRequest) error {

@@ -166,7 +166,7 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 
 	total, accepted := 0, 0
 	for _, commit := range commits {
-		hunks, fileChanges, err := s.commitHunks(project, session, commit.ID, generated)
+		hunks, fileChanges, err := s.commitHunks(project, session, commit, generated)
 		if err != nil {
 			return applyStatus{}, err
 		}

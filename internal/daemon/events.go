@@ -12,6 +12,7 @@ import (
 const (
 	eventBuffer       = 32
 	keepAliveInterval = 25 * time.Second
+	slowBaseline      = time.Second
 	activityEvent     = "activity"
 	changedEvent      = "changed"
 )
@@ -86,13 +87,15 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	watch := ""
+	var baseline <-chan struct{}
 	if project, session, found := strings.Cut(req.URL.Query().Get("watch"), "/"); found && projectIDPattern.MatchString(project) && sessionIDPattern.MatchString(session) {
 		watch = sessionKey(project, session)
-		defer s.watchSession(project, session)()
+		var release func()
+		baseline, release = s.watchSession(project, session)
+		defer release()
 	}
 	events, cancel := s.events.subscribe(watch)
 	defer cancel()
-
 	fmt.Fprint(w, ": connected\n\n")
 	flusher.Flush()
 	keepAlive := time.NewTicker(keepAliveInterval)
@@ -111,6 +114,19 @@ func (s *projectStore) handleEvents(w http.ResponseWriter, req *http.Request) {
 		}
 		fmt.Fprintf(w, "event: %s\ndata: %s\n\n", next.Type, data)
 		flusher.Flush()
+	}
+	if baseline != nil {
+		asked := time.Now()
+		select {
+		case <-baseline:
+		case <-req.Context().Done():
+			return
+		case <-s.serving.Done():
+			return
+		}
+		if time.Since(asked) > slowBaseline {
+			send(event{Type: changedEvent})
+		}
 	}
 	for {
 		select {
