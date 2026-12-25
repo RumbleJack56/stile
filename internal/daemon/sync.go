@@ -269,7 +269,11 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 	}
 	forget := func() error {
 		record.Current = nil
-		return s.writeSync(project.ID, sessionID, record)
+		if err := s.writeSync(project.ID, sessionID, record); err != nil {
+			return err
+		}
+		s.announceStanding(project.ID)
+		return nil
 	}
 	if _, err := os.Stat(session.Worktree); err == nil {
 		onto, origHead, found, err := gitdeps.RebaseState(session.Worktree)
