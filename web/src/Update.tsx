@@ -43,7 +43,7 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
         <div className="update-behind">
           <p>
             {behind.branch} has {plural(behind.commits, "new commit")}
-            {behind.conflicts && " that conflict with this session"}
+            {behind.conflicts && `. This session conflicts with ${behind.commits === 1 ? "it" : "them"}`}
           </p>
           {!behind.conflicts && (
             <button type="button" className="secondary small" onClick={(event) => event.detail < 2 && run()} disabled={busy || Boolean(behind.blocker)} aria-describedby={behind.blocker ? reasonId : undefined}>
