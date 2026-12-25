@@ -87,9 +87,6 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	if overview.Apply, err = s.applyCheck(project, session, commits, generated); err != nil {
 		return sessionOverview{}, err
 	}
-	if overview.Behind, err = s.behind(project, session); err != nil {
-		log.Printf("comparing session %q with your branch: %v", session.ID, err)
-	}
 	synced, err := s.readSync(project.ID, session.ID)
 	if err != nil {
 		return sessionOverview{}, err
@@ -102,6 +99,13 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	var predictions map[string]mergePrediction
 	var checking sync.WaitGroup
 	refs := refsOf(project)
+	checking.Go(func() {
+		behind, err := s.behind(project, session)
+		if err != nil {
+			log.Printf("comparing session %q with your branch: %v", session.ID, err)
+		}
+		overview.Behind = behind
+	})
 	checking.Go(func() {
 		found, predictions = s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
 	})
