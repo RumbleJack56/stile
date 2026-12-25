@@ -93,6 +93,11 @@ func (s *projectStore) applyCheck(project Project, session Session, commits []gi
 		block("%s", rewrittenBlocker(applied, session))
 	}
 	status.Commits = len(waiting)
+	if status.Tip == "" {
+		if status.Tip, err = gitdeps.ResolveCommit(project.Path, session.ref()); err != nil {
+			return applyStatus{}, err
+		}
+	}
 	switch {
 	case len(applied) > 0 && len(waiting) == 0:
 		block("This session is already applied to %s.", applied[len(applied)-1].Branch)
