@@ -60,8 +60,9 @@ output, --json:
   "files" are those that clash. It is absent when they apply, or the check
   fails. Do not rebase: name the files to the human when you end your turn.
   "state" is "syncing" while their update waits on you: "files" are the unmerged
-  ones, "commit" the subject git stopped at, "steps" what to do, and "stuck" is
-  true when only the human's Cancel can help. It comes before "needed".
+  ones, "commit" the subject git stopped at, "steps" what to do, "stuck" is true
+  when only the human's Cancel can help, and "busy" while git is still running
+  (wait, then ask again). It comes before "needed".
   "state" is "untested" after the human brought this session up to date and
   until `stile sync done`, while commits are not applied: Stile rebased yours
   onto their "branch", so read "files" again (what that branch changed), run the
