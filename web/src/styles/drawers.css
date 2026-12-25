@@ -80,6 +80,38 @@
     grid-row: 1 / span 2;
   }
 
+  @container (max-width: 11rem) {
+    .topbar-slot .activity-headline {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      clip-path: inset(50%);
+    }
+
+    .topbar-slot .activity-dot {
+      forced-color-adjust: none;
+    }
+
+    .topbar-slot .activity[data-kind="stalled"] .activity-dot {
+      inline-size: 0.5625rem;
+      block-size: 0.625rem;
+      background: linear-gradient(90deg, var(--warn-text) 35%, transparent 0 65%, var(--warn-text) 0);
+      border-radius: 0;
+    }
+
+    .topbar-slot .activity[data-kind="idle"] .activity-dot {
+      inline-size: 0.625rem;
+      block-size: 0.125rem;
+      border-radius: 0;
+    }
+
+    .topbar-slot .activity[data-kind="shared"] .activity-dot {
+      inline-size: 1.25rem;
+      background: radial-gradient(circle closest-side, var(--warn-text) 90%, transparent) left / 50%;
+      border-radius: 0;
+    }
+  }
+
   .setting {
     grid-template-columns: minmax(0, 1fr);
   }

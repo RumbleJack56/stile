@@ -42,6 +42,7 @@ A group label that only sorts things belongs on level 4, not level 1.
 - Amber (`--warn-text`) only for a real warning: folder missing, a large commit, a hunk with no why.
 - Red only for removed lines and errors.
 - Status uses a small dot only for live agent state. Everything else is muted text. Do not write "Status:" before a dot.
+- Where a narrow screen has no room for the status words, the dot's shape tells the states apart, not its colour: disc working, pause bars quiet, stop sign stopped, dash idle, ring not started, two discs several agents.
 
 ### 1.5 Space
 
