@@ -180,6 +180,7 @@ export function useQueue(projectId: string, session: SessionDetail, walk: Return
       jumpToHunk(index, next.lead);
       return true;
     }
+    if (hunks.length > 0) jumpToHunk(hunks.length - 1);
     focusCard(change.id);
     const element = document.querySelector<HTMLElement>(`[data-change="${CSS.escape(change.id)}"] button`);
     element?.focus();
