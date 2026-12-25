@@ -149,7 +149,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
         ) : (
           <div className="next-buttons">
             {readAgain}
-            <button type="button" className="secondary" ref={archiveButton} onClick={() => setArchiving(true)}>
+            <button type="button" className="secondary" ref={archiveButton} onClick={startArchive}>
               Archive
             </button>
           </div>
@@ -308,6 +308,11 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
       ),
       hidesBlockers: true,
     };
+  }
+
+  function startArchive() {
+    setArchiving(true);
+    router.invalidate();
   }
 
   async function runArchive() {

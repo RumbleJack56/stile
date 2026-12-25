@@ -29,7 +29,7 @@ type overviewCommit struct {
 	FileChanges []ledger.FileChange `json:"file_changes"`
 }
 
-const ignoredListed = 3
+const ignoredListed = 10
 
 type sessionOverview struct {
 	Commits      []overviewCommit `json:"commits"`
