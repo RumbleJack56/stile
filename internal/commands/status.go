@@ -22,6 +22,7 @@ type statusReport struct {
 	Unfinished     bool             `json:"unfinished,omitempty"`
 	ReviewsPending []int            `json:"reviews_pending"`
 	Siblings       []daemon.Sibling `json:"siblings,omitempty"`
+	Sync           *daemon.Sync     `json:"sync,omitempty"`
 }
 
 func Status(args []string) int {
@@ -47,6 +48,7 @@ func Status(args []string) int {
 	if inSession {
 		report.Session = &session.Session
 		report.Activity = &session.Activity
+		report.Sync = session.Sync
 		var agent daemon.Agent
 		if len(session.Activity.Agents) > 0 {
 			agent = daemon.CurrentAgent()
@@ -95,6 +97,9 @@ func Status(args []string) int {
 	if report.Unfinished {
 		fmt.Println("unfinished: work was left here (run stile handover)")
 	}
+	if report.Sync != nil && report.Sync.State == "untested" {
+		printUntested(*report.Sync)
+	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
 	}
@@ -104,16 +109,21 @@ func Status(args []string) int {
 	return 0
 }
 
-const siblingFilesShown = 20
+const filesShown = 20
+
+func shownFiles(files []string) string {
+	if len(files) > filesShown {
+		return fmt.Sprintf("%s and %d more (all in --json)", strings.Join(files[:filesShown], ", "), len(files)-filesShown)
+	}
+	return strings.Join(files, ", ")
+}
+
+func printUntested(sync daemon.Sync) {
+	fmt.Printf("sync:     this branch was updated onto %s and is not re-tested. These files changed under you: %s. Read them again, run the tests, then run stile sync done --summary \"<what you ran>\"\n", sync.Branch, shownFiles(sync.Files))
+}
 
 func printSibling(sibling daemon.Sibling) {
-	changed := sibling.Changed
-	more := ""
-	if len(changed) > siblingFilesShown {
-		changed = changed[:siblingFilesShown]
-		more = fmt.Sprintf(" and %d more (all in --json)", len(sibling.Changed)-siblingFilesShown)
-	}
-	line := fmt.Sprintf("sibling:  %s (%s) %q changed %s%s", sibling.ID, sibling.State, sibling.Title, strings.Join(changed, ", "), more)
+	line := fmt.Sprintf("sibling:  %s (%s) %q changed %s", sibling.ID, sibling.State, sibling.Title, shownFiles(sibling.Changed))
 	if len(sibling.Files) > 0 {
 		line += "; so did you: " + strings.Join(sibling.Files, ", ")
 	}

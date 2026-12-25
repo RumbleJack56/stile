@@ -19,6 +19,10 @@ output, text:
   agent:    idle | working | stopped, last heard <time>
   warning:  another agent is live ...            (only when there is one)
   unfinished: work was left here (run stile handover)      (only when it was)
+  sync:     this branch was updated onto <branch> and is not re-tested. These
+            files changed under you: <files>. Read them again, run the tests,
+            then run stile sync done --summary "<what you ran>"
+                                                 (only after an update)
   reviews:  pending: 1, 2 (run stile review)     (only when a review is waiting)
   sibling:  <session id> (<state>) "<title>" changed <files>; so did you:
             <files>; would conflict in <files>; not committed, so not checked:
@@ -32,7 +36,8 @@ output, --json:
   "warning":"another agent is live ...","unfinished":true,
   "reviews_pending":[1,2],
   "siblings":[{"id","title","state","changed","files","conflicts",
-  "uncommitted"}]}
+  "uncommitted"}],
+  "sync":{"state":"untested","branch":"main","files":["orders.go"]}}
   "session" is null in the human's own checkout and an object inside a session
   worktree. That is how you tell which one you are in. "created_at" is an
   RFC 3339 UTC time and is absent for a session made before it was recorded.
@@ -45,6 +50,10 @@ output, --json:
   "reviews_pending" lists the numbers of the human's submitted reviews you have
   not closed. When it is not empty, run `stile review` and address them before
   any other work. It is always an array, empty outside a session.
+  "sync" is there after the human brought this session up to date and until
+  `stile sync done`: Stile rebased your commits onto their "branch", so read
+  "files" again (what that branch changed), run the tests, then report with
+  `stile sync done`. It is absent otherwise.
   "siblings" lists the project's other sessions with changes that are not
   applied yet. It is absent when there are none. "changed" is every file such a
   session changed, committed or not: before you edit one of them, ask the human

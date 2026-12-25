@@ -1,0 +1,29 @@
+Tells the human that you checked your work after an update. When their branch
+had moved on and they pressed "Bring up to date", Stile rebased your commits
+onto it. `stile status` shows `sync` until you report. Read the files it lists
+again, because what you remember of them is out of date, run the repo's tests,
+fix what broke in new commits, then report from inside the session worktree.
+The only subcommand is `done`.
+
+flags:
+  --summary <text>   what you ran and what happened, failures included.
+                     Required, and shown to the human on the session page.
+  --json             print the saved report as JSON
+
+output, text:
+  sync:    re-test reported
+  summary: <text>
+
+output, --json:
+  {"summary":"<text>","at":"<RFC 3339 time>"}
+
+example:
+  $ stile sync done --summary "go test ./... passed after the update"
+  sync:    re-test reported
+  summary: go test ./... passed after the update
+
+It refuses, changes nothing and exits 1 when the session is not waiting for a
+re-test, or this directory is not a session worktree. It also fails with the
+errors listed under `stile help status` (no project, no daemon, a different
+build). Exit codes: 0 ok, 1 failure, 2 wrong usage (no `done`, no --summary,
+an unknown flag).

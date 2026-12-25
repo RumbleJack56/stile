@@ -23,6 +23,8 @@ rules:
   - Edit and commit only inside the session's "worktree", on its "branch", with
     plain git. There is no commit or plan command, and Apply is the human's
     button on the page, not a command.
+  - If status shows "sync", the human brought your branch up to date: read the
+    files it lists again, run the tests, then run `stile sync done`.
   - After each commit, explain it: `stile hunks` lists its hunks and ids, then
     `stile annotate` gives every hunk a why.
   - Never switch, reset, rebase or delete the shadow branch, never push, never
