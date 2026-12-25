@@ -177,12 +177,18 @@ func (s *projectStore) predictApply(project Project, session Session, status app
 	if !status.Ready {
 		return nil
 	}
-	input := mergeInput{repo: project.Path, base: session.BaseCommit, onto: status.Head, tip: status.Tip}
+	predictions, err := s.predict(mergeInput{repo: project.Path, base: session.BaseCommit, onto: status.Head, tip: status.Tip})
+	if err != nil {
+		log.Printf("predict a merge in %s: %v", project.Path, err)
+	}
+	return predictions
+}
+
+func (s *projectStore) predict(input mergeInput) (map[string]mergePrediction, error) {
 	once, _ := s.predictions.LoadOrStore(input, sync.OnceValues(input.predict))
 	predictions, err := once.(func() (map[string]mergePrediction, error))()
 	if err != nil {
 		s.predictions.Delete(input)
-		log.Printf("predict a merge in %s: %v", input.repo, err)
 	}
-	return predictions
+	return predictions, err
 }

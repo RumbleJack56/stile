@@ -35,6 +35,7 @@ type sessionOverview struct {
 	Commits      []overviewCommit `json:"commits"`
 	Apply        applyStatus      `json:"apply"`
 	Siblings     []Sibling        `json:"siblings"`
+	Sync         *Sync            `json:"sync,omitempty"`
 	Ignored      []string         `json:"ignored,omitempty"`
 	IgnoredCount int              `json:"ignored_count,omitempty"`
 }
@@ -75,6 +76,11 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 		return sessionOverview{}, err
 	}
 	overview.Apply.Prediction = s.predictApply(project, session, overview.Apply)
+	refs, _ := gitdeps.SessionRefs(project.Path)
+	found, predictions := s.standingOf(project, session, s.inspect(project, session, refs), refs, true)
+	if found != nil {
+		overview.Sync, overview.Apply.Prediction = found, predictions
+	}
 	if overview.Apply.Applied == nil {
 		overview.Siblings = s.siblings(project, session)
 	}

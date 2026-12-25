@@ -113,7 +113,7 @@ func (p branchPair) conflictingNames() ([]string, error) {
 	return names, nil
 }
 
-func (s *projectStore) sibling(project Project, own sessionWork, other Session, refs map[string]bool) (*Sibling, error) {
+func (s *projectStore) sibling(project Project, own sessionWork, other Session, refs map[string]string) (*Sibling, error) {
 	if err := s.inspect(project, other, refs).Refusal(); err != nil {
 		return nil, err
 	}

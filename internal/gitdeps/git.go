@@ -176,14 +176,22 @@ func HiddenFromStatus(worktree string) (path, flag string, err error) {
 	return "", "", nil
 }
 
-func SessionRefs(repoRoot string) (map[string]bool, error) {
-	output, err := quick.run(repoRoot, "for-each-ref", "--format=%(refname)", "refs/heads/", "refs/stile/*/archived")
+func SessionRefs(repoRoot string) (map[string]string, error) {
+	output, err := quick.run(repoRoot, "for-each-ref", "--format=%(HEAD) %(objectname) %(refname)", "refs/heads/", "refs/stile/*/archived")
 	if err != nil {
 		return nil, fmt.Errorf("listing the branches of %s: %w", repoRoot, err)
 	}
-	refs := map[string]bool{}
-	for _, name := range strings.Fields(output) {
-		refs[name] = true
+	refs := map[string]string{}
+	for _, line := range strings.Split(output, "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		name := fields[len(fields)-1]
+		refs[name] = fields[len(fields)-2]
+		if fields[0] == "*" {
+			refs["HEAD"] = name
+		}
 	}
 	return refs, nil
 }
@@ -362,14 +370,14 @@ func MergeBase(repoRoot, one, other string) (string, error) {
 	return strings.TrimSpace(output), nil
 }
 
-var readsAttributesOfCommit = sync.OnceValue(func() bool {
+var RunsGit240 = sync.OnceValue(func() bool {
 	version, err := DetectVersion()
 	return err == nil && version.AtLeast(2, 40)
 })
 
 func LinguistGenerated(repoRoot, commit string, paths []string) (map[string]string, error) {
 	values := map[string]string{}
-	if len(paths) == 0 || !readsAttributesOfCommit() {
+	if len(paths) == 0 || !RunsGit240() {
 		return values, nil
 	}
 	info, err := ExistingGitPath(repoRoot, "info/attributes")

@@ -22,6 +22,7 @@ type statusReport struct {
 	Unfinished     bool             `json:"unfinished,omitempty"`
 	ReviewsPending []int            `json:"reviews_pending"`
 	Siblings       []daemon.Sibling `json:"siblings,omitempty"`
+	Sync           *daemon.Sync     `json:"sync,omitempty"`
 }
 
 func Status(args []string) int {
@@ -63,6 +64,9 @@ func Status(args []string) int {
 		if report.Siblings, err = ws.info.Siblings(ws.project.ID, session.ID); err != nil {
 			return failure("status", err)
 		}
+		if report.Sync, err = ws.info.Standing(ws.project.ID, session.ID); err != nil {
+			return failure("status", err)
+		}
 	}
 	if *asJSON {
 		if err := json.NewEncoder(os.Stdout).Encode(report); err != nil {
@@ -97,6 +101,9 @@ func Status(args []string) int {
 	}
 	if len(report.ReviewsPending) > 0 {
 		fmt.Printf("reviews:  pending: %s (run stile review)\n", joinNumbers(report.ReviewsPending))
+	}
+	if report.Sync != nil {
+		fmt.Printf("sync:     %s: conflicts with %s in %s\n", report.Sync.State, report.Sync.Branch, strings.Join(report.Sync.Files, ", "))
 	}
 	for _, sibling := range report.Siblings {
 		printSibling(sibling)
