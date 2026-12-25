@@ -4,7 +4,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -25,6 +27,11 @@ const (
 var (
 	gitHunkHeader = regexp.MustCompile(`^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@ ?(.*)`)
 )
+
+var lockfiles = []string{
+	"package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "Cargo.lock",
+	"go.sum", "poetry.lock", "uv.lock", "Pipfile.lock", "composer.lock", "Gemfile.lock",
+}
 
 var modeReasons = map[[2]string]string{
 	{"100644", "100755"}: "made executable (100644 to 100755)",
@@ -86,7 +93,17 @@ func IsLargeCommit(added, removed int) bool {
 	return added+removed > RecommendedCommitLines
 }
 
-func Derive(patch string) (Result, error) {
+func IsGenerated(file, linguistGenerated string) bool {
+	switch linguistGenerated {
+	case "set", "true":
+		return true
+	case "unset", "false":
+		return false
+	}
+	return slices.Contains(lockfiles, path.Base(file))
+}
+
+func Derive(patch string, generated map[string]bool) (Result, error) {
 	p := &parser{lines: strings.Split(patch, "\n")}
 	result := Result{Hunks: []Hunk{}, FileChanges: []FileChange{}}
 	for p.pos < len(p.lines) {
@@ -95,7 +112,7 @@ func Derive(patch string) (Result, error) {
 		if !strings.HasPrefix(line, "diff --git ") {
 			continue
 		}
-		if err := p.parseFile(pathOf(line), &result); err != nil {
+		if err := p.parseFile(pathOf(line), generated, &result); err != nil {
 			return Result{}, err
 		}
 	}
@@ -152,19 +169,27 @@ func (p *parser) parseFileHeader(file string) fileHeader {
 	return header
 }
 
-func (h fileHeader) changeID() string {
-	digest := sha256.Sum256([]byte(strings.Join([]string{h.file, h.oldMode, h.newMode, h.oldBlob, h.newBlob}, "\x00")))
+func (h fileHeader) changeID(folded bool) string {
+	parts := []string{h.file, h.oldMode, h.newMode, h.oldBlob, h.newBlob}
+	if folded {
+		parts = append(parts, "generated")
+	}
+	digest := sha256.Sum256([]byte(strings.Join(parts, "\x00")))
 	return hex.EncodeToString(digest[:])[:fingerprintLength]
 }
 
-func (h fileHeader) changeReason(hasHunks bool) string {
-	action := "changed"
+func (h fileHeader) action() string {
 	switch {
 	case h.oldMode == "" && h.newMode != "":
-		action = "added"
+		return "added"
 	case h.oldMode != "" && h.newMode == "":
-		action = "deleted"
+		return "deleted"
 	}
+	return "changed"
+}
+
+func (h fileHeader) changeReason(hasHunks bool) string {
+	action := h.action()
 	var reasons []string
 	switch {
 	case h.binary:
@@ -181,25 +206,42 @@ func (h fileHeader) changeReason(hasHunks bool) string {
 	return strings.Join(reasons, "; ")
 }
 
-func (p *parser) parseFile(file string, result *Result) error {
+func (p *parser) parseFile(file string, generated map[string]bool, result *Result) error {
 	header := p.parseFileHeader(file)
 	hasHunks := false
+	added, removed := 0, 0
 	var earlier []Line
 	for p.pos < len(p.lines) && strings.HasPrefix(p.lines[p.pos], "@@ ") {
 		heading, group, err := p.parseGitHunk()
 		if err != nil {
 			return fmt.Errorf("%s: %w", file, err)
 		}
+		hasHunks = true
+		if generated[file] {
+			for _, line := range group {
+				switch line.Kind {
+				case LineAdd:
+					added++
+				case LineRemove:
+					removed++
+				}
+			}
+			continue
+		}
 		if !stillAbove(heading, earlier) {
 			heading = ""
 		}
 		earlier = append(earlier, group...)
 		result.Hunks = append(result.Hunks, split(file, heading, group)...)
-		hasHunks = true
 	}
 
-	if reason := header.changeReason(hasHunks); reason != "" {
-		result.FileChanges = append(result.FileChanges, FileChange{ID: header.changeID(), File: file, Reason: reason})
+	reason := header.changeReason(hasHunks)
+	folded := generated[file] && hasHunks
+	if folded {
+		reason = strings.TrimSuffix(fmt.Sprintf("generated file %s, +%d -%d; %s", header.action(), added, removed, reason), "; ")
+	}
+	if reason != "" {
+		result.FileChanges = append(result.FileChanges, FileChange{ID: header.changeID(folded), File: file, Reason: reason})
 	}
 	return nil
 }

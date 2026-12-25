@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const (
@@ -156,61 +157,93 @@ func ResetHard(repoRoot, commit string) error {
 }
 
 type BranchCommit struct {
-	ID      string `json:"id"`
-	Subject string `json:"subject"`
-	Merge   bool   `json:"merge"`
-	Added   int    `json:"added"`
-	Removed int    `json:"removed"`
+	ID      string      `json:"id"`
+	Subject string      `json:"subject"`
+	Merge   bool        `json:"merge"`
+	Files   []FileLines `json:"-"`
 }
 
-type DiffTotals struct {
-	Files   int
+type FileLines struct {
+	Path    string
 	Added   int
 	Removed int
 }
 
 func BranchCommits(repoRoot, base, ref string) ([]BranchCommit, error) {
-	output, err := quick.run(repoRoot, "log", "--first-parent", "-m", "--numstat", "--no-renames", "--ignore-submodules=none", "--no-show-signature",
+	output, err := quick.run(repoRoot, "log", "--first-parent", "-m", "--numstat", "-z", "--no-renames", "--ignore-submodules=none", "--no-show-signature",
 		"--format=%x01%H%x00%P%x00%s", base+".."+ref, "--")
 	if err != nil {
 		return nil, fmt.Errorf("listing the commits of %s since %s: %w", ref, base, err)
 	}
 
 	commits := []BranchCommit{}
-	for _, record := range strings.Split(output, "\x01")[1:] {
-		header, stats, _ := strings.Cut(record, "\n")
-		fields := strings.SplitN(header, "\x00", 3)
-		if len(fields) != 3 {
-			return nil, fmt.Errorf("cannot read the commit record %q", header)
+	for _, record := range strings.Split("\x00"+output, "\x00\x01")[1:] {
+		fields := strings.SplitN(record, "\x00", 4)
+		if len(fields) < 3 {
+			return nil, fmt.Errorf("cannot read the commit record %q", record)
 		}
-		totals := sumNumstat(stats)
-		commits = append(commits, BranchCommit{ID: fields[0], Subject: fields[2], Merge: strings.Contains(fields[1], " "), Added: totals.Added, Removed: totals.Removed})
+		commits = append(commits, BranchCommit{ID: fields[0], Subject: fields[2], Merge: strings.Contains(fields[1], " "), Files: parseNumstat(strings.TrimPrefix(strings.Join(fields[3:], ""), "\n"))})
 	}
 	return commits, nil
 }
 
-func sumNumstat(numstat string) DiffTotals {
-	var totals DiffTotals
-	for _, line := range strings.Split(numstat, "\n") {
-		columns := strings.SplitN(line, "\t", 3)
+func parseNumstat(numstat string) []FileLines {
+	var files []FileLines
+	for _, record := range strings.Split(numstat, "\x00") {
+		columns := strings.SplitN(record, "\t", 3)
 		if len(columns) < 3 {
 			continue
 		}
 		added, _ := strconv.Atoi(columns[0])
 		removed, _ := strconv.Atoi(columns[1])
-		totals.Files++
-		totals.Added += added
-		totals.Removed += removed
+		files = append(files, FileLines{Path: columns[2], Added: added, Removed: removed})
 	}
-	return totals
+	return files
 }
 
-func DiffTotalsBetween(repoRoot, from, to string) (DiffTotals, error) {
-	output, err := quick.run(repoRoot, "diff", "--numstat", "--no-renames", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", from, to, "--")
+func FileLinesBetween(repoRoot, from, to string) ([]FileLines, error) {
+	output, err := quick.run(repoRoot, "diff", "--numstat", "-z", "--no-renames", "--ignore-submodules=none", "--no-ext-diff", "--no-textconv", from, to, "--")
 	if err != nil {
-		return DiffTotals{}, fmt.Errorf("counting the changes from %s to %s: %w", from, to, err)
+		return nil, fmt.Errorf("counting the changes from %s to %s: %w", from, to, err)
 	}
-	return sumNumstat(output), nil
+	return parseNumstat(output), nil
+}
+
+func MergeBase(repoRoot, one, other string) (string, error) {
+	output, err := quick.run(repoRoot, "merge-base", one, other)
+	if err != nil {
+		return "", fmt.Errorf("finding where %s and %s meet: %w", one, other, err)
+	}
+	return strings.TrimSpace(output), nil
+}
+
+var readsAttributesOfCommit = sync.OnceValue(func() bool {
+	version, err := DetectVersion()
+	return err == nil && version.AtLeast(2, 40)
+})
+
+func LinguistGenerated(repoRoot, commit string, paths []string) (map[string]string, error) {
+	values := map[string]string{}
+	if len(paths) == 0 || !readsAttributesOfCommit() {
+		return values, nil
+	}
+	info, err := ExistingGitPath(repoRoot, "info/attributes")
+	if err != nil {
+		return nil, err
+	}
+	if local, _ := os.ReadFile(info); strings.Contains(string(local), "linguist-generated") {
+		return values, nil
+	}
+	reading := gitCommand{limit: quickLimit, input: strings.Join(paths, "\x00"), options: []string{"-c", "core.attributesFile=/dev/null"}, env: []string{"GIT_ATTR_NOSYSTEM=1"}}
+	output, err := reading.run(repoRoot, "check-attr", "--source="+commit, "--stdin", "-z", "linguist-generated")
+	if err != nil {
+		return nil, fmt.Errorf("reading the git attributes of %s: %w", commit, err)
+	}
+	fields := strings.Split(output, "\x00")
+	for index := 0; index+2 < len(fields); index += 3 {
+		values[fields[index]] = fields[index+2]
+	}
+	return values, nil
 }
 
 func TreeID(repoRoot, rev string) (string, error) {

@@ -120,12 +120,12 @@ func orderKey(order int) int {
 	return math.MaxInt
 }
 
-func (s *projectStore) commitHunks(project Project, session Session, commitID string) ([]reviewHunk, []ledger.FileChange, error) {
+func (s *projectStore) commitHunks(project Project, session Session, commitID string, generated map[string]bool) ([]reviewHunk, []ledger.FileChange, error) {
 	patch, err := gitdeps.DiffPatch(project.Path, commitID+"^1", commitID, ledger.ContextLines, ledger.SectionStart.String())
 	if err != nil {
 		return nil, nil, err
 	}
-	derived, err := ledger.Derive(patch)
+	derived, err := ledger.Derive(patch, generated)
 	if err != nil {
 		return nil, nil, fmt.Errorf("reading the diff of %s: %w", commitID, err)
 	}
@@ -192,8 +192,8 @@ func truncateRunes(text string, limit int) string {
 	return text
 }
 
-func (s *projectStore) hunkReport(project Project, session Session, commit gitdeps.BranchCommit, updated []string) (HunkReport, error) {
-	hunks, fileChanges, err := s.commitHunks(project, session, commit.ID)
+func (s *projectStore) hunkReport(project Project, session Session, commit gitdeps.BranchCommit, generated map[string]bool, updated []string) (HunkReport, error) {
+	hunks, fileChanges, err := s.commitHunks(project, session, commit.ID, generated)
 	if err != nil {
 		return HunkReport{}, err
 	}
@@ -217,7 +217,11 @@ func (s *projectStore) annotate(project Project, session Session, request annota
 	if err != nil {
 		return HunkReport{}, err
 	}
-	hunks, _, err := s.commitHunks(project, session, commit.ID)
+	generated, err := findGenerated(project, session, commit.Files)
+	if err != nil {
+		return HunkReport{}, err
+	}
+	hunks, _, err := s.commitHunks(project, session, commit.ID, generated)
 	if err != nil {
 		return HunkReport{}, err
 	}
@@ -252,7 +256,7 @@ func (s *projectStore) annotate(project Project, session Session, request annota
 	if err := s.writeAnnotations(project.ID, session.ID, commit.ID, saved); err != nil {
 		return HunkReport{}, err
 	}
-	return s.hunkReport(project, session, commit, updated)
+	return s.hunkReport(project, session, commit, generated, updated)
 }
 
 func describeHunkIDs(hunks []reviewHunk) string {
@@ -281,7 +285,12 @@ func (s *projectStore) handleHunks(w http.ResponseWriter, req *http.Request) {
 		writeFailure(w, err, "read the hunks")
 		return
 	}
-	report, err := s.hunkReport(project, session, commit, nil)
+	generated, err := findGenerated(project, session, commit.Files)
+	if err != nil {
+		writeFailure(w, err, "read the hunks")
+		return
+	}
+	report, err := s.hunkReport(project, session, commit, generated, nil)
 	if err != nil {
 		writeFailure(w, err, "read the hunks")
 		return

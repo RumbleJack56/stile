@@ -44,7 +44,7 @@ func (s *projectStore) readApplied(projectID, sessionID string) (*Applied, error
 	return &applied, nil
 }
 
-func (s *projectStore) applyCheck(project Project, session Session) (applyStatus, []gitdeps.BranchCommit, error) {
+func (s *projectStore) applyCheck(project Project, session Session, commits []gitdeps.BranchCommit, generated map[string]bool) (applyStatus, error) {
 	status := applyStatus{Blockers: []string{}}
 	block := func(format string, values ...any) {
 		status.Blockers = append(status.Blockers, fmt.Sprintf(format, values...))
@@ -52,17 +52,13 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	applied, err := s.readApplied(project.ID, session.ID)
 	if err != nil {
-		return applyStatus{}, nil, err
+		return applyStatus{}, err
 	}
 	status.Applied = applied
 	if applied != nil {
 		block("This session is already applied to %s.", applied.Branch)
 	}
 
-	commits, err := gitdeps.BranchCommits(project.Path, session.BaseCommit, "refs/heads/"+session.Branch)
-	if err != nil {
-		return applyStatus{}, nil, err
-	}
 	status.Commits = len(commits)
 	if len(commits) == 0 {
 		block("There are no commits to apply yet.")
@@ -84,7 +80,7 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	uncommitted, err := gitdeps.HasUncommittedChanges(session.Worktree, ".")
 	if err != nil {
-		return applyStatus{}, nil, err
+		return applyStatus{}, err
 	}
 	if uncommitted {
 		block("The agent's worktree has uncommitted changes: they must be committed or dropped first.")
@@ -92,7 +88,7 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	draft, reviews, err := s.readReviewState(project.ID, session.ID)
 	if err != nil {
-		return applyStatus{}, nil, err
+		return applyStatus{}, err
 	}
 	if len(draft.Comments) > 0 || draft.Overall != "" {
 		block("You have draft comments that are not sent: submit or delete them first.")
@@ -105,9 +101,9 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	total, accepted := 0, 0
 	for _, commit := range commits {
-		hunks, fileChanges, err := s.commitHunks(project, session, commit.ID)
+		hunks, fileChanges, err := s.commitHunks(project, session, commit.ID, generated)
 		if err != nil {
-			return applyStatus{}, nil, err
+			return applyStatus{}, err
 		}
 		total += len(hunks) + len(fileChanges)
 		for _, hunk := range hunks {
@@ -127,7 +123,7 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	operation, err := gitdeps.OperationInProgress(project.Path)
 	if err != nil {
-		return applyStatus{}, nil, err
+		return applyStatus{}, err
 	}
 	if operation != "" {
 		block("Your checkout is in the middle of %s: finish or abort it first.", operation)
@@ -135,7 +131,7 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 
 	staged, err := gitdeps.HasStagedChanges(project.Path)
 	if err != nil {
-		return applyStatus{}, nil, err
+		return applyStatus{}, err
 	}
 	if staged {
 		block("Your checkout has staged changes: commit, stash or unstage them first.")
@@ -144,11 +140,11 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 	if len(commits) > 0 {
 		files, err := gitdeps.ChangedFiles(project.Path, session.BaseCommit, commits[0].ID)
 		if err != nil {
-			return applyStatus{}, nil, err
+			return applyStatus{}, err
 		}
 		dirty, err := gitdeps.DirtyPaths(project.Path, files)
 		if err != nil {
-			return applyStatus{}, nil, err
+			return applyStatus{}, err
 		}
 		if len(dirty) > 0 {
 			listed := dirty
@@ -162,7 +158,7 @@ func (s *projectStore) applyCheck(project Project, session Session) (applyStatus
 	}
 
 	status.Ready = len(status.Blockers) == 0
-	return status, commits, nil
+	return status, nil
 }
 
 func (s *projectStore) apply(project Project, session Session) (Applied, error) {
@@ -172,7 +168,11 @@ func (s *projectStore) apply(project Project, session Session) (Applied, error) 
 		return Applied{}, &requestError{http.StatusConflict, "Stile is stopping, so nothing was applied: run `stile open`, then apply again"}
 	}
 
-	status, commits, err := s.applyCheck(project, session)
+	commits, generated, err := sessionCommits(project, session)
+	if err != nil {
+		return Applied{}, err
+	}
+	status, err := s.applyCheck(project, session, commits, generated)
 	if err != nil {
 		return Applied{}, err
 	}
