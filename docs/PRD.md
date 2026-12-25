@@ -321,7 +321,7 @@ Rules live in the harness, for example `CLAUDE.md`. Stile only gates and audits 
   daemon.json, daemon.log       pid and port; log
 <repo>
   stile.toml, .agents/skills/stile-protocol/, .claude/skills/stile-protocol (link)
-  .git: stile.projectId, stile/<session> branches, refs/stile/<session>/review-<n>
+  .git: stile.projectId, stile/<session> branches, refs/stile/<session>/{review-<n>,crash}
 ```
 
 `XDG_DATA_HOME` and `XDG_STATE_HOME` move the first two. Each JSON file under `projects/` is replaced whole, by a temporary file and a rename.

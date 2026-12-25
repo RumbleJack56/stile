@@ -391,8 +391,9 @@ func (s *projectStore) sessionFor(w http.ResponseWriter, req *http.Request, proj
 	session, err := s.getSession(project.ID, sessionID)
 	switch {
 	case err == nil:
-		if req.Header.Get(agentHeader) != "" {
+		if command := req.Header.Get(agentHeader); command != "" {
 			s.touchActivity(project.ID, session.ID)
+			s.logCall(project.ID, session.ID, command)
 		}
 		return session, true
 	case errors.Is(err, fs.ErrNotExist), errors.Is(err, errInvalidSessionID):

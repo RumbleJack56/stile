@@ -140,6 +140,14 @@ func (i Info) sessionCall(method, projectID, sessionID, endpoint string, request
 	return i.call(method, "/api/projects/"+url.PathEscape(projectID)+"/sessions/"+url.PathEscape(sessionID)+endpoint, request, response, true)
 }
 
+func calledCommand() string {
+	words := os.Args[1:2]
+	if slices.Contains([]string{"work", "review", "base"}, words[0]) && len(os.Args) > 2 && !strings.HasPrefix(os.Args[2], "-") {
+		words = os.Args[1:3]
+	}
+	return strings.Join(words, " ")
+}
+
 func (i Info) call(method, path string, request, response any, agent bool) error {
 	var body io.Reader
 	if request != nil {
@@ -154,7 +162,7 @@ func (i Info) call(method, path string, request, response any, agent bool) error
 		return err
 	}
 	if agent {
-		httpRequest.Header.Set(agentHeader, "1")
+		httpRequest.Header.Set(agentHeader, calledCommand())
 	}
 	if request != nil {
 		httpRequest.Header.Set("Content-Type", "application/json")

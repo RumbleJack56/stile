@@ -20,9 +20,12 @@ type PendingReview struct {
 type Handover struct {
 	Session     Session          `json:"session"`
 	Activity    Activity         `json:"activity"`
+	ChatLog     string           `json:"chat_log,omitempty"`
+	Calls       []string         `json:"calls,omitempty"`
 	Commits     []HandoverCommit `json:"commits,omitempty"`
 	Reviews     []PendingReview  `json:"reviews,omitempty"`
 	Uncommitted []string         `json:"uncommitted,omitempty"`
+	Snapshot    string           `json:"snapshot,omitempty"`
 	IndexLock   string           `json:"index_lock,omitempty"`
 	Operation   string           `json:"operation,omitempty"`
 	DoFirst     []string         `json:"do_first,omitempty"`
@@ -74,6 +77,12 @@ func (s *projectStore) handover(project Project, session Session) (Handover, err
 	if report.Operation, err = gitdeps.OperationOrBisect(session.Worktree); err != nil {
 		return Handover{}, err
 	}
+	if report.Activity.State == StateStopped {
+		report.Snapshot = s.pinUncommitted(project, session, report.Activity.LastSeen)
+	}
+	if _, report.Calls, err = s.readCalls(project.ID, session.ID); err != nil {
+		return Handover{}, err
+	}
 	report.DoFirst = report.whatToDoFirst()
 	return report, nil
 }
@@ -87,9 +96,9 @@ func (h Handover) whatToDoFirst() []string {
 		todo = append(todo, "Copy the uncommitted changes to a folder outside this worktree (`git diff HEAD` and the new files): the next step discards them.")
 	}
 	if h.Operation != "" {
-		todo = append(todo, "Abort the half-done git operation: `git status` names the command. Then put back what belongs to the task and commit it.")
+		todo = append(todo, "Abort the half-done git operation: `git status` names the command. Then put back what belongs to the task, which may be half-written: run the tests before you commit it.")
 	} else if len(h.Uncommitted) > 0 {
-		todo = append(todo, "Read the uncommitted changes (`git diff HEAD` and the new files): finish and commit what belongs to the task, ask the human about the rest.")
+		todo = append(todo, "Read the uncommitted changes (`git diff HEAD` and the new files). They may be half-written: run the tests before you build on them. Finish and commit what belongs to the task, ask the human about the rest.")
 	}
 	if slices.ContainsFunc(h.Commits, func(commit HandoverCommit) bool { return len(commit.Unexplained) > 0 }) {
 		todo = append(todo, "Explain every hunk without a why: read its commit with `git show`, then run `stile annotate` with that commit as `--commit`.")

@@ -38,12 +38,14 @@ stile work done [--json]
     state:   working | idle | stopped
     note:    <the note>                  (only when one was given)
     warning: another agent is live ...   (only from `work start`)
-    stopped: the agent before you left this note: ...     (only from `work start`)
+    stopped: an agent ended here before you ...           (only from `work start`,
+             with its note, chat log and kept files)
 
   output, --json:
     {"state":"working"|"idle"|"stopped","note":"...","since":"<time>",
     "last_seen":"<time>","agents":[{"pid","started","chat","since","note"}],
-    "warning":"another agent is live ...","stopped_note":"..."}
+    "warning":"another agent is live ...","stopped":{"note",
+    "chat_log","snapshot"}}
     "since" is when the state last changed, "last_seen" when an agent was last
     heard. "agents" lists who is working, or who stopped. It is absent when idle
     or when the agent's process could not be found.

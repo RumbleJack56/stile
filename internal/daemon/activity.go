@@ -15,6 +15,8 @@ const (
 	activityFileName  = "activity.json"
 	agentHeader       = "X-Stile-Agent"
 	heartbeatInterval = 5 * time.Second
+	callsFileName     = "calls.json"
+	keptCalls         = 5
 	maxActivityNote   = 500
 	StateIdle         = "idle"
 	StateStopped      = "stopped"
@@ -137,6 +139,10 @@ func (s *projectStore) setActivity(project Project, session Session, state, note
 		note = ""
 	}
 
+	if left := s.readActivity(project.ID, session.ID).current(); state == StateWorking && left.LeftByAnother(agent) {
+		s.pinUncommitted(project, session, left.LastSeen)
+	}
+
 	defer s.activityLocks.lock(sessionKey(project.ID, session.ID))()
 	now := time.Now().UTC()
 	stored := s.readActivity(project.ID, session.ID)
@@ -164,6 +170,34 @@ func (s *projectStore) touchActivity(projectID, sessionID string) {
 	activity.LastSeen = time.Now().UTC()
 	if _, err := s.writeActivity(projectID, sessionID, activity); err != nil {
 		log.Printf("recording the heartbeat of session %q: %v", sessionID, err)
+	}
+}
+
+func (s *projectStore) readCalls(projectID, sessionID string) (path string, calls []string, err error) {
+	dir, err := s.sessionDir(projectID, sessionID)
+	if err != nil {
+		return "", nil, err
+	}
+	path = filepath.Join(dir, callsFileName)
+	if _, err := readJSONFile(path, &calls); err != nil {
+		log.Printf("reading the calls of session %q: %v", sessionID, err)
+		calls = nil
+	}
+	return path, calls, nil
+}
+
+func (s *projectStore) logCall(projectID, sessionID, command string) {
+	if command == "status" || command == "handover" {
+		return
+	}
+	defer s.activityLocks.lock(sessionKey(projectID, sessionID))()
+	path, calls, err := s.readCalls(projectID, sessionID)
+	if err == nil {
+		calls = slices.Compact(append(calls, time.Now().Format(time.RFC3339)+" "+command))
+		err = writeJSONFile(path, calls[max(0, len(calls)-keptCalls):])
+	}
+	if err != nil {
+		log.Printf("logging a call in session %q: %v", sessionID, err)
 	}
 }
 
