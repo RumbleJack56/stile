@@ -265,7 +265,7 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 		if err != nil {
 			return nil
 		}
-		if found && onto == run.Onto && origHead == run.Tip {
+		if found && onto == run.Onto && gitdeps.IsAncestor(project.Path, run.Tip, origHead) {
 			held, err := gitdeps.ExistingGitPath(session.Worktree, "index.lock")
 			if err != nil {
 				return err
@@ -284,7 +284,7 @@ func (s *projectStore) finishSync(project Project, sessionID string, lock *os.Fi
 			if err := gitdeps.AbortRebase(session.Worktree, emptied(lock)); err != nil {
 				return &requestError{http.StatusConflict, fmt.Sprintf("an update of this session was interrupted and git could not undo it: fix what git says, then reload the page. git said: %s", saidIn(lock))}
 			}
-			if err := gitdeps.RemoveLeftovers(session.Worktree, run.Tip, run.Onto); err != nil {
+			if err := gitdeps.UndoCheckout(session.Worktree, origHead, run.Onto); err != nil {
 				return err
 			}
 			return forget()
@@ -820,8 +820,14 @@ func (s *projectStore) bringUpToDate(project Project, sessionID string, request 
 	if err := s.finishSync(project, session.ID, lock); err != nil {
 		return err
 	}
-	if tip, err := gitdeps.ResolveCommit(project.Path, "refs/heads/"+session.Branch); err != nil || tip != run.Tip {
+	tip, err := gitdeps.ResolveCommit(project.Path, "refs/heads/"+session.Branch)
+	if err != nil || tip != run.Tip && gitdeps.IsAncestor(project.Path, run.Onto, tip) {
 		return err
+	}
+	if _, _, midway, err := gitdeps.RebaseState(session.Worktree); tip == run.Tip && err == nil && !midway {
+		if err := gitdeps.UndoCheckout(session.Worktree, run.Tip, run.Onto); err != nil {
+			return &gitFailure{Message: fmt.Sprintf("The update stopped part way: run `git status` in %s before anything else.", session.Worktree), Output: said + "\n" + err.Error()}
+		}
 	}
 	cause := "git would not replay the commits, so clear what it names, then try again"
 	switch {

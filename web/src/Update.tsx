@@ -69,7 +69,7 @@ export function Update({ session, overview, projectId }: { session: SessionDetai
             </button>
           </p>
         ))}
-      {!untested && tested && (
+      {!untested && tested && overview.apply.commits > 0 && (
         <p className="muted update-tested">Re-tested after the update: {tested.summary}</p>
       )}
       {failure && (

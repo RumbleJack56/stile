@@ -1,12 +1,16 @@
 package gitdeps
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 )
+
+const pathsAtOnce = 100
 
 var rebaseSettings = []string{
 	"-c", "core.hooksPath=/dev/null", "-c", "commit.gpgsign=false", "-c", "rerere.enabled=false", "-c", "submodule.recurse=false",
@@ -46,31 +50,45 @@ func RebaseState(worktree string) (onto, origHead string, found bool, err error)
 	return "", "", false, nil
 }
 
-func RemoveLeftovers(worktree, tip, onto string) error {
-	output, err := readOnly.run(worktree, "diff", "-z", "--name-only", "--no-renames", "--diff-filter=A", tip, onto, "--")
+func UndoCheckout(worktree, tip, onto string) error {
+	output, err := readOnly.run(worktree, "diff", "-z", "--name-status", "--no-renames", tip, onto, "--")
 	if err != nil {
-		return fmt.Errorf("listing the files added between %s and %s: %w", tip, onto, err)
+		return fmt.Errorf("listing the files changed between %s and %s: %w", tip, onto, err)
 	}
-	for _, file := range splitNUL(output) {
+	var restore []string
+	for fields := splitNUL(output); len(fields) >= 2; fields = fields[2:] {
+		added, file := fields[0] == "A", fields[1]
 		path := filepath.Join(worktree, file)
-		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() {
-			continue
-		}
-		committed, committedErr := readOnly.run(worktree, "rev-parse", onto+":"+file)
-		found, foundErr := readOnly.run(worktree, "hash-object", "--", file)
-		if committedErr != nil || foundErr != nil || found != committed {
-			continue
-		}
-		if err := os.Remove(path); err != nil {
-			return fmt.Errorf("removing what an interrupted update left: %w", err)
-		}
-		for folder := filepath.Dir(file); folder != "."; folder = filepath.Dir(folder) {
-			if os.Remove(filepath.Join(worktree, folder)) != nil {
-				break
+		info, err := os.Lstat(path)
+		missing := errors.Is(err, fs.ErrNotExist)
+		written := fields[0] != "D" && err == nil && info.Mode().IsRegular() && holds(worktree, onto, file)
+		switch {
+		case added && written:
+			if err := os.Remove(path); err != nil {
+				return fmt.Errorf("removing what an interrupted update left: %w", err)
 			}
+			for folder := filepath.Dir(file); folder != "."; folder = filepath.Dir(folder) {
+				if os.Remove(filepath.Join(worktree, folder)) != nil {
+					break
+				}
+			}
+		case !added && (missing || written):
+			restore = append(restore, file)
+		}
+	}
+	for chunk := range slices.Chunk(restore, pathsAtOnce) {
+		checkout := gitCommand{limit: SlowLimit, options: append([]string{"--literal-pathspecs"}, rebaseSettings...)}
+		if _, err := checkout.run(worktree, "checkout", append([]string{tip, "--"}, chunk...)...); err != nil {
+			return fmt.Errorf("putting back what an interrupted update changed: %w", err)
 		}
 	}
 	return nil
+}
+
+func holds(worktree, commit, file string) bool {
+	committed, committedErr := readOnly.run(worktree, "rev-parse", commit+":"+file)
+	found, foundErr := readOnly.run(worktree, "hash-object", "--", file)
+	return committedErr == nil && foundErr == nil && found == committed
 }
 
 func HasUnmergedFiles(worktree string) bool {
