@@ -90,6 +90,7 @@ export type CommitSummary = {
   removed: number;
   large: boolean;
   accepted?: boolean;
+  applied?: boolean;
 };
 
 export type Uncommitted = {
@@ -181,7 +182,8 @@ export type ApplyStatus = {
   commits: number;
   ready: boolean;
   blockers: string[];
-  applied: Applied | null;
+  applied?: Applied[];
+  lacks?: string;
   prediction?: Record<ApplyStrategy, ApplyPrediction>;
 };
 

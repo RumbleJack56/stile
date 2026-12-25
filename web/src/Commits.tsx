@@ -142,7 +142,7 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
               >
                 <span className="commit-subject">{commit.subject}</span>
                 <span className="commit-figures">
-                  {commit.accepted && <AcceptedMark />}
+                  {commit.applied ? "applied" : commit.accepted && <AcceptedMark />}
                   <SizeCounts added={commit.added} removed={commit.removed} />
                 </span>
                 {(commit.merge || commit.large) && (
