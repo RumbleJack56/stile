@@ -13,6 +13,7 @@ import { NextStep } from "./NextStep";
 import { usePaletteItems } from "./palette";
 import { Prose } from "./Prose";
 import { LatestRound } from "./Rounds";
+import { Siblings } from "./Siblings";
 
 function fileCount(changes: Reviewable[]): number {
   return new Set(changes.map((change) => change.file)).size;
@@ -187,6 +188,8 @@ export function Overview({ session, overview, projectId }: { session: SessionDet
           <p className="muted">The agent's commits show up here as subtasks while it works.</p>
         </div>
       )}
+
+      {overview.siblings.length > 0 && <Siblings siblings={overview.siblings} projectId={projectId} />}
     </section>
   );
 }

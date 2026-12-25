@@ -627,6 +627,18 @@ func UncommittedFiles(worktree string) ([]string, error) {
 	return strings.FieldsFunc(output, func(char rune) bool { return char == '\n' }), nil
 }
 
+func UncommittedPaths(worktree string) ([]string, error) {
+	output, err := glance.run(worktree, "status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames", "--ignore-submodules=none")
+	if err != nil {
+		return nil, fmt.Errorf("reading the status of %s: %w", worktree, err)
+	}
+	paths := splitNUL(output)
+	for index, entry := range paths {
+		paths[index] = entry[3:]
+	}
+	return paths, nil
+}
+
 func HasUncommittedEdits(worktree string) (bool, error) {
 	output, err := readOnly.run(worktree, "status", "--porcelain", "--untracked-files=no")
 	if err != nil {

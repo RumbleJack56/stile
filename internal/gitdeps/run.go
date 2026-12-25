@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	quickLimit = 20 * time.Second
-	SlowLimit  = 2 * time.Minute
-	stopGrace  = 2 * time.Second
+	quickLimit  = 20 * time.Second
+	glanceLimit = 5 * time.Second
+	SlowLimit   = 2 * time.Minute
+	stopGrace   = 2 * time.Second
 )
 
 type gitCommand struct {
@@ -31,6 +32,7 @@ var ErrTooSlow = errors.New("did not finish")
 var (
 	quick    = gitCommand{limit: quickLimit}
 	readOnly = gitCommand{limit: quickLimit, options: []string{"--no-optional-locks", "-c", "core.quotePath=false"}}
+	glance   = gitCommand{limit: glanceLimit, options: readOnly.options}
 	slow     = gitCommand{limit: SlowLimit}
 )
 
