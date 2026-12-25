@@ -108,13 +108,13 @@ func (m Merger) Commit(tree, parent string, author SourceCommit, message string)
 }
 
 func ListChanges(repoRoot, base, tip string) ([]CommitChanges, error) {
-	output, err := quick.run(repoRoot, "log", "--no-show-signature", "-z", "-M", "--name-status", "--ignore-submodules=none", "--format=%x01%H%x00%s", base+".."+tip, "--")
+	output, err := quick.run(repoRoot, "log", "--no-show-signature", "-z", "-M", "--name-status", "--ignore-submodules=none", "--format=%x00%x01%H%x00%s", base+".."+tip, "--")
 	if err != nil {
 		return nil, fmt.Errorf("listing the files changed since %s: %w", base, err)
 	}
 	commits := []CommitChanges{}
-	for _, record := range strings.Split(output, "\x01")[1:] {
-		fields := splitNUL(record)
+	for _, record := range logRecords(output) {
+		fields := strings.Split(record, "\x00")
 		commit := CommitChanges{Commit: Commit{ID: fields[0], Subject: fields[1]}}
 		for rest := fields[2:]; len(rest) > 1; {
 			paths := 1
