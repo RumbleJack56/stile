@@ -304,6 +304,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
           <p>
             Removes the folder <code>{session.worktree}</code> and the branch <code>{session.branch}</code>. The review stays here to read.
           </p>
+          {apply.lacks && <p className="status-warn">{apply.lacks} does not have the applied commits, and an archived session cannot apply them again.</p>}
           {ignoredCount > 0 && (
             <p>
               Also deleted, ignored by git: <code>{ignored.join(", ")}</code>
