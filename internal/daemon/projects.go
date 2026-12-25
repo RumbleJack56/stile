@@ -158,7 +158,7 @@ func (s *projectStore) summarize(project Project) projectSummary {
 	summary.Sessions = len(sessions)
 	items := s.listItems(project, sessions)
 	for _, item := range items {
-		if item.Activity.State == StateWorking {
+		if item.Activity.State == StateWorking && time.Since(item.Activity.LastSeen) < quietAfter {
 			summary.Working += max(1, len(item.Activity.Agents))
 		}
 		if item.LastActive.After(summary.LastActive) {

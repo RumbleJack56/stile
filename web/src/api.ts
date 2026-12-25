@@ -182,6 +182,7 @@ export type SessionOverview = {
   apply: ApplyStatus;
 };
 
+const unregistered = "This project is not registered with the daemon. Run `stile open` in the repo.";
 const unreachable = "Cannot reach the Stile daemon. Run `stile open` in the repo to start it.";
 
 async function daemon(path: string, init?: RequestInit): Promise<Response> {
@@ -195,7 +196,7 @@ async function daemon(path: string, init?: RequestInit): Promise<Response> {
 export async function fetchProject(id: string): Promise<Project> {
   const response = await daemon(`/api/projects/${encodeURIComponent(id)}`);
   if (response.status === 404) {
-    throw new Error("This project is not registered with the daemon. Run `stile open` in the repo.");
+    throw new Error(unregistered);
   }
   if (!response.ok) {
     throw new Error(`The daemon answered ${response.status}.`);
@@ -213,6 +214,9 @@ export async function fetchProjects(): Promise<ProjectSummary[]> {
 
 export async function fetchSessions(projectId: string): Promise<Session[]> {
   const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions`);
+  if (response.status === 404) {
+    throw new Error(unregistered);
+  }
   if (!response.ok) {
     throw new Error(`The daemon answered ${response.status}. If it was restarted, run \`stile open\` again in the repo.`);
   }
@@ -235,9 +239,6 @@ export async function fetchSession(projectId: string, sessionId: string, commit?
   const response = await daemon(`/api/projects/${encodeURIComponent(projectId)}/sessions/${encodeURIComponent(sessionId)}${query}`);
   if (response.status === 404 && !commit) {
     return null;
-  }
-  if (response.status === 404) {
-    throw new Error((await response.text()).trim());
   }
   if (!response.ok) {
     throw new Error((await response.text()).trim() || `The daemon answered ${response.status}.`);

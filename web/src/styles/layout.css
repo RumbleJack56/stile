@@ -92,6 +92,24 @@ main {
   padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 4rem;
 }
 
+.stopped-strip {
+  position: sticky;
+  inset-block-end: 0;
+  z-index: 25;
+  margin: 0;
+  padding: 0.6rem clamp(1rem, 3vw, 2.5rem);
+  color: var(--warn-text);
+  font-weight: var(--weight-strong);
+  background: var(--warn-bg);
+  border-block-start: 1px solid var(--line-strong);
+}
+
+@media (min-width: 64rem) {
+  .frame:has(.stopped-strip) .panel-column {
+    block-size: calc(100dvh - var(--topbar-h) - 2.75rem);
+  }
+}
+
 .page {
   max-inline-size: 90rem;
   margin-inline: auto;

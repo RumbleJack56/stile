@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 let region: HTMLElement | null = null;
-let showToast: ((message: string) => void) | null = null;
+let showToast: ((message: string, forMs: number) => () => void) | null = null;
 
 const toastMs = 1600;
 
@@ -13,9 +13,9 @@ export function announce(message: string) {
   });
 }
 
-export function toast(message: string) {
+export function toast(message: string, forMs = toastMs): () => void {
   announce(message);
-  showToast?.(message);
+  return showToast?.(message, forMs) ?? (() => {});
 }
 
 export function Announcer() {
@@ -24,11 +24,15 @@ export function Announcer() {
   const timer = useRef(0);
 
   useEffect(() => {
-    showToast = (next) => {
+    showToast = (next, forMs) => {
       clearTimeout(timer.current);
       setMessage(next);
       setShown(true);
-      timer.current = window.setTimeout(() => setShown(false), toastMs);
+      const own = window.setTimeout(() => setShown(false), forMs);
+      timer.current = own;
+      return () => {
+        if (timer.current === own) setShown(false);
+      };
     };
     return () => {
       showToast = null;

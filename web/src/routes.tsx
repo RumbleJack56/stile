@@ -64,9 +64,10 @@ async function fetchReviewed(projectId: string, sessionId: string, commit?: stri
   try {
     return { session: await fetchSession(projectId, sessionId, commit) };
   } catch (failure) {
-    if (!commit || !shown?.session?.commits.some(({ id }) => id === commit)) throw failure;
+    if (!commit) throw failure;
     const session = await fetchSession(projectId, sessionId);
-    if (!session || session.commits.some(({ id }) => id === commit)) throw failure;
+    if (!session) return { session };
+    if (!shown?.session?.commits.some(({ id }) => id === commit) || session.commits.some(({ id }) => id === commit)) throw failure;
     const next = replacementFor(commit, shown.session.commits, session.commits);
     return { ...(await fetchReviewed(projectId, sessionId, next?.id ?? UNCOMMITTED, { session })), replaced: commit };
   }
