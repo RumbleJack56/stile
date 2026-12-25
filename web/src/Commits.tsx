@@ -107,8 +107,6 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
   const oldestFirst = [...commits].reverse();
   const review = session.reviews.at(-1);
   const firstNew = review && commitsSince(oldestFirst, review.tip, session.base_commit)[0];
-  const changes = [...session.hunks, ...session.file_changes];
-  const openIsAccepted = changes.length > 0 && changes.every((change) => change.accepted);
 
   return (
     <nav className="commits" aria-label="Commits" ref={nav}>
@@ -133,7 +131,7 @@ export function Commits({ projectId, session, nav }: { projectId: string; sessio
                 <span className="commit-subject">{commit.subject}</span>
                 <span className="commit-meta">
                   <SizeCounts added={commit.added} removed={commit.removed} />
-                  {selected === commit.id && openIsAccepted && <AcceptedMark />}
+                  {commit.accepted && <AcceptedMark />}
                   {commit.merge && <span className="tag">merge</span>}
                   {commit.large && <span className="tag large-tag">large</span>}
                 </span>

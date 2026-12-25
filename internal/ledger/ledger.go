@@ -15,6 +15,7 @@ const (
 	groupDistance = 8
 	ContextLines  = groupDistance / 2
 	MaxHunkLines  = 40
+	noLines       = "git shows no lines"
 
 	RecommendedCommitLines = 250
 	fingerprintLength      = 8
@@ -73,6 +74,10 @@ type FileChange struct {
 type Result struct {
 	Hunks       []Hunk
 	FileChanges []FileChange
+}
+
+func (r Result) HidesLines() bool {
+	return slices.ContainsFunc(r.FileChanges, func(change FileChange) bool { return strings.Contains(change.Reason, noLines) })
 }
 
 type fileHeader struct {
@@ -204,7 +209,7 @@ func (h fileHeader) changeReason(hasHunks bool) string {
 	}
 	switch {
 	case h.binary:
-		reasons = append(reasons, action+", but git shows no lines: a binary file, or one marked -diff")
+		reasons = append(reasons, action+", but "+noLines+": a binary file, or one marked -diff")
 	case !hasHunks && action != "changed":
 		reasons = append(reasons, "empty file "+action)
 	}
@@ -212,7 +217,7 @@ func (h fileHeader) changeReason(hasHunks bool) string {
 		reasons = append(reasons, reason)
 	}
 	if len(reasons) == 0 && !hasHunks {
-		return "changed, but git shows no lines"
+		return "changed, but " + noLines
 	}
 	return strings.Join(reasons, "; ")
 }

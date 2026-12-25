@@ -68,12 +68,13 @@ func NewScratchMerger(repoRoot string) (Merger, error) {
 	if err != nil {
 		return Merger{}, err
 	}
-	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(filepath.Join(gitDir, "objects"))
-	return Merger{repoRoot: repoRoot, scratch: scratch, git: gitCommand{limit: quickLimit, env: []string{
-		"GIT_OBJECT_DIRECTORY=" + scratch,
-		`GIT_ALTERNATE_OBJECT_DIRECTORIES="` + quoted + `"`,
-		"GIT_COMMITTER_NAME=Stile", "GIT_COMMITTER_EMAIL=stile@localhost",
-	}}}, nil
+	env := append(borrowingObjects(filepath.Join(gitDir, "objects"), scratch), "GIT_COMMITTER_NAME=Stile", "GIT_COMMITTER_EMAIL=stile@localhost")
+	return Merger{repoRoot: repoRoot, scratch: scratch, git: gitCommand{limit: quickLimit, env: env}}, nil
+}
+
+func borrowingObjects(objects, scratch string) []string {
+	quoted := strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(objects)
+	return []string{"GIT_OBJECT_DIRECTORY=" + scratch, `GIT_ALTERNATE_OBJECT_DIRECTORIES="` + quoted + `"`}
 }
 
 func (m Merger) Close() {

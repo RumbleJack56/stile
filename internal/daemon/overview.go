@@ -3,7 +3,6 @@ package daemon
 import (
 	"net/http"
 
-	"stile/internal/gitdeps"
 	"stile/internal/ledger"
 )
 
@@ -41,17 +40,13 @@ func (s *projectStore) describeOverview(project Project, session Session) (sessi
 	}
 	overview := sessionOverview{Commits: make([]overviewCommit, 0, len(commits))}
 	for _, branchCommit := range commits {
-		commit, err := gitdeps.ReadCommit(project.Path, branchCommit.ID)
-		if err != nil {
-			return sessionOverview{}, err
-		}
-		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit.ID, generated)
+		hunks, fileChanges, err := s.commitHunks(project, session, branchCommit, generated)
 		if err != nil {
 			return sessionOverview{}, err
 		}
 		entry := overviewCommit{
 			commitSummary: summarizeCommit(branchCommit, generated),
-			Body:          commit.Body,
+			Body:          branchCommit.Body,
 			Hunks:         make([]overviewHunk, len(hunks)),
 			FileChanges:   fileChanges,
 		}
