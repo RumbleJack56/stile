@@ -106,7 +106,8 @@ Lowercase acts on the smallest unit, the capital on the next larger one. Press `
 | `j` `k` | next, previous hunk (change in step mode) | `a` | show every hunk |
 | `J` `K` | next, previous file | `c` | comment |
 | `h` `l` | previous, next subtask | `S` | submit the review |
-| `v` | accept the hunk, or take it back | `g` `o` | session overview |
+| `v` `u` | accept and move on, take it back | `g` `o` | session overview |
+| `n` `N` | next, previous not accepted | | |
 | `H` `L` | first subtask, latest changes | `r` | refresh |
 | `Ctrl` `K` | search and commands | `t` | toggle theme |
 | `Ctrl` `/` | keyboard shortcuts | `Ctrl` `.` | settings |

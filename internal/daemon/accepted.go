@@ -43,11 +43,23 @@ func idSet(ids []string) map[string]bool {
 	return set
 }
 
-func allAccepted(derived ledger.Result, ids []string) bool {
+func changesLeft(derived ledger.Result, ids []string) *int {
+	if len(derived.Hunks)+len(derived.FileChanges) == 0 {
+		return nil
+	}
 	accepted := idSet(ids)
-	return len(derived.Hunks)+len(derived.FileChanges) > 0 &&
-		!slices.ContainsFunc(derived.Hunks, func(hunk ledger.Hunk) bool { return !accepted[hunk.ID] }) &&
-		!slices.ContainsFunc(derived.FileChanges, func(change ledger.FileChange) bool { return !accepted[change.ID] })
+	left := 0
+	for _, hunk := range derived.Hunks {
+		if !accepted[hunk.ID] {
+			left++
+		}
+	}
+	for _, change := range derived.FileChanges {
+		if !accepted[change.ID] {
+			left++
+		}
+	}
+	return &left
 }
 
 func (s *projectStore) setAccepted(project Project, session Session, request acceptRequest) error {

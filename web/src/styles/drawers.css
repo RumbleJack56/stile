@@ -75,7 +75,7 @@
     font-size: var(--text-xs);
   }
 
-  .topbar-slot .submit-button {
+  .topbar-actions {
     grid-column: 2;
     grid-row: 1 / span 2;
   }

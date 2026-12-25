@@ -83,7 +83,7 @@ func (s *projectStore) archivableTip(project Project, session Session, shown str
 	}
 	state := applied.state(project.Path, session, tip)
 	if state.lacks != "" {
-		return refuse("%s no longer has all the commits Stile applied: apply them again, then archive", state.lacks)
+		return refuse("%s does not have all the commits Stile applied: apply them again, then archive", state.lacks)
 	}
 	if state.from != tip {
 		return refuse("%s is not at the commit that was applied: apply the new commits, or keep them on another branch and run `git reset --keep %.7s` in %s, then archive", session.Branch, applied[len(applied)-1].Tip, session.Worktree)

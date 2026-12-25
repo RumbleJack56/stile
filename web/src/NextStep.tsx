@@ -377,7 +377,7 @@ export function NextStep({ session, overview, projectId }: { session: SessionDet
       {step.sentence && <div className="next-sentence">{step.sentence}</div>}
       {last && !done && apply.lacks && (
         <p className="status-warn">
-          {apply.lacks} no longer has all the commits Stile applied (last <Time iso={last.at} />), so Apply copies the whole session again
+          {apply.lacks} does not have all the commits Stile applied (last <Time iso={last.at} />), so Apply copies the whole session again
         </p>
       )}
       {last && !done && earlier > 0 && (
