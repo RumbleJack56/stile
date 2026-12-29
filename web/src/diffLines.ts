@@ -23,6 +23,11 @@ export function fileName(file: string): string {
   return file.slice(file.lastIndexOf("/") + 1);
 }
 
+export function splitPath(file: string): { dir: string; name: string } {
+  const name = fileName(file);
+  return { dir: file.slice(0, file.length - name.length), name };
+}
+
 export function groupByFile(hunks: Hunk[]): { file: string; hunks: Hunk[] }[] {
   const files: { file: string; hunks: Hunk[] }[] = [];
   for (const hunk of hunks) {

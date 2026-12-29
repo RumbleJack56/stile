@@ -52,17 +52,17 @@ export function rowInStep(line: DiffLine, step: number, stepping: number | undef
   return { kind: "context", current: false };
 }
 
-export type Walk = { hunk: number; step: number };
+type Walk = { hunk: number; step: number };
 
 export type ReviewMode = "hunks" | "steps";
 
-export function clampWalk(walk: Walk | null, counts: number[]): Walk | null {
+function clampWalk(walk: Walk | null, counts: number[]): Walk | null {
   if (!walk || counts.length === 0) return null;
   const hunk = Math.min(Math.max(0, walk.hunk), counts.length - 1);
   return { hunk, step: Math.min(Math.max(1, walk.step), Math.max(1, counts[hunk])) };
 }
 
-export function restoreWalk(search: StepSearch, counts: number[]): Walk | null {
+function restoreWalk(search: StepSearch, counts: number[]): Walk | null {
   return clampWalk(search.hunk === undefined ? { hunk: 0, step: 1 } : { hunk: search.hunk - 1, step: search.step ?? 1 }, counts);
 }
 

@@ -3,7 +3,7 @@ import { ActionId, actions, bindingFor, groups, useBindings } from "./keymap";
 
 export type Shortcut = { id: ActionId; run: () => void; once?: boolean };
 
-export type ResolvedShortcut = Shortcut & { group: (typeof groups)[number]; label: string; keys: string };
+type ResolvedShortcut = Shortcut & { group: (typeof groups)[number]; label: string; keys: string };
 
 type Registration = { shortcuts: Shortcut[] };
 

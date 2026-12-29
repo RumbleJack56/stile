@@ -133,7 +133,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
   - Comments and pinned reviews are not rewritten. Old commit ids are looked up through the saved map.
   - The agent's chat still remembers the old files. Its next `stile status` says the branch was updated and which files `main` changed: read them again, run the tests, then report (proposed: `stile sync done --summary`). Until then Apply warns "not re-tested since the update" but still works.
   - *Done when:* a session behind by three commits, one of them its own, updates in one click, keeps its explanations and clean accepts, and its agent re-checks it unprompted.
-- [ ] **H4 (M), built, in #37. Bring up to date, with a conflict.**
+- [x] **H4 (M). Bring up to date, with a conflict.**
   - The page names the files and both sides' commits before the click. After it, the worktree is left mid-rebase and the branch stays at the old tip until the end.
   - `stile status` tells the agent. It edits the files, runs `git add`, then `stile sync --continue`, which may stop at the next commit. A conflict is not an error exit. If both sides changed the same behaviour, the agent asks the human first.
   - Cancel puts everything back. Every hunk from a conflicted commit needs a new accept.
@@ -144,7 +144,7 @@ Rules that hold for the whole group (owner, 2026-12-24):
 ## I. Review flow and skill
 
 - [x] **I1 (M). The undecided queue.** `n` and `N` move between undecided hunks, `v` accepts and advances, `u` undoes. Review rows open their round. Keys pressed while a page loads are kept.
-- [ ] **I2 (M), built, in #38. Tune the skill.** Trim it back to about 5 KB, then compare Sonnet and Opus on the same tasks. Watch: explaining after each commit, stopping when the ask is unclear, closing reviews.
+- [x] **I2 (M). Tune the skill.** Trim it back to about 5 KB, then compare Sonnet and Opus on the same tasks. Watch: explaining after each commit, stopping when the ask is unclear, closing reviews.
 
 ## J. v1 check
 
@@ -159,10 +159,9 @@ Rules that hold for the whole group (owner, 2026-12-24):
 - `\ No newline at end of file` is dropped. A merge commit's size counts everything it brought in.
 - Uncommitted changes cannot be explained. An edited hunk loses its explanation, on purpose. Edits typed into a saved draft comment are lost when its hunk changes.
 - `Prose` turns any line starting `- ` or `* ` into a list item, and a blank line splits an indented code block.
-- `FilePath` (HunkView) and `splitPath` (Navigator) split a path separately.
 - Scrolling inside a tall step is silent for screen readers.
 - Leftovers from the design review: a sticky "Send review" bar, tile details on the Sessions page, automatic collapse at mid widths, larger touch targets.
 
 ## Every slice
 
-Update the docs with the code: the command's page in `internal/manual/pages/`, its `Usage` and `Who` in `cmd/stile/main.go`, the command's name in the skill only where no command output leads the agent to it, `terms.txt`, `handoff.md` (standing facts only), this file, and the PRD only when a decision changed. Run `stile help <command>` as the agent would read it. The gate is `gofmt`, `go vet`, `tsc`, `make build` and running it; no tests. Split `reviews.go` and `git.go` when a slice next touches them.
+Update the docs with the code: the command's page in `internal/manual/pages/`, its `Usage` and `Who` in `cmd/stile/main.go`, the command's name in the skill only where no command output leads the agent to it, `terms.txt`, `handoff.md` (standing facts only), this file, and the PRD only when a decision changed. Run `stile help <command>` as the agent would read it. The gate is `gofmt`, `go vet`, `tsc`, `make build` and running it; no tests.

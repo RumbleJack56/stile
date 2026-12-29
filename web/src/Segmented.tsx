@@ -1,6 +1,6 @@
 import { Icon, IconName } from "./Icons";
 
-export type SegmentedOption<Value extends string> = { value: Value; label: string; icon?: IconName };
+type SegmentedOption<Value extends string> = { value: Value; label: string; icon?: IconName };
 
 export function Segmented<Value extends string>({
   name,
