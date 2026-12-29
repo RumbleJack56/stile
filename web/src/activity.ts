@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Activity } from "./api";
 
-export const stalledAfterMs = 15 * 60 * 1000;
+const stalledAfterMs = 15 * 60 * 1000;
 
 type Update = { project: string; session: string; activity: Activity };
 

@@ -187,7 +187,7 @@ export type Applied = {
 
 export type ApplyStrategy = "squash" | "replay";
 
-export type ApplyStatus = {
+type ApplyStatus = {
   branch: string;
   tip: string;
   head: string;

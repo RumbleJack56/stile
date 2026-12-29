@@ -2,7 +2,7 @@ import { Fragment, ReactNode, useEffect, useId, useMemo, useRef } from "react";
 import { Hunk, Side } from "./api";
 import { CommentActions, CommentBlock, Composer, Composing, Placed } from "./Comments";
 import { AcceptedMark, CommentCount, SizeCounts } from "./Commits";
-import { anchorOf, capitalize, rangeLabel, sitsOn } from "./diffLines";
+import { anchorOf, capitalize, rangeLabel, sitsOn, splitPath } from "./diffLines";
 import { deriveSteps, rowInStep } from "./steps";
 import { Fraction } from "./Fraction";
 import { Icon } from "./Icons";
@@ -10,11 +10,11 @@ import { Icon } from "./Icons";
 export type HunkFocus = "current" | "near" | "open";
 
 export function FilePath({ file }: { file: string }) {
-  const cut = file.lastIndexOf("/") + 1;
+  const { dir, name } = splitPath(file);
   return (
     <code className="hunk-file-path" title={file}>
-      <span className="file-dir">{file.slice(0, cut)}</span>
-      {file.slice(cut)}
+      <span className="file-dir">{dir}</span>
+      {name}
     </code>
   );
 }

@@ -1,7 +1,3 @@
-.copyable .icon {
-  animation: pop var(--m-state) var(--m-ease);
-}
-
 @keyframes pop {
   from {
     opacity: 0;

@@ -68,11 +68,11 @@ function resolveTheme(theme: Theme): "light" | "dark" {
   return theme;
 }
 
-export function applyTheme(theme: Theme) {
+function applyTheme(theme: Theme) {
   document.documentElement.dataset.theme = resolveTheme(theme);
 }
 
-export function applyMotion(motion: Motion) {
+function applyMotion(motion: Motion) {
   document.documentElement.dataset.motion = motion;
 }
 
@@ -111,7 +111,7 @@ export function usePixelPref(key: string, fallback: number, min: number, max: nu
 
 const systemMono = 'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
 
-export function applyCodeFont(name: string) {
+function applyCodeFont(name: string) {
   const family = name.replace(/["\\;{}]/g, "").trim();
   if (family) document.documentElement.style.setProperty("--mono", `"${family}", ${systemMono}`);
   else document.documentElement.style.removeProperty("--mono");

@@ -64,7 +64,7 @@ function isKey(key: string): boolean {
   return [...key].length === 1 && key !== " ";
 }
 
-export function isValidBinding(binding: string): boolean {
+function isValidBinding(binding: string): boolean {
   const keys = binding.split(" ");
   return keys.length >= 1 && keys.length <= maxKeysInBinding && keys.every(isKey);
 }

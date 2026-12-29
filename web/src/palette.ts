@@ -3,7 +3,7 @@ import { IconName } from "./Icons";
 
 export const paletteGroups = ["Go to", "Sessions", "Commits", "Files", "Hunks", "Actions", "Appearance"] as const;
 
-export type PaletteItem = {
+type PaletteItem = {
   id: string;
   group: (typeof paletteGroups)[number];
   label: string;

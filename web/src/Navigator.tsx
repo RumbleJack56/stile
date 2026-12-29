@@ -1,7 +1,7 @@
 import { ReactNode, RefObject } from "react";
 import { Hunk, SessionDetail } from "./api";
 import { AcceptedMark, CommentCount, Commits, SizeCounts } from "./Commits";
-import { capitalize, fileName, rangeLabel } from "./diffLines";
+import { capitalize, rangeLabel, splitPath } from "./diffLines";
 import { Icon } from "./Icons";
 import { KeyHint } from "./KeyHint";
 import { EarlierRounds } from "./Rounds";
@@ -19,11 +19,6 @@ function PanelSection({ title, children }: { title: string; children: ReactNode 
       {children}
     </details>
   );
-}
-
-function splitPath(file: string): { dir: string; name: string } {
-  const name = fileName(file);
-  return { dir: file.slice(0, file.length - name.length), name };
 }
 
 export function Navigator({
